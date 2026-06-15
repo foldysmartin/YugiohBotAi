@@ -1,0 +1,17 @@
+<Project>
+
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningLevel>5</WarningLevel>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.fsproj'">
+    <!-- F# opt-in warnings: unused bindings, implicit conversions, attribute checks -->
+    <WarnOn>1182;3180;3181;3182;3390;3391;3559;3560;3577</WarnOn>
+    <Nullable>enable</Nullable>
+    <TreatNullAsTrueValueWarning>true</TreatNullAsTrueValueWarning>
+  </PropertyGroup>
+
+</Project>

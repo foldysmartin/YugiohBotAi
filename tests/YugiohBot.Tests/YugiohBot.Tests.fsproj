@@ -1,0 +1,45 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>YugiohBot.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="StepDefinitions\StepHelpers.fs" />
+    <Compile Include="StepDefinitions\GameSteps.fs" />
+    <Compile Include="Placeholder.fs" />
+    <Compile Include="DuelFacadeTests.fs" />
+    <Compile Include="CardDataTests.fs" />
+    <Compile Include="ActionsTests.fs" />
+    <Compile Include="ApplyEndPhaseTests.fs" />
+    <Compile Include="ApplyDrawTests.fs" />
+    <Compile Include="ApplyIllegalActionTests.fs" />
+    <Compile Include="ApplyDeckOutTests.fs" />
+    <Compile Include="GameOverTests.fs" />
+    <Compile Include="TickSpecDiscovery.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Features\GameSetup.feature" />
+    <EmbeddedResource Include="Features\StandbyPhase.feature" />
+    <EmbeddedResource Include="Features\DrawPhase.feature" />
+    <EmbeddedResource Include="Features\DeckOut.feature" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="TickSpec" Version="2.0.4" />
+    <PackageReference Include="TickSpec.xUnit" Version="2.0.4" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.CardData\YugiohBot.CardData.fsproj" />
+  </ItemGroup>
+
+</Project>

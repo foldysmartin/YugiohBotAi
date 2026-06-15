@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YugiohBot.CardData/YugiohBot.CardData.fsproj" />
+    <Project Path="src/YugiohBot.Duel/YugiohBot.Duel.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YugiohBot.Tests/YugiohBot.Tests.fsproj" />
+  </Folder>
+</Solution>
