@@ -29,5 +29,38 @@ Scenario: First player is configurable
     And player 2 has a deck of 10 cards
     When a game is created with player 2 going first
     Then the active player is player 2
-    And the phase is Standby Phase
+    And the phase is Main Phase
     And turn number is 1
+
+Scenario: Game starts in Main Phase on turn 1
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then the phase is Main Phase
+    And turn number is 1
+    And the active player is player 1
+    And the game is not over
+    And available actions include EnterEndPhase
+
+Scenario: Turn 1 first player does not draw on create
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then player 1 has 5 cards in hand
+    And player 1 has 5 cards in deck
+    And player 2 has 5 cards in hand
+    And player 2 has 5 cards in deck
+
+Scenario: Monster zones start empty
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then both players have 5 empty monster zones
+    And neither player has used normal summon this turn
+
+Scenario: createGame does not modify caller deck lists
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then player 1 deck list length is still 10
+    And player 2 deck list length is still 10

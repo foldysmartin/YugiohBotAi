@@ -1,0 +1,74 @@
+Feature: Available Actions
+
+Scenario: Game over offers no actions
+    Given the game ended with player 2 winning
+    Then no actions are available
+
+Scenario: Main Phase offers EnterEndPhase
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then available actions include EnterEndPhase
+
+Scenario: Main Phase offers summon and set actions when legal
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Dragon" in hand
+    And zone 0 is empty
+    Then available actions include normal summon of "Dragon" to zone 0
+    And available actions include set monster "Dragon" to zone 0
+
+Scenario: Turn 2 plus Main Phase offers EnterBattlePhase
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    Then available actions include EnterBattlePhase
+
+Scenario: No summon or set actions after normal summon used
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Dragon" in hand
+    And the active player has monster "Warrior" in hand
+    And zone 0 is empty
+    And zone 1 is empty
+    And the active player normal summons "Dragon" to zone 0
+    Then no normal summon or set actions are available
+
+Scenario: Main Phase enumerates all legal summon and set combinations
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has only monsters "Dragon" and "Warrior" in hand
+    And zone 0 is empty
+    And zone 2 is empty
+    And zone 1 already has a face-up attack monster "Blocker"
+    And zone 3 already has a face-up attack monster "Guardian"
+    And zone 4 already has a face-up attack monster "Defender"
+    Then available normal summon actions count is 4
+    And available set monster actions count is 4
+
+Scenario: Every available action succeeds when applied
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player has monster "Dragon" in hand
+    And the active player has monster "Warrior" in hand
+    And zone 0 is empty
+    And zone 2 is empty
+    And zone 1 already has a face-down defense monster "Sentinel"
+    And zone 3 already has a face-up attack monster "Knight"
+    And zone 4 already has a face-up attack monster "Wall"
+    Then every available action succeeds when applied
+
+Scenario: Monster summoned this turn is not offered for flip
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Warrior" in hand
+    And zone 0 is empty
+    And the active player sets "Warrior" to zone 0
+    Then flip monster in zone 0 is not available

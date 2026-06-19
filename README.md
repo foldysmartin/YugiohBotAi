@@ -1,6 +1,8 @@
 # YugiohBot
 
-Phase 1 F# Yu-Gi-Oh duel engine: game setup, Standby/Draw phase flow, illegal-action rejection, and deck-out endgame.
+F# Yu-Gi-Oh duel engine with Main Phase actions, automatic draw resolution, and a Battle Phase stub (no combat).
+
+`createGame` lands the active player in **Main Phase** on turn 1 (no opening draw). **EnterEndPhase** swaps players, increments the turn, and auto-draws for the new active player. Draw and Standby resolve internally — there is no public `Draw` or `EndPhase` action.
 
 Full rules, public API, and mandatory test scenarios are defined in [spec.md](spec.md).
 
@@ -10,9 +12,18 @@ Full rules, public API, and mandatory test scenarios are defined in [spec.md](sp
 |---------|------|
 | `YugiohBot.Duel` | Core game types and logic (`createGame`, `actions`, `apply`) |
 | `YugiohBot.CardData` | Card construction (`monsterCard`) |
-| `YugiohBot.Tests` | xUnit unit tests and TickSpec BDD scenarios |
+| `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) |
 
 Public API is exposed only through `YugiohBot.Duel/Duel.fs` and `YugiohBot.CardData/CardData.fs`. All other modules are internal.
+
+## Public actions
+
+| Action | Phase |
+|--------|-------|
+| `NormalSummon` / `SetMonster` | Main Phase |
+| `FlipMonster` / `ChangePosition` | Main Phase |
+| `EnterBattlePhase` | Main Phase (turn 2+) |
+| `EnterEndPhase` | Main Phase or Battle Phase |
 
 ## Prerequisites
 
@@ -42,10 +53,16 @@ Release test run:
 dotnet test -c Release
 ```
 
-Tests include:
+All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, executed via TickSpec:
 
-- **xUnit** — focused tests for `actions`, `apply`, and facade coverage
-- **TickSpec** — Gherkin scenarios in `tests/YugiohBot.Tests/Features/` (GameSetup, StandbyPhase, DrawPhase, DeckOut)
+| Feature | Covers |
+|---------|--------|
+| `GameSetup.feature` | Opening hands, deck validation, zone initialization |
+| `AutoDraw.feature` | Turn-1 skip and auto-draw on `EnterEndPhase` |
+| `MainPhase.feature` | Summon, set, flip, change position, phase transitions, Battle stub |
+| `DeckOut.feature` | Deck-out via auto-draw |
+| `Actions.feature` | `actions` enumeration and error paths |
+| `CardData.feature` | Card construction |
 
 ## Solution layout
 
@@ -55,5 +72,5 @@ src/
   YugiohBot.Duel/       # Types.fs, Game.fs (internal), Duel.fs (public)
   YugiohBot.CardData/   # Cards.fs (internal), CardData.fs (public)
 tests/
-  YugiohBot.Tests/      # Features/, StepDefinitions/, unit tests
+  YugiohBot.Tests/      # Features/, StepDefinitions/
 ```

@@ -28,29 +28,160 @@ let deckCount (state: GameState) (player: PlayerId) : int =
 let handCount (state: GameState) (player: PlayerId) : int =
     state.Zones.[player].Hand.Length
 
+let buildMonsterZones () = List.init 5 (fun _ -> None)
+
+let buildMainPhaseState
+    (activePlayer: PlayerId)
+    (turnNumber: int)
+    (p1Deck: Card list)
+    (p1Hand: Card list)
+    (p2Deck: Card list)
+    (p2Hand: Card list)
+    : GameState =
+    let buildPlayerZones deck hand =
+        { Deck = deck
+          Hand = hand
+          MonsterZones = buildMonsterZones ()
+          NormalSummonOnTurn = None }
+
+    {
+        ActivePlayer = activePlayer
+        TurnNumber = turnNumber
+        Phase = MainPhase
+        Zones =
+            Map.ofList
+                [ Player1, buildPlayerZones p1Deck p1Hand
+                  Player2, buildPlayerZones p2Deck p2Hand ]
+        GameOver = None
+    }
+
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
-    let empty = { Deck = []; Hand = [] }
-    let active = { Deck = deck; Hand = hand }
+    let empty =
+        { Deck = []
+          Hand = []
+          MonsterZones = buildMonsterZones ()
+          NormalSummonOnTurn = None }
+
+    let active =
+        { Deck = deck
+          Hand = hand
+          MonsterZones = buildMonsterZones ()
+          NormalSummonOnTurn = None }
 
     match activePlayer with
     | Player1 -> Map.ofList [ Player1, active; Player2, empty ]
     | Player2 -> Map.ofList [ Player1, empty; Player2, active ]
 
-let buildDrawPhaseState (player: PlayerId) (deckSize: int) (handSize: int) : GameState =
-    {
-        ActivePlayer = player
-        TurnNumber = 2
-        Phase = DrawPhase
-        Zones = buildZones player (makeDeck "Deck" deckSize) (makeDeck "Hand" handSize)
-        GameOver = None
+let setBattlePhase (turnNumber: int) (state: GameState) : GameState =
+    { state with Phase = BattlePhase; TurnNumber = turnNumber }
+
+let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Card =
+    state.Zones.[player].Hand
+    |> List.find (fun card ->
+        match card.info with
+        | Monster (cardName, _, _, _) -> cardName = name
+        | Other cardName -> cardName = name)
+
+let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    let card = monsterCard name 100 100 1
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let placeMonsterInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : GameState =
+    let card = monsterCard name 100 100 1
+
+    let fieldMonster = {
+        Card = card
+        Position = position
+        SummonedOnTurn = summonedOnTurn
+        PositionChangedOnTurn = None
     }
 
-let buildStandbyGameState () : GameState =
-    let deck = makeDeck "Card" 10
+    let zones = state.Zones.[player]
 
-    match createGame Player1 deck deck with
-    | Ok gameState -> gameState
-    | Error e -> failwith $"Expected Ok from createGame, got Error {e}"
+    let updatedMonsterZones =
+        zones.MonsterZones
+        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let monsterZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
+    state.Zones.[player].MonsterZones.[zoneIndex]
+
+let placeFaceDownMonster state player zoneIndex name summonedOnTurn =
+    placeMonsterInZone state player zoneIndex FaceDownDefense name summonedOnTurn
+
+let placeFaceUpAttack state player zoneIndex name summonedOnTurn =
+    placeMonsterInZone state player zoneIndex FaceUpAttack name summonedOnTurn
+
+let monsterZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : Position option =
+    monsterZoneAt state player zoneIndex |> Option.map (fun m -> m.Position)
+
+let hasNormalSummonAction (state: GameState) (card: Card) (zoneIndex: int) =
+    actions state |> List.contains (NormalSummon (card.id, zoneIndex))
+
+let hasSetMonsterAction (state: GameState) (card: Card) (zoneIndex: int) =
+    actions state |> List.contains (SetMonster (card.id, zoneIndex))
+
+let hasFlipMonsterAction (state: GameState) (zoneIndex: int) =
+    actions state |> List.contains (FlipMonster zoneIndex)
+
+let hasChangePositionAction (state: GameState) (zoneIndex: int) =
+    actions state |> List.contains (ChangePosition zoneIndex)
+
+let hasSummonOrSetActions (state: GameState) =
+    actions state
+    |> List.exists (function
+        | NormalSummon _ | SetMonster _ -> true
+        | _ -> false)
+
+let nonMonsterCard (name: string) : Card =
+    {
+        id = System.Guid.NewGuid()
+        info = Other name
+        actions = fun _ -> []
+        apply = fun state _ -> Ok state
+    }
+
+let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    let card = nonMonsterCard name
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameState =
+    let player = state.ActivePlayer
+    let zones = state.Zones.[player]
+    let cards = names |> List.map (fun name -> monsterCard name 100 100 1)
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = cards } }
+
+let countNormalSummonActions (state: GameState) =
+    actions state |> List.filter (function NormalSummon _ -> true | _ -> false) |> List.length
+
+let countSetMonsterActions (state: GameState) =
+    actions state |> List.filter (function SetMonster _ -> true | _ -> false) |> List.length
+
+let allAvailableActionsSucceed (state: GameState) =
+    actions state
+    |> List.forall (fun action ->
+        match apply state action with
+        | Ok _ -> true
+        | Error _ -> false)
 
 let buildGameOverState (winner: PlayerId) : GameState =
     let loser = opponentOf winner
@@ -58,7 +189,7 @@ let buildGameOverState (winner: PlayerId) : GameState =
     {
         ActivePlayer = loser
         TurnNumber = 2
-        Phase = DrawPhase
+        Phase = MainPhase
         Zones = buildZones loser [] (makeDeck "Hand" 5)
         GameOver = Some (winner, DeckOut loser)
     }

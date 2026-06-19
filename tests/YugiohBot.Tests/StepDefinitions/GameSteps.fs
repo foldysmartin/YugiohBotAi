@@ -17,6 +17,10 @@ type GameSteps() =
         | Some s -> s
         | None -> failwith "No game state in context"
 
+    let setGameOver (winner: PlayerId) (current: GameState) =
+        let loser = opponentOf winner
+        { current with GameOver = Some (winner, DeckOut loser) }
+
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards`` (player, count) =
         let deck = makeDeck "Card" (int count)
@@ -36,44 +40,235 @@ type GameSteps() =
             setupError <- Some e
 
     [<Given>]
-    member _.``player (.*) is in Draw Phase with (.*) cards in deck and (.*) cards in hand`` (player, deckCards, handCards) =
-        state <- Some (buildDrawPhaseState (parsePlayer player) (int deckCards) (int handCards))
-
-    [<Given>]
-    member _.``the game is in Standby Phase`` () =
-        state <- Some (buildStandbyGameState ())
-        applyError <- None
-
-    [<Given>]
     member _.``the game ended with player (.*) winning`` (player) =
         state <- Some (buildGameOverState (parsePlayer player))
 
+    [<Given>]
+    member _.``the game is over with player (.*) winning`` (player) =
+        state <- Some (setGameOver (parsePlayer player) (requireState ()))
+        applyError <- None
+
     [<When>]
-    member _.``player (.*) draws`` (player) =
+    member _.``the game becomes over with player (.*) winning`` (player) =
+        state <- Some (setGameOver (parsePlayer player) (requireState ()))
+        applyError <- None
+
+    [<When>]
+    member _.``the game is in Battle Phase on turn (.*)`` (turnNumber) =
+        state <- Some (setBattlePhase (int turnNumber) (requireState ()))
+        applyError <- None
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has monster "(.*)" in hand`` (name) =
         let current = requireState ()
-        let pid = parsePlayerOrRole player current
-        Assert.Equal(pid, current.ActivePlayer)
+        state <- Some (addMonsterToHand current current.ActivePlayer name)
 
-        match apply current Draw with
-        | Ok next -> state <- Some next
-        | Error e -> failwith $"Expected Ok from Draw, got Error {e}"
+    [<Given>]
+    [<When>]
+    member _.``the active player has non-monster "(.*)" in hand`` (name) =
+        let current = requireState ()
+        state <- Some (addNonMonsterToHand current current.ActivePlayer name)
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has only monsters "(.*)" and "(.*)" in hand`` (name1, name2) =
+        let current = requireState ()
+        state <- Some (setActivePlayerHandMonsters current [ name1; name2 ])
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) is empty`` (zoneIndex) =
+        let current = requireState ()
+        let player = current.ActivePlayer
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | None -> ()
+        | Some _ -> failwith $"Expected zone {zoneIndex} to be empty"
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeFaceUpAttack
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeFaceDownMonster
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up defense monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpDefense
+                    name
+                    (current.TurnNumber - 1)
+            )
 
     [<When>]
-    member _.``the active player ends the phase`` () =
-        match apply (requireState ()) EndPhase with
-        | Ok next -> state <- Some next
-        | Error e -> failwith $"Expected Ok from EndPhase, got Error {e}"
+    member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (FlipMonster (int zoneIndex)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from FlipMonster, got Error {e}"
 
     [<When>]
-    member _.``the active player attempts to draw`` () =
-        match apply (requireState ()) Draw with
-        | Ok _ -> failwith "Expected Error from Draw, got Ok"
+    member _.``the active player attempts to flip monster in zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (FlipMonster (int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
-    member _.``the active player attempts to end the phase`` () =
-        match apply (requireState ()) EndPhase with
-        | Ok _ -> failwith "Expected Error from EndPhase, got Ok"
+    member _.``the active player attempts to flip monster in invalid zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (FlipMonster (int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player changes position of monster in zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (ChangePosition (int zoneIndex)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from ChangePosition, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to change position of monster in zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (ChangePosition (int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from ChangePosition, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player normal summons "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
+
+    [<When>]
+    member _.``the active player sets "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (SetMonster (card.id, int zoneIndex)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from SetMonster, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to normal summon "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to set "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (SetMonster (card.id, int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from SetMonster, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to normal summon with an unknown card to zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+        let unknownId = System.Guid.NewGuid()
+
+        match apply current (NormalSummon (unknownId, int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to normal summon non-monster "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to normal summon "(.*)" to invalid zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player enters Battle Phase`` () =
+        match apply (requireState ()) EnterBattlePhase with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from EnterBattlePhase, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to enter Battle Phase`` () =
+        match apply (requireState ()) EnterBattlePhase with
+        | Ok _ -> failwith "Expected Error from EnterBattlePhase, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player ends their turn`` () =
+        match apply (requireState ()) EnterEndPhase with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from EnterEndPhase, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to end their turn`` () =
+        match apply (requireState ()) EnterEndPhase with
+        | Ok _ -> failwith "Expected Error from EnterEndPhase, got Ok"
         | Error e -> applyError <- Some e
 
     [<Then>]
@@ -95,40 +290,252 @@ type GameSteps() =
         Assert.Equal(parsePlayer player, (requireState ()).ActivePlayer)
 
     [<Then>]
-    member _.``the phase is Standby Phase`` () =
-        Assert.Equal(StandbyPhase, (requireState ()).Phase)
-
-    [<Then>]
     member _.``the phase is Main Phase`` () =
         Assert.Equal(MainPhase, (requireState ()).Phase)
 
     [<Then>]
-    member _.``the phase is still Draw Phase`` () =
-        Assert.Equal(DrawPhase, (requireState ()).Phase)
+    member _.``the phase is Battle Phase`` () =
+        Assert.Equal(BattlePhase, (requireState ()).Phase)
 
     [<Then>]
     member _.``turn number is (.*)`` (turnNumber) =
         Assert.Equal(int turnNumber, (requireState ()).TurnNumber)
 
     [<Then>]
-    member _.``available actions include EndPhase`` () =
-        Assert.Contains(EndPhase, actions (requireState ()))
+    member _.``available actions include EnterEndPhase`` () =
+        Assert.Contains(EnterEndPhase, actions (requireState ()))
+
+    [<Then>]
+    member _.``available actions include EnterBattlePhase`` () =
+        Assert.Contains(EnterBattlePhase, actions (requireState ()))
+
+    [<Then>]
+    member _.``EnterBattlePhase is not available`` () =
+        Assert.DoesNotContain(EnterBattlePhase, actions (requireState ()))
+
+    [<Then>]
+    member _.``only EnterEndPhase is available`` () =
+        Assert.Equal<list<GameAction>>([ EnterEndPhase ], actions (requireState ()))
 
     [<Then>]
     member _.``no actions are available`` () =
         Assert.Empty(actions (requireState ()))
 
     [<Then>]
-    member _.``the action fails with ActionNotAvailable Draw`` () =
-        match applyError with
-        | Some (ActionNotAvailable Draw) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable Draw, got {applyError}"
+    member _.``the game is not over`` () =
+        Assert.Equal(None, (requireState ()).GameOver)
 
     [<Then>]
-    member _.``the action fails with ActionNotAvailable EndPhase`` () =
+    member _.``both players have 5 empty monster zones`` () =
+        let current = requireState ()
+
+        let assertEmptyZones (player: PlayerId) =
+            Assert.Equal<List<FieldMonster option>>(List.init 5 (fun _ -> None), current.Zones.[player].MonsterZones)
+
+        assertEmptyZones Player1
+        assertEmptyZones Player2
+
+    [<Then>]
+    member _.``neither player has used normal summon this turn`` () =
+        let current = requireState ()
+        Assert.Equal(None, current.Zones.[Player1].NormalSummonOnTurn)
+        Assert.Equal(None, current.Zones.[Player2].NormalSummonOnTurn)
+
+    [<Then>]
+    member _.``player (.*) deck list length is still (.*)`` (player, count) =
+        let expected = int count
+
+        match parsePlayer player with
+        | Player1 -> Assert.Equal(expected, player1Deck.Length)
+        | Player2 -> Assert.Equal(expected, player2Deck.Length)
+
+    [<Then>]
+    member _.``the action fails with GameIsOver`` () =
         match applyError with
-        | Some (ActionNotAvailable EndPhase) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable EndPhase, got {applyError}"
+        | Some GameIsOver -> ()
+        | _ -> failwith $"Expected GameIsOver, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable EnterEndPhase`` () =
+        match applyError with
+        | Some (ActionNotAvailable EnterEndPhase) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable EnterEndPhase, got {applyError}"
+
+    [<Then>]
+    member _.``zone (.*) has a face-up defense monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+        let player = current.ActivePlayer
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | Some { Position = FaceUpDefense; Card = card } ->
+            match card.info with
+            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
+        | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``zone (.*) has a face-up attack monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+        let player = current.ActivePlayer
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | Some { Position = FaceUpAttack; Card = card } ->
+            match card.info with
+            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
+        | other -> failwith $"Expected face-up attack monster {name} in zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``zone (.*) has a face-down defense monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+        let player = current.ActivePlayer
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | Some { Position = FaceDownDefense; Card = card } ->
+            match card.info with
+            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
+        | other -> failwith $"Expected face-down defense monster {name} in zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``the active player has used normal summon this turn`` () =
+        let current = requireState ()
+
+        Assert.Equal(
+            Some current.TurnNumber,
+            current.Zones.[current.ActivePlayer].NormalSummonOnTurn
+        )
+
+    [<Then>]
+    member _.``the active player has (.*) cards in hand`` (count) =
+        Assert.Equal(int count, handCount (requireState ()) (requireState ()).ActivePlayer)
+
+    [<When>]
+    [<Then>]
+    member _.``available actions include normal summon of "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.True(hasNormalSummonAction current card (int zoneIndex))
+
+    [<When>]
+    [<Then>]
+    member _.``available actions include set monster "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.True(hasSetMonsterAction current card (int zoneIndex))
+
+    [<When>]
+    [<Then>]
+    member _.``no normal summon or set actions are available`` () =
+        Assert.False(hasSummonOrSetActions (requireState ()))
+
+    [<Then>]
+    member _.``available normal summon actions count is (.*)`` (count) =
+        Assert.Equal(int count, countNormalSummonActions (requireState ()))
+
+    [<Then>]
+    member _.``available set monster actions count is (.*)`` (count) =
+        Assert.Equal(int count, countSetMonsterActions (requireState ()))
+
+    [<Then>]
+    member _.``every available action succeeds when applied`` () =
+        Assert.True(allAvailableActionsSucceed (requireState ()))
+
+    [<Then>]
+    member _.``flip monster in zone (.*) is not available`` (zoneIndex) =
+        Assert.False(hasFlipMonsterAction (requireState ()) (int zoneIndex))
+
+    [<Then>]
+    member _.``change position of monster in zone (.*) is not available`` (zoneIndex) =
+        Assert.False(hasChangePositionAction (requireState ()) (int zoneIndex))
+
+    [<Then>]
+    member _.``the action fails with NotAMonster`` () =
+        match applyError with
+        | Some (NotAMonster _) -> ()
+        | _ -> failwith $"Expected NotAMonster, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with NormalSummonAlreadyUsed`` () =
+        match applyError with
+        | Some NormalSummonAlreadyUsed -> ()
+        | _ -> failwith $"Expected NormalSummonAlreadyUsed, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ZoneOccupied (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (ZoneOccupied zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected ZoneOccupied {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with CardNotInHand`` () =
+        match applyError with
+        | Some (CardNotInHand _) -> ()
+        | _ -> failwith $"Expected CardNotInHand, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with InvalidZoneIndex (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (InvalidZoneIndex zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected InvalidZoneIndex {zoneIndex}, got {applyError}"
+
+    [<When>]
+    [<Then>]
+    member _.``available actions include flip monster in zone (.*)`` (zoneIndex) =
+        Assert.True(hasFlipMonsterAction (requireState ()) (int zoneIndex))
+
+    [<When>]
+    [<Then>]
+    member _.``available actions include change position of monster in zone (.*)`` (zoneIndex) =
+        Assert.True(hasChangePositionAction (requireState ()) (int zoneIndex))
+
+    [<Then>]
+    member _.``the action fails with MonsterSummonedThisTurn (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (MonsterSummonedThisTurn zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected MonsterSummonedThisTurn {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with PositionAlreadyChanged (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (PositionAlreadyChanged zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected PositionAlreadyChanged {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with InvalidPositionForFlip (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (InvalidPositionForFlip zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected InvalidPositionForFlip {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with InvalidPositionForChange (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (InvalidPositionForChange zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected InvalidPositionForChange {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ZoneEmpty (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (ZoneEmpty zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected ZoneEmpty {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable FlipMonster`` () =
+        match applyError with
+        | Some (ActionNotAvailable (FlipMonster _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable FlipMonster, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable NormalSummon`` () =
+        match applyError with
+        | Some (ActionNotAvailable (NormalSummon _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable NormalSummon, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with BattlePhaseNotAllowedOnTurnOne`` () =
+        match applyError with
+        | Some BattlePhaseNotAllowedOnTurnOne -> ()
+        | _ -> failwith $"Expected BattlePhaseNotAllowedOnTurnOne, got {applyError}"
 
     [<Then>]
     member _.``the game is over`` () =
@@ -144,15 +551,8 @@ type GameSteps() =
         | other -> failwith $"Expected Some ({winner}, DeckOut {loser}), got {other}"
 
     [<Then>]
-    member _.``attempting to draw fails with GameIsOver`` () =
-        match apply (requireState ()) Draw with
-        | Ok _ -> failwith "Expected Error GameIsOver"
-        | Error GameIsOver -> ()
-        | Error e -> failwith $"Expected GameIsOver, got {e}"
-
-    [<Then>]
-    member _.``attempting to end the phase fails with GameIsOver`` () =
-        match apply (requireState ()) EndPhase with
+    member _.``attempting to end turn fails with GameIsOver`` () =
+        match apply (requireState ()) EnterEndPhase with
         | Ok _ -> failwith "Expected Error GameIsOver"
         | Error GameIsOver -> ()
         | Error e -> failwith $"Expected GameIsOver, got {e}"

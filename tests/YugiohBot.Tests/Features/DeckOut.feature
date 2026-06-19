@@ -1,17 +1,16 @@
 Feature: Deck-Out
-    Drawing with an empty deck ends the game; the opponent wins.
+    Auto-draw at the start of a turn with an empty deck ends the game; the opponent wins.
 
-Scenario: Drawing with an empty deck ends the game
-    Given player 1 is in Draw Phase with 0 cards in deck and 5 cards in hand
-    When player 1 draws
+Scenario: Deck-out via EnterEndPhase when new active player has empty deck
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 5 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
     Then the game is over
-    And player 2 wins by deck-out
-    And the phase is still Draw Phase
-    And player 1 has 0 cards in deck
-    And player 1 has 5 cards in hand
+    And player 1 wins by deck-out
+    And no actions are available
 
 Scenario: No actions are available after the game is over
     Given the game ended with player 2 winning
     Then no actions are available
-    And attempting to draw fails with GameIsOver
-    And attempting to end the phase fails with GameIsOver
+    And attempting to end turn fails with GameIsOver

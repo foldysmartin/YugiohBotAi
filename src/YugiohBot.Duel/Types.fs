@@ -10,10 +10,12 @@ type Phase =
     | DrawPhase
     | StandbyPhase
     | MainPhase
+    | BattlePhase
 
-type GameAction =
-    | Draw
-    | EndPhase
+type Position =
+    | FaceUpAttack
+    | FaceUpDefense
+    | FaceDownDefense
 
 type CardAction =
     | NoOp
@@ -22,6 +24,15 @@ type CardId = System.Guid
 
 type CardInfo =
     | Monster of name: string * attack: int * defense: int * level: int
+    | Other of name: string
+
+type GameAction =
+    | NormalSummon of handCardId: CardId * zoneIndex: int
+    | SetMonster of handCardId: CardId * zoneIndex: int
+    | FlipMonster of zoneIndex: int
+    | ChangePosition of zoneIndex: int
+    | EnterBattlePhase
+    | EnterEndPhase
 
 [<NoEquality; NoComparison>]
 type Card = {
@@ -31,9 +42,18 @@ type Card = {
     info: CardInfo
 }
 
+and [<NoEquality; NoComparison>] FieldMonster = {
+    Card: Card
+    Position: Position
+    SummonedOnTurn: int
+    PositionChangedOnTurn: int option
+}
+
 and [<NoEquality; NoComparison>] PlayerZones = {
     Deck: Card list
     Hand: Card list
+    MonsterZones: FieldMonster option list
+    NormalSummonOnTurn: int option
 }
 
 and [<NoEquality; NoComparison>] GameState = {
@@ -50,6 +70,17 @@ and GameEndReason =
 and GameError =
     | GameIsOver
     | ActionNotAvailable of GameAction
+    | CardNotInHand of CardId
+    | ZoneOccupied of zoneIndex: int
+    | ZoneEmpty of zoneIndex: int
+    | NotAMonster of CardId
+    | NormalSummonAlreadyUsed
+    | MonsterSummonedThisTurn of zoneIndex: int
+    | PositionAlreadyChanged of zoneIndex: int
+    | InvalidPositionForFlip of zoneIndex: int
+    | InvalidPositionForChange of zoneIndex: int
+    | BattlePhaseNotAllowedOnTurnOne
+    | InvalidZoneIndex of zoneIndex: int
 
 and SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

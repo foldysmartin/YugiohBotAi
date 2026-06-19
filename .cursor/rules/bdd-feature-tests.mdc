@@ -1,0 +1,38 @@
+---
+description: All tests must be Gherkin feature scenarios; no internal xUnit tests
+alwaysApply: true
+---
+
+# BDD-only testing
+
+All behavior tests live in `tests/YugiohBot.Tests/Features/*.feature` and run through TickSpec step definitions.
+
+## Do
+
+- Add or change scenarios in `.feature` files
+- Implement steps in `StepDefinitions/` that call the **public API** only: `createGame`, `actions`, `apply`
+- Use `StepHelpers.fs` to build Given-state when a scenario needs a specific starting position
+- Register new feature files in `TickSpecDiscovery.fs` and `YugiohBot.Tests.fsproj`
+
+## Do not
+
+- Add `*Tests.fs` modules with `[<Fact>]` or `[<Theory>]` that assert engine behavior
+- Test private/internal modules (`Game`, `Types` internals) directly from tests
+- Duplicate game logic in test code — steps must delegate to `YugiohBot.Duel`
+
+## Examples
+
+```gherkin
+# Good — observable behavior through the facade
+When the active player ends their turn
+Then the active player is player 2
+And turn number is 2
+```
+
+```fsharp
+// Bad — xUnit behavior test
+[<Fact>]
+let ``EnterEndPhase swaps player`` () = ...
+```
+
+`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; it is not a place for new test cases.

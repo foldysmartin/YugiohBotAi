@@ -12,14 +12,22 @@ let scenarios resourceName =
 let ``Game Setup`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
-[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.StandbyPhase.feature")>]
-let ``Standby Phase`` (scenario: XunitSerializableScenario) =
-    source.RunScenario(scenario)
-
-[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.DrawPhase.feature")>]
-let ``Draw Phase`` (scenario: XunitSerializableScenario) =
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.AutoDraw.feature")>]
+let ``Automatic Draw`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.DeckOut.feature")>]
 let ``Deck-Out`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MainPhase.feature")>]
+let ``Main Phase`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Actions.feature")>]
+let ``Available Actions`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.CardData.feature")>]
+let ``Card Data`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
