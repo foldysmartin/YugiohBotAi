@@ -5,7 +5,7 @@ Scenario: Turn 1 first player does not draw on create
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
-    Then the phase is Main Phase
+    Then the phase is Main Phase 1
     And turn number is 1
     And player 1 has 5 cards in hand
     And player 1 has 5 cards in deck
@@ -17,11 +17,11 @@ Scenario: After EnterEndPhase new active player on turn 2 draws one card
     And the active player ends their turn
     Then the active player is player 2
     And turn number is 2
-    And the phase is Main Phase
+    And the phase is Main Phase 1
     And player 2 has 6 cards in hand
     And player 2 has 4 cards in deck
 
-Scenario: Turn 2 plus player starts Main Phase with increased hand count
+Scenario: Turn 2 plus player starts Main Phase 1 with increased hand count
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -29,6 +29,6 @@ Scenario: Turn 2 plus player starts Main Phase with increased hand count
     And the active player ends their turn
     Then the active player is player 1
     And turn number is 3
-    And the phase is Main Phase
+    And the phase is Main Phase 1
     And player 1 has 6 cards in hand
     And player 1 has 4 cards in deck

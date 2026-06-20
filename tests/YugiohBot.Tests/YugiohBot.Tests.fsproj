@@ -17,9 +17,12 @@
     <EmbeddedResource Include="Features\GameSetup.feature" />
     <EmbeddedResource Include="Features\AutoDraw.feature" />
     <EmbeddedResource Include="Features\DeckOut.feature" />
-    <EmbeddedResource Include="Features\MainPhase.feature" />
+    <EmbeddedResource Include="Features\MainPhase1.feature" />
     <EmbeddedResource Include="Features\Actions.feature" />
     <EmbeddedResource Include="Features\CardData.feature" />
+    <EmbeddedResource Include="Features\BattlePhase.feature" />
+    <EmbeddedResource Include="Features\MainPhase2.feature" />
+    <EmbeddedResource Include="Features\LifePoints.feature" />
   </ItemGroup>
 
   <ItemGroup>

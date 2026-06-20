@@ -7,7 +7,7 @@ module internal Cards =
     let monsterCard name attack defense level : Card =
         {
             id = System.Guid.NewGuid()
-            info = Monster (name, attack, defense, level)
+            info = CardInfo.Monster (name, attack, defense, level)
             actions = fun _ -> []
             apply = fun state _ -> Ok state
         }

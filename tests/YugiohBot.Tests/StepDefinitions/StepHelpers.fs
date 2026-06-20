@@ -30,7 +30,10 @@ let handCount (state: GameState) (player: PlayerId) : int =
 
 let buildMonsterZones () = List.init 5 (fun _ -> None)
 
-let buildMainPhaseState
+let defaultLifePoints =
+    Map.ofList [ Player1, 8000; Player2, 8000 ]
+
+let buildMainPhase1State
     (activePlayer: PlayerId)
     (turnNumber: int)
     (p1Deck: Card list)
@@ -42,16 +45,18 @@ let buildMainPhaseState
         { Deck = deck
           Hand = hand
           MonsterZones = buildMonsterZones ()
+          Graveyard = []
           NormalSummonOnTurn = None }
 
     {
         ActivePlayer = activePlayer
         TurnNumber = turnNumber
-        Phase = MainPhase
+        Phase = MainPhase1
         Zones =
             Map.ofList
                 [ Player1, buildPlayerZones p1Deck p1Hand
                   Player2, buildPlayerZones p2Deck p2Hand ]
+        LifePoints = defaultLifePoints
         GameOver = None
     }
 
@@ -60,12 +65,14 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
         { Deck = []
           Hand = []
           MonsterZones = buildMonsterZones ()
+          Graveyard = []
           NormalSummonOnTurn = None }
 
     let active =
         { Deck = deck
           Hand = hand
           MonsterZones = buildMonsterZones ()
+          Graveyard = []
           NormalSummonOnTurn = None }
 
     match activePlayer with
@@ -79,7 +86,7 @@ let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Ca
     state.Zones.[player].Hand
     |> List.find (fun card ->
         match card.info with
-        | Monster (cardName, _, _, _) -> cardName = name
+        | CardInfo.Monster (cardName, _, _, _) -> cardName = name
         | Other cardName -> cardName = name)
 
 let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
@@ -89,21 +96,24 @@ let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : Game
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let placeMonsterInZone
+let placeMonsterInZoneWithStats
     (state: GameState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (name: string)
+    (atk: int)
+    (def: int)
     (summonedOnTurn: int)
     : GameState =
-    let card = monsterCard name 100 100 1
+    let card = monsterCard name atk def 1
 
     let fieldMonster = {
         Card = card
         Position = position
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
+        AttackedOnTurn = None
     }
 
     let zones = state.Zones.[player]
@@ -116,6 +126,16 @@ let placeMonsterInZone
         Zones =
             state.Zones
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let placeMonsterInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : GameState =
+    placeMonsterInZoneWithStats state player zoneIndex position name 100 100 summonedOnTurn
 
 let monsterZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
     state.Zones.[player].MonsterZones.[zoneIndex]
@@ -189,7 +209,8 @@ let buildGameOverState (winner: PlayerId) : GameState =
     {
         ActivePlayer = loser
         TurnNumber = 2
-        Phase = MainPhase
+        Phase = MainPhase1
         Zones = buildZones loser [] (makeDeck "Hand" 5)
+        LifePoints = defaultLifePoints
         GameOver = Some (winner, DeckOut loser)
     }

@@ -78,6 +78,7 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    [<Then>]
     member _.``zone (.*) is empty`` (zoneIndex) =
         let current = requireState ()
         let player = current.ActivePlayer
@@ -131,6 +132,144 @@ type GameSteps() =
                     name
                     (current.TurnNumber - 1)
             )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) life points are (.*)`` (player, lifePoints) =
+        let current = requireState ()
+        let playerId = parsePlayer player
+
+        state <-
+            Some { current with LifePoints = current.LifePoints |> Map.add playerId (int lifePoints) }
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<When>]
+    member _.``the active player attacks with monster in zone (.*) targeting opponent zone (.*)`` (attackerZone, defenderZone) =
+        let current = requireState ()
+
+        match apply current (Attack (int attackerZone, AttackTarget.Monster (int defenderZone))) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
+
+    [<When>]
+    member _.``the active player attacks with monster in zone (.*) directly`` (attackerZone) =
+        let current = requireState ()
+
+        match apply current (Attack (int attackerZone, Direct)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from Direct Attack, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to attack with monster in zone (.*) targeting opponent zone (.*)`` (attackerZone, defenderZone) =
+        let current = requireState ()
+
+        match apply current (Attack (int attackerZone, AttackTarget.Monster (int defenderZone))) with
+        | Ok _ -> failwith "Expected Error from Attack, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to attack with monster in zone (.*) directly`` (attackerZone) =
+        let current = requireState ()
+
+        match apply current (Attack (int attackerZone, Direct)) with
+        | Ok _ -> failwith "Expected Error from Direct Attack, got Ok"
+        | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
@@ -258,6 +397,14 @@ type GameSteps() =
         | Error e -> applyError <- Some e
 
     [<When>]
+    member _.``the active player enters Main Phase 2`` () =
+        match apply (requireState ()) EnterMainPhase2 with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from EnterMainPhase2, got Error {e}"
+
+    [<When>]
     member _.``the active player ends their turn`` () =
         match apply (requireState ()) EnterEndPhase with
         | Ok next ->
@@ -280,6 +427,11 @@ type GameSteps() =
         Assert.Equal(int count, handCount (requireState ()) (parsePlayer player))
 
     [<Then>]
+    member _.``player (.*) has (.*) life points`` (player, lifePoints) =
+        let current = requireState ()
+        Assert.Equal(int lifePoints, current.LifePoints.[parsePlayer player])
+
+    [<Then>]
     member _.``the game creation fails with DeckTooSmall`` () =
         match setupError with
         | Some (DeckTooSmall (_, 5, _)) -> ()
@@ -290,12 +442,16 @@ type GameSteps() =
         Assert.Equal(parsePlayer player, (requireState ()).ActivePlayer)
 
     [<Then>]
-    member _.``the phase is Main Phase`` () =
-        Assert.Equal(MainPhase, (requireState ()).Phase)
+    member _.``the phase is Main Phase 1`` () =
+        Assert.Equal(MainPhase1, (requireState ()).Phase)
 
     [<Then>]
     member _.``the phase is Battle Phase`` () =
         Assert.Equal(BattlePhase, (requireState ()).Phase)
+
+    [<Then>]
+    member _.``the phase is Main Phase 2`` () =
+        Assert.Equal(MainPhase2, (requireState ()).Phase)
 
     [<Then>]
     member _.``turn number is (.*)`` (turnNumber) =
@@ -308,6 +464,10 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include EnterBattlePhase`` () =
         Assert.Contains(EnterBattlePhase, actions (requireState ()))
+
+    [<Then>]
+    member _.``available actions include EnterMainPhase2`` () =
+        Assert.Contains(EnterMainPhase2, actions (requireState ()))
 
     [<Then>]
     member _.``EnterBattlePhase is not available`` () =
@@ -369,7 +529,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
             match card.info with
-            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
 
@@ -381,7 +541,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpAttack; Card = card } ->
             match card.info with
-            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-up attack monster {name} in zone {zoneIndex}, got {other}"
 
@@ -393,7 +553,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceDownDefense; Card = card } ->
             match card.info with
-            | Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-down defense monster {name} in zone {zoneIndex}, got {other}"
 
@@ -556,3 +716,75 @@ type GameSteps() =
         | Ok _ -> failwith "Expected Error GameIsOver"
         | Error GameIsOver -> ()
         | Error e -> failwith $"Expected GameIsOver, got {e}"
+
+    [<Then>]
+    member _.``opponent zone (.*) is empty`` (zoneIndex) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        match monsterZoneAt current opponent (int zoneIndex) with
+        | None -> ()
+        | Some _ -> failwith $"Expected opponent zone {zoneIndex} to be empty"
+
+    [<Then>]
+    member _.``opponent zone (.*) has a face-up attack monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        match monsterZoneAt current opponent (int zoneIndex) with
+        | Some { Position = FaceUpAttack; Card = card } ->
+            match card.info with
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in opponent zone {zoneIndex}"
+        | other -> failwith $"Expected face-up attack monster {name} in opponent zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``opponent zone (.*) has a face-up defense monster "(.*)"`` (zoneIndex, name) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        match monsterZoneAt current opponent (int zoneIndex) with
+        | Some { Position = FaceUpDefense; Card = card } ->
+            match card.info with
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in opponent zone {zoneIndex}"
+        | other -> failwith $"Expected face-up defense monster {name} in opponent zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``player (.*) graveyard top is "(.*)"`` (player, name) =
+        let current = requireState ()
+        let playerId = parsePlayer player
+
+        match current.Zones.[playerId].Graveyard with
+        | card :: _ ->
+            match card.info with
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | Other cardName -> Assert.Equal(name, cardName)
+        | [] -> failwith $"Expected graveyard top for {player}, got empty graveyard"
+
+    [<Then>]
+    member _.``the game is over with player (.*) winning by life points`` (player) =
+        let winner = parsePlayer player
+        let loser = opponentOf winner
+
+        match (requireState ()).GameOver with
+        | Some (w, LifePointsDepleted l) when w = winner && l = loser -> ()
+        | other -> failwith $"Expected Some ({winner}, LifePointsDepleted {loser}), got {other}"
+
+    [<Then>]
+    member _.``the action fails with MonsterAlreadyAttacked (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (MonsterAlreadyAttacked zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected MonsterAlreadyAttacked {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with AttackerNotInAttackPosition (.*)`` (zoneIndex) =
+        match applyError with
+        | Some (AttackerNotInAttackPosition zi) when zi = int zoneIndex -> ()
+        | _ -> failwith $"Expected AttackerNotInAttackPosition {zoneIndex}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with DirectAttackNotAllowed`` () =
+        match applyError with
+        | Some DirectAttackNotAllowed -> ()
+        | _ -> failwith $"Expected DirectAttackNotAllowed, got {applyError}"

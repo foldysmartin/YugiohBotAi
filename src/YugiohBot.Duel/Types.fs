@@ -9,8 +9,10 @@ type PlayerId =
 type Phase =
     | DrawPhase
     | StandbyPhase
-    | MainPhase
+    | MainPhase1
     | BattlePhase
+    | MainPhase2
+    | EndPhase
 
 type Position =
     | FaceUpAttack
@@ -26,13 +28,19 @@ type CardInfo =
     | Monster of name: string * attack: int * defense: int * level: int
     | Other of name: string
 
+type AttackTarget =
+    | Monster of defenderZoneIndex: int
+    | Direct
+
 type GameAction =
     | NormalSummon of handCardId: CardId * zoneIndex: int
     | SetMonster of handCardId: CardId * zoneIndex: int
     | FlipMonster of zoneIndex: int
     | ChangePosition of zoneIndex: int
     | EnterBattlePhase
+    | EnterMainPhase2
     | EnterEndPhase
+    | Attack of attackerZoneIndex: int * target: AttackTarget
 
 [<NoEquality; NoComparison>]
 type Card = {
@@ -47,12 +55,14 @@ and [<NoEquality; NoComparison>] FieldMonster = {
     Position: Position
     SummonedOnTurn: int
     PositionChangedOnTurn: int option
+    AttackedOnTurn: int option
 }
 
 and [<NoEquality; NoComparison>] PlayerZones = {
     Deck: Card list
     Hand: Card list
     MonsterZones: FieldMonster option list
+    Graveyard: Card list
     NormalSummonOnTurn: int option
 }
 
@@ -61,11 +71,13 @@ and [<NoEquality; NoComparison>] GameState = {
     TurnNumber: int
     Phase: Phase
     Zones: Map<PlayerId, PlayerZones>
+    LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
 }
 
 and GameEndReason =
     | DeckOut of Loser: PlayerId
+    | LifePointsDepleted of Loser: PlayerId
 
 and GameError =
     | GameIsOver
@@ -81,6 +93,11 @@ and GameError =
     | InvalidPositionForChange of zoneIndex: int
     | BattlePhaseNotAllowedOnTurnOne
     | InvalidZoneIndex of zoneIndex: int
+    | MonsterAlreadyAttacked of zoneIndex: int
+    | AttackerNotInAttackPosition of zoneIndex: int
+    | DirectAttackNotAllowed
+    | DefenderZoneEmpty of zoneIndex: int
+    | CannotAttackOwnMonster of zoneIndex: int
 
 and SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

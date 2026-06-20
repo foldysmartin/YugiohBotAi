@@ -17,8 +17,9 @@ type CardDataSteps() =
         {
             ActivePlayer = Player1
             TurnNumber = 1
-            Phase = MainPhase
+            Phase = MainPhase1
             Zones = Map.empty
+            LifePoints = defaultLifePoints
             GameOver = None
         }
 
@@ -53,7 +54,7 @@ type CardDataSteps() =
         match card with
         | Some c ->
             match c.info with
-            | Monster (cardName, cardAttack, cardDefense, cardLevel) ->
+            | CardInfo.Monster (cardName, cardAttack, cardDefense, cardLevel) ->
                 Assert.Equal(name, cardName)
                 Assert.Equal(int attack, cardAttack)
                 Assert.Equal(int defense, cardDefense)

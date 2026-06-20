@@ -29,14 +29,14 @@ Scenario: First player is configurable
     And player 2 has a deck of 10 cards
     When a game is created with player 2 going first
     Then the active player is player 2
-    And the phase is Main Phase
+    And the phase is Main Phase 1
     And turn number is 1
 
-Scenario: Game starts in Main Phase on turn 1
+Scenario: Game starts in Main Phase 1 on turn 1
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
-    Then the phase is Main Phase
+    Then the phase is Main Phase 1
     And turn number is 1
     And the active player is player 1
     And the game is not over

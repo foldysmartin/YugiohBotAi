@@ -5,8 +5,11 @@ module internal Game =
     open YugiohBot.Duel
 
     let private openingHandSize = 5
+    let private startingLifePoints = 8000
     let private monsterZoneCount = 5
     let private emptyMonsterZones = List.init monsterZoneCount (fun _ -> None)
+    let private initialLifePoints =
+        Map.ofList [ Player1, startingLifePoints; Player2, startingLifePoints ]
 
     let private opponentOf = function
         | Player1 -> Player2
@@ -27,18 +30,18 @@ module internal Game =
 
             { state with Zones = state.Zones |> Map.add activePlayer updatedZones }
 
-    let private advanceToMainPhase (state: GameState) : GameState =
+    let private advanceToMainPhase1 (state: GameState) : GameState =
         if state.GameOver.IsSome then
             state
         elif shouldSkipDraw state then
-            { state with Phase = MainPhase }
+            { state with Phase = MainPhase1 }
         else
             let afterDraw = drawOneCard state
 
             if afterDraw.GameOver.IsSome then
                 afterDraw
             else
-                { afterDraw with Phase = MainPhase }
+                { afterDraw with Phase = MainPhase1 }
 
     let private isValidZoneIndex zoneIndex =
         zoneIndex >= 0 && zoneIndex < monsterZoneCount
@@ -57,7 +60,7 @@ module internal Game =
     let private monsterCardsInHand (zones: PlayerZones) =
         zones.Hand
         |> List.filter (function
-            { info = Monster _ } -> true
+            { info = CardInfo.Monster _ } -> true
             | _ -> false)
 
     let private validateSummonOrSet
@@ -79,7 +82,7 @@ module internal Game =
                 | None -> Error (CardNotInHand handCardId)
                 | Some card ->
                     match card.info with
-                    | Monster _ -> Ok (card, zones)
+                    | CardInfo.Monster _ -> Ok (card, zones)
                     | _ -> Error (NotAMonster handCardId)
 
     let private placeMonsterInZone
@@ -94,6 +97,7 @@ module internal Game =
             Position = position
             SummonedOnTurn = state.TurnNumber
             PositionChangedOnTurn = None
+            AttackedOnTurn = None
         }
 
         let updatedMonsterZones =
@@ -138,6 +142,7 @@ module internal Game =
 
     let private updateMonsterInZone
         (state: GameState)
+        (player: PlayerId)
         (zones: PlayerZones)
         (zoneIndex: int)
         (monster: FieldMonster)
@@ -147,7 +152,7 @@ module internal Game =
 
         let updatedZones = { zones with MonsterZones = updatedMonsterZones }
 
-        { state with Zones = state.Zones |> Map.add state.ActivePlayer updatedZones }
+        { state with Zones = state.Zones |> Map.add player updatedZones }
 
     let private applyFlipMonster (state: GameState) (zoneIndex: int) : Result<GameState, GameError> =
         validateMonsterInZone state zoneIndex
@@ -160,7 +165,7 @@ module internal Game =
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
 
-                Ok (updateMonsterInZone state zones zoneIndex updatedMonster)
+                Ok (updateMonsterInZone state state.ActivePlayer zones zoneIndex updatedMonster)
             | _ -> Error (InvalidPositionForFlip zoneIndex))
 
     let private applyChangePosition (state: GameState) (zoneIndex: int) : Result<GameState, GameError> =
@@ -174,7 +179,7 @@ module internal Game =
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
 
-                Ok (updateMonsterInZone state zones zoneIndex updatedMonster)
+                Ok (updateMonsterInZone state state.ActivePlayer zones zoneIndex updatedMonster)
             | FaceUpDefense ->
                 let updatedMonster = {
                     monster with
@@ -182,8 +187,181 @@ module internal Game =
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
 
-                Ok (updateMonsterInZone state zones zoneIndex updatedMonster)
+                Ok (updateMonsterInZone state state.ActivePlayer zones zoneIndex updatedMonster)
             | FaceDownDefense -> Error (InvalidPositionForChange zoneIndex))
+
+    let private getMonsterStats (monster: FieldMonster) =
+        match monster.Card.info with
+        | CardInfo.Monster (_, attack, defense, _) -> attack, defense
+        | _ -> 0, 0
+
+    let private destroyMonster (state: GameState) (player: PlayerId) (zoneIndex: int) : GameState =
+        let zones = state.Zones.[player]
+
+        match zones.MonsterZones.[zoneIndex] with
+        | None -> state
+        | Some monster ->
+            let updatedMonsterZones =
+                zones.MonsterZones
+                |> List.mapi (fun i existing -> if i = zoneIndex then None else existing)
+
+            let updatedZones = {
+                zones with
+                    MonsterZones = updatedMonsterZones
+                    Graveyard = monster.Card :: zones.Graveyard
+            }
+
+            { state with Zones = state.Zones |> Map.add player updatedZones }
+
+    let private applyLifePointDamage (state: GameState) (player: PlayerId) (amount: int) : GameState =
+        let current = state.LifePoints.[player]
+        { state with LifePoints = state.LifePoints |> Map.add player (current - amount) }
+
+    let private setAttackedOnTurn (state: GameState) (zoneIndex: int) : GameState =
+        let zones = getActiveZones state
+
+        match zones.MonsterZones.[zoneIndex] with
+        | None -> state
+        | Some monster ->
+            let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
+            updateMonsterInZone state state.ActivePlayer zones zoneIndex updated
+
+    let private opponentHasMonsters (state: GameState) =
+        let opponent = opponentOf state.ActivePlayer
+        state.Zones.[opponent].MonsterZones |> List.exists Option.isSome
+
+    let private checkLifePointGameOver (state: GameState) : GameState =
+        state.LifePoints
+        |> Map.toList
+        |> List.tryFind (fun (_, lp) -> lp <= 0)
+        |> function
+            | None -> state
+            | Some (loser, _) ->
+                let winner = opponentOf loser
+                { state with GameOver = Some (winner, LifePointsDepleted loser) }
+
+    let private resolveAtkVsAtk
+        (state: GameState)
+        (attackerZone: int)
+        (defenderPlayer: PlayerId)
+        (defenderZone: int)
+        (atkA: int)
+        (atkD: int)
+        : GameState =
+        let afterMark = setAttackedOnTurn state attackerZone
+
+        if atkA > atkD then
+            afterMark
+            |> fun s -> destroyMonster s defenderPlayer defenderZone
+            |> fun s -> applyLifePointDamage s defenderPlayer (atkA - atkD)
+        elif atkA < atkD then
+            afterMark
+            |> fun s -> destroyMonster s s.ActivePlayer attackerZone
+            |> fun s -> applyLifePointDamage s s.ActivePlayer (atkD - atkA)
+        else
+            afterMark
+            |> fun s -> destroyMonster s defenderPlayer defenderZone
+            |> fun s -> destroyMonster s s.ActivePlayer attackerZone
+
+    let private resolveAtkVsDef
+        (state: GameState)
+        (attackerZone: int)
+        (defenderPlayer: PlayerId)
+        (defenderZone: int)
+        (atkA: int)
+        (defD: int)
+        : GameState =
+        let afterMark = setAttackedOnTurn state attackerZone
+
+        if atkA > defD then
+            destroyMonster afterMark defenderPlayer defenderZone
+        else
+            applyLifePointDamage afterMark state.ActivePlayer (defD - atkA)
+
+    let private resolveDirectAttack (state: GameState) (attackerZone: int) (atkA: int) : GameState =
+        let opponent = opponentOf state.ActivePlayer
+
+        state
+        |> fun s -> setAttackedOnTurn s attackerZone
+        |> fun s -> applyLifePointDamage s opponent atkA
+
+    let private applyAttack (state: GameState) (attackerZone: int) (target: AttackTarget) : Result<GameState, GameError> =
+        if state.Phase <> BattlePhase then
+            Error (ActionNotAvailable (Attack (attackerZone, target)))
+        elif not (isValidZoneIndex attackerZone) then
+            Error (InvalidZoneIndex attackerZone)
+        else
+            let activeZones = getActiveZones state
+
+            match activeZones.MonsterZones.[attackerZone] with
+            | None -> Error (ZoneEmpty attackerZone)
+            | Some attacker when attacker.Position <> FaceUpAttack ->
+                Error (AttackerNotInAttackPosition attackerZone)
+            | Some attacker when attacker.AttackedOnTurn = Some state.TurnNumber ->
+                Error (MonsterAlreadyAttacked attackerZone)
+            | Some attacker ->
+                let atkA, _ = getMonsterStats attacker
+                let defenderPlayer = opponentOf state.ActivePlayer
+                let defenderZones = state.Zones.[defenderPlayer]
+
+                match target with
+                | Direct ->
+                    if opponentHasMonsters state then
+                        Error DirectAttackNotAllowed
+                    else
+                        Ok (checkLifePointGameOver (resolveDirectAttack state attackerZone atkA))
+                | AttackTarget.Monster defenderZone ->
+                    if not (isValidZoneIndex defenderZone) then
+                        Error (InvalidZoneIndex defenderZone)
+                    else
+                        match defenderZones.MonsterZones.[defenderZone] with
+                        | None -> Error (DefenderZoneEmpty defenderZone)
+                        | Some defender ->
+                            let result =
+                                match defender.Position with
+                                | FaceUpAttack ->
+                                    let atkD, _ = getMonsterStats defender
+                                    resolveAtkVsAtk state attackerZone defenderPlayer defenderZone atkA atkD
+                                | FaceUpDefense ->
+                                    let _, defD = getMonsterStats defender
+                                    resolveAtkVsDef state attackerZone defenderPlayer defenderZone atkA defD
+                                | FaceDownDefense ->
+                                    let flipped = { defender with Position = FaceUpDefense }
+                                    let flippedState = updateMonsterInZone state defenderPlayer defenderZones defenderZone flipped
+                                    let _, defD = getMonsterStats flipped
+                                    resolveAtkVsDef flippedState attackerZone defenderPlayer defenderZone atkA defD
+
+                            Ok (checkLifePointGameOver result)
+
+    let private canAttack (state: GameState) (monster: FieldMonster) =
+        monster.Position = FaceUpAttack
+        && monster.AttackedOnTurn <> Some state.TurnNumber
+
+    let private enumerateAttackActions (state: GameState) : GameAction list =
+        let activePlayer = state.ActivePlayer
+        let opponent = opponentOf activePlayer
+        let activeZones = state.Zones.[activePlayer]
+        let opponentZones = state.Zones.[opponent]
+        let opponentMonsterZones =
+            opponentZones.MonsterZones
+            |> List.mapi (fun i m -> if m.IsSome then Some i else None)
+            |> List.choose id
+        let allOpponentEmpty = List.isEmpty opponentMonsterZones
+
+        activeZones.MonsterZones
+        |> List.mapi (fun attackerZone monsterOpt ->
+            match monsterOpt with
+            | Some monster when canAttack state monster ->
+                let monsterTargets =
+                    opponentMonsterZones
+                    |> List.map (fun defenderZone -> Attack (attackerZone, AttackTarget.Monster defenderZone))
+
+                let directTarget =
+                    if allOpponentEmpty then [ Attack (attackerZone, Direct) ] else []
+
+                monsterTargets @ directTarget
+            | _ -> [])
+        |> List.collect id
 
     let private enumerateSummonActions (state: GameState) : GameAction list =
         if not (canNormalSummonOrSet state) then
@@ -239,35 +417,53 @@ module internal Game =
                                 { Deck = p1Rest
                                   Hand = p1Hand
                                   MonsterZones = emptyMonsterZones
+                                  Graveyard = []
                                   NormalSummonOnTurn = None }
                             Player2,
                                 { Deck = p2Rest
                                   Hand = p2Hand
                                   MonsterZones = emptyMonsterZones
+                                  Graveyard = []
                                   NormalSummonOnTurn = None }
                         ]
+                    LifePoints = initialLifePoints
                     GameOver = None
                 }
 
-                Ok (advanceToMainPhase initialState)
+                Ok (advanceToMainPhase1 initialState)
 
-    let private mainPhaseTransitionActions (state: GameState) : GameAction list =
+    let private isMainPhase (phase: Phase) =
+        phase = MainPhase1 || phase = MainPhase2
+
+    let private mainPhaseActions (state: GameState) : GameAction list =
+        enumerateSummonActions state
+        |> List.append (enumeratePositionActions state)
+
+    let private mainPhase1TransitionActions (state: GameState) : GameAction list =
         if state.TurnNumber = 1 then
             [ EnterEndPhase ]
         else
             [ EnterBattlePhase; EnterEndPhase ]
+
+    let private battlePhaseTransitionActions = [ EnterMainPhase2; EnterEndPhase ]
+
+    let private battlePhaseActions (state: GameState) : GameAction list =
+        enumerateAttackActions state
+        |> List.append battlePhaseTransitionActions
 
     let actions (state: GameState) : GameAction list =
         match state.GameOver with
         | Some _ -> []
         | None ->
             match state.Phase with
-            | MainPhase ->
-                enumerateSummonActions state
-                |> List.append (enumeratePositionActions state)
-                |> List.append (mainPhaseTransitionActions state)
-            | BattlePhase -> [ EnterEndPhase ]
-            | DrawPhase | StandbyPhase -> []
+            | MainPhase1 ->
+                mainPhaseActions state
+                |> List.append (mainPhase1TransitionActions state)
+            | MainPhase2 ->
+                mainPhaseActions state
+                |> List.append [ EnterEndPhase ]
+            | BattlePhase -> battlePhaseActions state
+            | DrawPhase | StandbyPhase | EndPhase -> []
 
     let apply (state: GameState) (action: GameAction) : Result<GameState, GameError> =
         if state.GameOver.IsSome then
@@ -276,36 +472,42 @@ module internal Game =
             match action with
             | EnterEndPhase ->
                 match state.Phase with
-                | MainPhase | BattlePhase ->
+                | MainPhase1 | BattlePhase | MainPhase2 ->
                     let nextState =
                         { state with
                             ActivePlayer = opponentOf state.ActivePlayer
                             TurnNumber = state.TurnNumber + 1 }
 
-                    Ok (advanceToMainPhase nextState)
+                    Ok (advanceToMainPhase1 nextState)
                 | _ -> Error (ActionNotAvailable action)
             | NormalSummon (handCardId, zoneIndex) ->
-                if state.Phase <> MainPhase then
+                if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
                     applyNormalSummon state handCardId zoneIndex
             | SetMonster (handCardId, zoneIndex) ->
-                if state.Phase <> MainPhase then
+                if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
                     applySetMonster state handCardId zoneIndex
             | FlipMonster zoneIndex ->
-                if state.Phase <> MainPhase then
+                if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
                     applyFlipMonster state zoneIndex
             | ChangePosition zoneIndex ->
-                if state.Phase <> MainPhase then
+                if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
                     applyChangePosition state zoneIndex
             | EnterBattlePhase ->
                 match state.Phase with
-                | MainPhase when state.TurnNumber = 1 -> Error BattlePhaseNotAllowedOnTurnOne
-                | MainPhase -> Ok { state with Phase = BattlePhase }
+                | MainPhase1 when state.TurnNumber = 1 -> Error BattlePhaseNotAllowedOnTurnOne
+                | MainPhase1 -> Ok { state with Phase = BattlePhase }
                 | _ -> Error (ActionNotAvailable action)
+            | EnterMainPhase2 ->
+                match state.Phase with
+                | BattlePhase -> Ok { state with Phase = MainPhase2 }
+                | _ -> Error (ActionNotAvailable action)
+            | Attack (attackerZone, target) ->
+                applyAttack state attackerZone target

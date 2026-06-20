@@ -4,13 +4,13 @@ Scenario: Game over offers no actions
     Given the game ended with player 2 winning
     Then no actions are available
 
-Scenario: Main Phase offers EnterEndPhase
+Scenario: Main Phase 1 offers EnterEndPhase
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     Then available actions include EnterEndPhase
 
-Scenario: Main Phase offers summon and set actions when legal
+Scenario: Main Phase 1 offers summon and set actions when legal
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -19,7 +19,7 @@ Scenario: Main Phase offers summon and set actions when legal
     Then available actions include normal summon of "Dragon" to zone 0
     And available actions include set monster "Dragon" to zone 0
 
-Scenario: Turn 2 plus Main Phase offers EnterBattlePhase
+Scenario: Turn 2 plus Main Phase 1 offers EnterBattlePhase
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -37,7 +37,7 @@ Scenario: No summon or set actions after normal summon used
     And the active player normal summons "Dragon" to zone 0
     Then no normal summon or set actions are available
 
-Scenario: Main Phase enumerates all legal summon and set combinations
+Scenario: Main Phase 1 enumerates all legal summon and set combinations
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first

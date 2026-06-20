@@ -1,5 +1,5 @@
-Feature: Main Phase
-    After game creation the active player begins in Main Phase.
+Feature: Main Phase 1
+    After game creation the active player begins in Main Phase 1.
 
 Scenario: Ending turn on turn 1 swaps to player 2 and auto-draws
     Given player 1 has a deck of 10 cards
@@ -8,7 +8,7 @@ Scenario: Ending turn on turn 1 swaps to player 2 and auto-draws
     And the active player ends their turn
     Then the active player is player 2
     And turn number is 2
-    And the phase is Main Phase
+    And the phase is Main Phase 1
     And player 2 has 6 cards in hand
     And player 2 has 4 cards in deck
     And the game is not over
@@ -21,15 +21,15 @@ Scenario: Ending turn on turn 2 plus swaps player increments turn and auto-draws
     And the active player ends their turn
     Then the active player is player 1
     And turn number is 3
-    And the phase is Main Phase
+    And the phase is Main Phase 1
     And player 1 has 6 cards in hand
     And player 1 has 4 cards in deck
 
-Scenario: Game starts in Main Phase on turn 1
+Scenario: Game starts in Main Phase 1 on turn 1
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
-    Then the phase is Main Phase
+    Then the phase is Main Phase 1
     And turn number is 1
     And the active player is player 1
     And the game is not over
@@ -41,7 +41,7 @@ Scenario: Turn 1 does not offer Enter Battle Phase
     When a game is created with player 1 going first
     Then EnterBattlePhase is not available
 
-Scenario: Turn 2 plus Main Phase offers EnterBattlePhase and EnterEndPhase
+Scenario: Turn 2 plus Main Phase 1 offers EnterBattlePhase and EnterEndPhase
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -65,15 +65,16 @@ Scenario: Entering Battle Phase on turn 2 plus sets phase
     Then the phase is Battle Phase
     And turn number is 2
 
-Scenario: Battle Phase offers only EnterEndPhase
+Scenario: Battle Phase offers EnterMainPhase2 and EnterEndPhase when no monsters
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player ends their turn
     And the active player enters Battle Phase
-    Then only EnterEndPhase is available
+    Then available actions include EnterMainPhase2
+    And available actions include EnterEndPhase
 
-Scenario: Can skip Battle Phase and end turn from Main Phase on turn 2 plus
+Scenario: Can skip Battle Phase and end turn from Main Phase 1 on turn 2 plus
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -81,9 +82,9 @@ Scenario: Can skip Battle Phase and end turn from Main Phase on turn 2 plus
     And the active player ends their turn
     Then the active player is player 1
     And turn number is 3
-    And the phase is Main Phase
+    And the phase is Main Phase 1
 
-Scenario: Ending turn from Battle Phase advances to next player Main Phase
+Scenario: Ending turn from Battle Phase advances to next player Main Phase 1
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -91,7 +92,7 @@ Scenario: Ending turn from Battle Phase advances to next player Main Phase
     And the active player ends their turn
     Then the active player is player 2
     And turn number is 3
-    And the phase is Main Phase
+    And the phase is Main Phase 1
 
 Scenario: Game over offers no actions
     Given the game ended with player 2 winning
@@ -296,7 +297,7 @@ Scenario: Cannot flip in Battle Phase
     And the active player attempts to flip monster in zone 1
     Then the action fails with ActionNotAvailable FlipMonster
 
-Scenario: Summon flip and change position in one Main Phase
+Scenario: Summon flip and change position in one Main Phase 1
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
