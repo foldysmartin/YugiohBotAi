@@ -6,9 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Types.fs" />
+    <Compile Include="Duel.Public.fs" />
+    <Compile Include="GameQueries.fs" />
     <Compile Include="Game.fs" />
-    <Compile Include="Duel.fs" />
   </ItemGroup>
 
 </Project>

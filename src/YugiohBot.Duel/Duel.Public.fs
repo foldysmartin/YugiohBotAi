@@ -1,0 +1,124 @@
+namespace YugiohBot.Duel
+
+type PlayerId =
+    | Player1
+    | Player2
+
+type Phase =
+    | DrawPhase
+    | StandbyPhase
+    | MainPhase1
+    | BattlePhase
+    | MainPhase2
+    | EndPhase
+
+type Position =
+    | FaceUpAttack
+    | FaceUpDefense
+    | FaceDownDefense
+
+type CardId = System.Guid
+
+type CardInfo =
+    | Monster of name: string * attack: int * defense: int * level: int
+    | Other of name: string
+
+type AttackTarget =
+    | Monster of defenderCardId: CardId
+    | Direct
+
+type CardAction =
+    | NormalSummon of zoneIndex: int
+    | NormalSet of zoneIndex: int
+    | FlipSummon
+    | ChangePosition
+    | Attack of target: AttackTarget
+
+type GameAction =
+    | NormalSummon of handCardId: CardId * zoneIndex: int
+    | SetMonster of handCardId: CardId * zoneIndex: int
+    | FlipMonster of zoneIndex: int
+    | ChangePosition of zoneIndex: int
+    | EnterBattlePhase
+    | EnterMainPhase2
+    | EnterEndPhase
+    | Attack of attackerZoneIndex: int * target: AttackTarget
+
+type GameEvent =
+    | Summoned of cardId: CardId * zoneIndex: int
+    | Set of cardId: CardId * zoneIndex: int
+    | Flipped of cardId: CardId
+    | ChangedPosition of cardId: CardId
+    | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
+    | Destroyed of cardId: CardId
+    | LifePointsLost of player: PlayerId * amount: int
+
+type Events = GameEvent list
+
+type GameEndReason =
+    | DeckOut of Loser: PlayerId
+    | LifePointsDepleted of Loser: PlayerId
+
+type GameError =
+    | GameIsOver
+    | ActionNotAvailable of GameAction
+    | CardNotInHand of CardId
+    | ZoneOccupied of zoneIndex: int
+    | ZoneEmpty of zoneIndex: int
+    | NotAMonster of CardId
+    | NormalSummonAlreadyUsed
+    | MonsterSummonedThisTurn of zoneIndex: int
+    | PositionAlreadyChanged of zoneIndex: int
+    | InvalidPositionForFlip of zoneIndex: int
+    | InvalidPositionForChange of zoneIndex: int
+    | BattlePhaseNotAllowedOnTurnOne
+    | InvalidZoneIndex of zoneIndex: int
+    | MonsterAlreadyAttacked of zoneIndex: int
+    | AttackerNotInAttackPosition of zoneIndex: int
+    | DirectAttackNotAllowed
+    | DefenderNotFound of cardId: CardId
+    | CannotAttackOwnMonster of cardId: CardId
+    | CardNotOnField of cardId: CardId
+
+type SetupError =
+    | DeckTooSmall of PlayerId * required: int * actual: int
+
+type CardLocation =
+    | InHand of player: PlayerId
+    | InMonsterZone of player: PlayerId * zoneIndex: int
+    | InGraveyard of player: PlayerId
+    | InDeck of player: PlayerId
+    | NotFound
+
+[<NoEquality; NoComparison>]
+type Card = {
+    id: CardId
+    apply: GameState -> CardAction -> Result<Events, GameError>
+    actions: GameState -> CardAction list
+    info: CardInfo
+}
+
+and [<NoEquality; NoComparison>] FieldMonster = {
+    Card: Card
+    Position: Position
+    SummonedOnTurn: int
+    PositionChangedOnTurn: int option
+    AttackedOnTurn: int option
+}
+
+and [<NoEquality; NoComparison>] PlayerZones = {
+    Deck: Card list
+    Hand: Card list
+    MonsterZones: FieldMonster option list
+    Graveyard: Card list
+    NormalSummonOnTurn: int option
+}
+
+and [<NoEquality; NoComparison>] GameState = {
+    ActivePlayer: PlayerId
+    TurnNumber: int
+    Phase: Phase
+    Zones: Map<PlayerId, PlayerZones>
+    LifePoints: Map<PlayerId, int>
+    GameOver: (PlayerId * GameEndReason) option
+}

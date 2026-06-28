@@ -9,7 +9,7 @@ Scenario: ATK vs ATK attacker wins
     And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
     And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "Dragon" targeting opponent "Warrior"
     Then opponent zone 1 is empty
     And player 2 graveyard top is "Warrior"
     And player 2 has 7300 life points
@@ -24,7 +24,7 @@ Scenario: ATK vs ATK attacker loses
     And zone 0 already has a face-up attack monster "Weakling" with 1500 atk and 1000 def
     And opponent zone 1 already has a face-up attack monster "Champion" with 2000 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "Weakling" targeting opponent "Champion"
     Then zone 0 is empty
     And player 1 graveyard top is "Weakling"
     And player 1 has 7500 life points
@@ -39,7 +39,7 @@ Scenario: ATK vs ATK equal ATK both destroyed
     And zone 0 already has a face-up attack monster "TwinA" with 2000 atk and 1500 def
     And opponent zone 1 already has a face-up attack monster "TwinB" with 2000 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "TwinA" targeting opponent "TwinB"
     Then zone 0 is empty
     And opponent zone 1 is empty
     And player 1 graveyard top is "TwinA"
@@ -56,7 +56,7 @@ Scenario: ATK vs DEF successful
     And zone 0 already has a face-up attack monster "Knight" with 2000 atk and 1000 def
     And opponent zone 1 already has a face-up defense monster "Wall" with 500 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "Knight" targeting opponent "Wall"
     Then opponent zone 1 is empty
     And player 2 graveyard top is "Wall"
     And player 1 has 8000 life points
@@ -72,7 +72,7 @@ Scenario: ATK vs DEF failed
     And zone 0 already has a face-up attack monster "Knight" with 1800 atk and 1000 def
     And opponent zone 1 already has a face-up defense monster "Wall" with 500 atk and 2500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "Knight" targeting opponent "Wall"
     Then opponent zone 1 has a face-up defense monster "Wall"
     And player 1 has 7300 life points
     And zone 0 has a face-up attack monster "Knight"
@@ -86,7 +86,7 @@ Scenario: Face-down defense flip on attack
     And zone 0 already has a face-up attack monster "Knight" with 2000 atk and 1000 def
     And opponent zone 2 already has a face-down defense monster "Trap" with 500 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 2
+    And the active player attacks with "Knight" targeting opponent "Trap"
     Then opponent zone 2 is empty
     And player 2 graveyard top is "Trap"
     And zone 0 has a face-up attack monster "Knight"
@@ -99,7 +99,7 @@ Scenario: Direct attack
     And the active player ends their turn
     And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 directly
+    And the active player attacks with "Dragon" directly
     Then player 2 has 5500 life points
     And zone 0 has a face-up attack monster "Dragon"
 
@@ -112,7 +112,7 @@ Scenario: Illegal direct attack
     And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
     And opponent zone 1 already has a face-up attack monster "Guard" with 1000 atk and 1000 def
     And the active player enters Battle Phase
-    And the active player attempts to attack with monster in zone 0 directly
+    And the active player attempts to attack with "Dragon" directly
     Then the action fails with DirectAttackNotAllowed
 
 Scenario: Already attacked this turn
@@ -125,8 +125,8 @@ Scenario: Already attacked this turn
     And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
     And opponent zone 2 already has a face-up attack monster "Guard" with 1000 atk and 1000 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
-    And the active player attempts to attack with monster in zone 0 targeting opponent zone 2
+    And the active player attacks with "Dragon" targeting opponent "Warrior"
+    And the active player attempts to attack with "Dragon" targeting opponent "Guard"
     Then the action fails with MonsterAlreadyAttacked 0
 
 Scenario: Attacker not in attack position
@@ -138,7 +138,7 @@ Scenario: Attacker not in attack position
     And zone 0 already has a face-up defense monster "Wall" with 1000 atk and 2500 def
     And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attempts to attack with monster in zone 0 targeting opponent zone 1
+    And the active player attempts to attack with "Wall" targeting opponent "Warrior"
     Then the action fails with AttackerNotInAttackPosition 0
 
 Scenario: Optional attacks enter battle and exit without attacking

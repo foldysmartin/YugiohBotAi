@@ -21,8 +21,16 @@ type GameSteps() =
         let loser = opponentOf winner
         { current with GameOver = Some (winner, DeckOut loser) }
 
+    let attackerZoneFromName (current: GameState) (name: string) : int =
+        let cardId = lookupCardId name
+
+        match GameQueries.findCardLocation current cardId with
+        | InMonsterZone (player, zoneIndex) when player = current.ActivePlayer -> zoneIndex
+        | _ -> failwith $"Expected active player monster \"{name}\" on field"
+
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards`` (player, count) =
+        resetCardRegistry ()
         let deck = makeDeck "Card" (int count)
 
         match parsePlayer player with
@@ -41,6 +49,7 @@ type GameSteps() =
 
     [<Given>]
     member _.``the game ended with player (.*) winning`` (player) =
+        resetCardRegistry ()
         state <- Some (buildGameOverState (parsePlayer player))
 
     [<Given>]
@@ -236,38 +245,44 @@ type GameSteps() =
             )
 
     [<When>]
-    member _.``the active player attacks with monster in zone (.*) targeting opponent zone (.*)`` (attackerZone, defenderZone) =
+    member _.``the active player attacks with "(.*)" targeting opponent "(.*)"`` (attackerName, defenderName) =
         let current = requireState ()
+        let attackerZone = attackerZoneFromName current attackerName
+        let defenderCardId = lookupCardId defenderName
 
-        match apply current (Attack (int attackerZone, AttackTarget.Monster (int defenderZone))) with
+        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
 
     [<When>]
-    member _.``the active player attacks with monster in zone (.*) directly`` (attackerZone) =
+    member _.``the active player attacks with "(.*)" directly`` (attackerName) =
         let current = requireState ()
+        let attackerZone = attackerZoneFromName current attackerName
 
-        match apply current (Attack (int attackerZone, Direct)) with
+        match apply current (Attack (attackerZone, Direct)) with
         | Ok next ->
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from Direct Attack, got Error {e}"
 
     [<When>]
-    member _.``the active player attempts to attack with monster in zone (.*) targeting opponent zone (.*)`` (attackerZone, defenderZone) =
+    member _.``the active player attempts to attack with "(.*)" targeting opponent "(.*)"`` (attackerName, defenderName) =
         let current = requireState ()
+        let attackerZone = attackerZoneFromName current attackerName
+        let defenderCardId = lookupCardId defenderName
 
-        match apply current (Attack (int attackerZone, AttackTarget.Monster (int defenderZone))) with
+        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
-    member _.``the active player attempts to attack with monster in zone (.*) directly`` (attackerZone) =
+    member _.``the active player attempts to attack with "(.*)" directly`` (attackerName) =
         let current = requireState ()
+        let attackerZone = attackerZoneFromName current attackerName
 
-        match apply current (Attack (int attackerZone, Direct)) with
+        match apply current (Attack (attackerZone, Direct)) with
         | Ok _ -> failwith "Expected Error from Direct Attack, got Ok"
         | Error e -> applyError <- Some e
 

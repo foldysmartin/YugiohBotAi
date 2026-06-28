@@ -3,6 +3,19 @@ module internal StepHelpers
 open YugiohBot.Duel
 open YugiohBot.CardData
 
+let mutable private cardRegistry: Map<string, CardId> = Map.empty
+
+let resetCardRegistry () =
+    cardRegistry <- Map.empty
+
+let registerCard (name: string) (cardId: CardId) =
+    cardRegistry <- cardRegistry |> Map.add name cardId
+
+let lookupCardId (name: string) : CardId =
+    match cardRegistry |> Map.tryFind name with
+    | Some cardId -> cardId
+    | None -> failwith $"Unknown card name: {name}"
+
 let opponentOf = function
     | Player1 -> Player2
     | Player2 -> Player1
@@ -20,7 +33,11 @@ let parsePlayerOrRole (name: string) (state: GameState) : PlayerId =
     | other -> parsePlayer other
 
 let makeDeck (prefix: string) (count: int) : Card list =
-    List.init count (fun i -> monsterCard $"{prefix}{i}" 100 100 1)
+    List.init count (fun i ->
+        let name = $"{prefix}{i}"
+        let card = monsterCard name 100 100 1
+        registerCard name card.id
+        card)
 
 let deckCount (state: GameState) (player: PlayerId) : int =
     state.Zones.[player].Deck.Length
@@ -91,6 +108,7 @@ let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Ca
 
 let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
     let card = monsterCard name 100 100 1
+    registerCard name card.id
     let zones = state.Zones.[player]
 
     { state with
@@ -107,6 +125,7 @@ let placeMonsterInZoneWithStats
     (summonedOnTurn: int)
     : GameState =
     let card = monsterCard name atk def 1
+    registerCard name card.id
 
     let fieldMonster = {
         Card = card
@@ -168,11 +187,14 @@ let hasSummonOrSetActions (state: GameState) =
         | _ -> false)
 
 let nonMonsterCard (name: string) : Card =
+    let cardId = System.Guid.NewGuid()
+    registerCard name cardId
+
     {
-        id = System.Guid.NewGuid()
+        id = cardId
         info = Other name
         actions = fun _ -> []
-        apply = fun state _ -> Ok state
+        apply = fun _ _ -> Error (NotAMonster cardId)
     }
 
 let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
@@ -185,7 +207,12 @@ let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : G
 let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameState =
     let player = state.ActivePlayer
     let zones = state.Zones.[player]
-    let cards = names |> List.map (fun name -> monsterCard name 100 100 1)
+    let cards =
+        names
+        |> List.map (fun name ->
+            let card = monsterCard name 100 100 1
+            registerCard name card.id
+            card)
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = cards } }

@@ -16,7 +16,7 @@ Scenario: Life points reduced after battle damage
     And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
     And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 targeting opponent zone 1
+    And the active player attacks with "Dragon" targeting opponent "Warrior"
     Then player 2 has 7300 life points
     And player 1 has 8000 life points
 
@@ -29,7 +29,7 @@ Scenario: Lethal mid-battle ends game without turn change
     And player 2 life points are 4000
     And zone 0 already has a face-up attack monster "Dragon" with 8000 atk and 2000 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 directly
+    And the active player attacks with "Dragon" directly
     Then the game is over with player 1 winning by life points
     And the active player is player 1
     And turn number is 3
@@ -45,6 +45,6 @@ Scenario: Negative life points stored on overkill
     And player 2 life points are 500
     And zone 0 already has a face-up attack monster "Dragon" with 800 atk and 2000 def
     And the active player enters Battle Phase
-    And the active player attacks with monster in zone 0 directly
+    And the active player attacks with "Dragon" directly
     Then player 2 has -300 life points
     And the game is over with player 1 winning by life points

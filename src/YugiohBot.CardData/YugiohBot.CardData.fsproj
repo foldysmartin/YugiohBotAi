@@ -6,8 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Summon.fs" />
+    <Compile Include="Position.fs" />
+    <Compile Include="Battle.fs" />
     <Compile Include="Cards.fs" />
-    <Compile Include="CardData.fs" />
+    <Compile Include="CardData.Public.fs" />
   </ItemGroup>
 
   <ItemGroup>

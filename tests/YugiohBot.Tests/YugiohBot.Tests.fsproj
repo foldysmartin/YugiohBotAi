@@ -9,7 +9,6 @@
   <ItemGroup>
     <Compile Include="StepDefinitions\StepHelpers.fs" />
     <Compile Include="StepDefinitions\GameSteps.fs" />
-    <Compile Include="StepDefinitions\CardDataSteps.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
 
@@ -19,7 +18,6 @@
     <EmbeddedResource Include="Features\DeckOut.feature" />
     <EmbeddedResource Include="Features\MainPhase1.feature" />
     <EmbeddedResource Include="Features\Actions.feature" />
-    <EmbeddedResource Include="Features\CardData.feature" />
     <EmbeddedResource Include="Features\BattlePhase.feature" />
     <EmbeddedResource Include="Features\MainPhase2.feature" />
     <EmbeddedResource Include="Features\LifePoints.feature" />

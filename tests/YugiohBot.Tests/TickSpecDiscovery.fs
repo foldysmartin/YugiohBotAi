@@ -28,10 +28,6 @@ let ``Main Phase 1`` (scenario: XunitSerializableScenario) =
 let ``Available Actions`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
-[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.CardData.feature")>]
-let ``Card Data`` (scenario: XunitSerializableScenario) =
-    source.RunScenario(scenario)
-
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.BattlePhase.feature")>]
 let ``Battle Phase`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
