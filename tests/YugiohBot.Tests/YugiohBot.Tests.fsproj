@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Features\BattlePhase.feature" />
     <EmbeddedResource Include="Features\MainPhase2.feature" />
     <EmbeddedResource Include="Features\LifePoints.feature" />
+    <EmbeddedResource Include="Features\TributeSummon.feature" />
   </ItemGroup>
 
   <ItemGroup>

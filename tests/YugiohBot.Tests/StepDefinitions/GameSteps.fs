@@ -28,6 +28,30 @@ type GameSteps() =
         | InMonsterZone (player, zoneIndex) when player = current.ActivePlayer -> zoneIndex
         | _ -> failwith $"Expected active player monster \"{name}\" on field"
 
+    let parseTributeNames (tributeSpec: string) : CardId list =
+        if System.String.IsNullOrWhiteSpace tributeSpec then
+            []
+        else
+            tributeSpec.Split(',')
+            |> Array.map (fun s -> s.Trim().Trim('"'))
+            |> Array.filter (fun s -> s.Length > 0)
+            |> Array.map lookupCardId
+            |> Array.toList
+
+    let applyTributeSummon (current: GameState) (name: string) (zoneIndex: string) (tributeCardIds: CardId list) =
+        let card = findHandCardByName current current.ActivePlayer name
+        apply current (NormalSummon (card.id, int zoneIndex, tributeCardIds))
+
+    let applyTributeSet (current: GameState) (name: string) (zoneIndex: string) (tributeCardIds: CardId list) =
+        let card = findHandCardByName current current.ActivePlayer name
+        apply current (SetMonster (card.id, int zoneIndex, tributeCardIds))
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has level (.*) monster "(.*)" in hand`` (level, name) =
+        let current = requireState ()
+        state <- Some (addLevelMonsterToHand current current.ActivePlayer name (int level))
+
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards`` (player, count) =
         resetCardRegistry ()
@@ -335,7 +359,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        match apply current (NormalSummon (card.id, int zoneIndex, [])) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -346,7 +370,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (SetMonster (card.id, int zoneIndex)) with
+        match apply current (SetMonster (card.id, int zoneIndex, [])) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -357,7 +381,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        match apply current (NormalSummon (card.id, int zoneIndex, [])) with
         | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
         | Error e -> applyError <- Some e
 
@@ -366,7 +390,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (SetMonster (card.id, int zoneIndex)) with
+        match apply current (SetMonster (card.id, int zoneIndex, [])) with
         | Ok _ -> failwith "Expected Error from SetMonster, got Ok"
         | Error e -> applyError <- Some e
 
@@ -375,7 +399,7 @@ type GameSteps() =
         let current = requireState ()
         let unknownId = System.Guid.NewGuid()
 
-        match apply current (NormalSummon (unknownId, int zoneIndex)) with
+        match apply current (NormalSummon (unknownId, int zoneIndex, [])) with
         | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
         | Error e -> applyError <- Some e
 
@@ -384,7 +408,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        match apply current (NormalSummon (card.id, int zoneIndex, [])) with
         | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
         | Error e -> applyError <- Some e
 
@@ -393,9 +417,66 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon (card.id, int zoneIndex)) with
+        match apply current (NormalSummon (card.id, int zoneIndex, [])) with
         | Ok _ -> failwith "Expected Error from NormalSummon, got Ok"
         | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to tribute summon "(.*)" to zone (.*) tributing (.*)`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let tributeCardIds = parseTributeNames tributeNames
+
+        match applyTributeSummon current name zoneIndex tributeCardIds with
+        | Ok _ -> failwith "Expected Error from tribute NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to tribute set "(.*)" to zone (.*) tributing (.*)`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let tributeCardIds = parseTributeNames tributeNames
+
+        match applyTributeSet current name zoneIndex tributeCardIds with
+        | Ok _ -> failwith "Expected Error from tribute SetMonster, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to tribute summon "(.*)" to zone (.*) with no tributes`` (name, zoneIndex) =
+        let current = requireState ()
+
+        match applyTributeSummon current name zoneIndex [] with
+        | Ok _ -> failwith "Expected Error from tribute NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to tribute summon "(.*)" to zone (.*) with unknown tribute card`` (name, zoneIndex) =
+        let current = requireState ()
+        let unknownId = System.Guid.NewGuid()
+
+        match applyTributeSummon current name zoneIndex [ unknownId ] with
+        | Ok _ -> failwith "Expected Error from tribute NormalSummon, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player tribute summons "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let tributeCardIds = parseTributeNames tributeNames
+
+        match applyTributeSummon current name zoneIndex tributeCardIds with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from tribute NormalSummon, got Error {e}"
+
+    [<When>]
+    member _.``the active player tribute sets "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let tributeCardIds = parseTributeNames tributeNames
+
+        match applyTributeSet current name zoneIndex tributeCardIds with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from tribute SetMonster, got Error {e}"
 
     [<When>]
     member _.``the active player enters Battle Phase`` () =
@@ -601,6 +682,29 @@ type GameSteps() =
 
     [<When>]
     [<Then>]
+    member _.``available actions include tribute summon of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        let tributeCardIds = parseTributeNames tributeNames
+        Assert.True(hasNormalSummonActionWithTributes current card (int zoneIndex) tributeCardIds)
+
+    [<When>]
+    [<Then>]
+    member _.``available actions include tribute set of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        let tributeCardIds = parseTributeNames tributeNames
+        Assert.True(hasSetMonsterActionWithTributes current card (int zoneIndex) tributeCardIds)
+
+    [<When>]
+    [<Then>]
+    member _.``no tribute summon or set actions for "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.True(hasNoSummonOrSetActionsForCard current card)
+
+    [<When>]
+    [<Then>]
     member _.``no normal summon or set actions are available`` () =
         Assert.False(hasSummonOrSetActions (requireState ()))
 
@@ -623,6 +727,42 @@ type GameSteps() =
     [<Then>]
     member _.``change position of monster in zone (.*) is not available`` (zoneIndex) =
         Assert.False(hasChangePositionAction (requireState ()) (int zoneIndex))
+
+    [<Then>]
+    member _.``the action fails with TributeError WrongCount (.*) (.*)`` (required, actual) =
+        match applyError with
+        | Some (TributeError (WrongCount (r, a))) when r = int required && a = int actual -> ()
+        | _ -> failwith $"Expected TributeError WrongCount ({required}, {actual}), got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with TributeError OpponentMonster "(.*)"`` (name) =
+        let cardId = lookupCardId name
+
+        match applyError with
+        | Some (TributeError (OpponentMonster id)) when id = cardId -> ()
+        | _ -> failwith $"Expected TributeError OpponentMonster {name}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with TributeError CardInHand "(.*)"`` (name) =
+        let cardId = lookupCardId name
+
+        match applyError with
+        | Some (TributeError (CardInHand id)) when id = cardId -> ()
+        | _ -> failwith $"Expected TributeError CardInHand {name}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with TributeError Duplicate "(.*)"`` (name) =
+        let cardId = lookupCardId name
+
+        match applyError with
+        | Some (TributeError (Duplicate id)) when id = cardId -> ()
+        | _ -> failwith $"Expected TributeError Duplicate {name}, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with TributeError CardNotFound`` () =
+        match applyError with
+        | Some (TributeError (CardNotFound _)) -> ()
+        | _ -> failwith $"Expected TributeError CardNotFound, got {applyError}"
 
     [<Then>]
     member _.``the action fails with NotAMonster`` () =

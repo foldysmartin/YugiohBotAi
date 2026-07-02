@@ -6,8 +6,10 @@ module internal Cards =
 
     let private monsterApply (card: Card) (state: GameState) (action: CardAction) : Result<Events, GameError> =
         match action with
-        | CardAction.NormalSummon zoneIndex -> Summon.validateNormalSummon state card zoneIndex
-        | CardAction.NormalSet zoneIndex -> Summon.validateNormalSet state card zoneIndex
+        | CardAction.NormalSummon (zoneIndex, tributeCardIds) ->
+            Summon.validateNormalSummon state card zoneIndex tributeCardIds
+        | CardAction.NormalSet (zoneIndex, tributeCardIds) ->
+            Summon.validateNormalSet state card zoneIndex tributeCardIds
         | CardAction.FlipSummon -> Position.validateFlipSummon state card
         | CardAction.ChangePosition -> Position.validateChangePosition state card
         | CardAction.Attack target -> Battle.validateAttack state card target

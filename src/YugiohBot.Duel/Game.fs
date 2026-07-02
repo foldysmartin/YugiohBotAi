@@ -49,8 +49,10 @@ module internal Game =
 
     let private cardActionToGameAction (state: GameState) (card: Card) (cardAction: CardAction) : GameAction option =
         match cardAction with
-        | CardAction.NormalSummon zoneIndex -> Some (NormalSummon (card.id, zoneIndex))
-        | CardAction.NormalSet zoneIndex -> Some (SetMonster (card.id, zoneIndex))
+        | CardAction.NormalSummon (zoneIndex, tributeCardIds) ->
+            Some (NormalSummon (card.id, zoneIndex, tributeCardIds))
+        | CardAction.NormalSet (zoneIndex, tributeCardIds) ->
+            Some (SetMonster (card.id, zoneIndex, tributeCardIds))
         | CardAction.FlipSummon ->
             match GameQueriesImpl.findCardLocation state card.id with
             | InMonsterZone (player, zoneIndex) when player = state.ActivePlayer -> Some (FlipMonster zoneIndex)
@@ -123,6 +125,24 @@ module internal Game =
             | Some (loser, _) ->
                 let winner = opponentOf loser
                 { state with GameOver = Some (winner, LifePointsDepleted loser) }
+
+    let private sendMonsterToGraveyard (state: GameState) (cardId: CardId) : GameState =
+        match GameQueriesImpl.findFieldMonsterByCardId state cardId with
+        | None -> state
+        | Some (player, zoneIndex, monster) ->
+            let zones = state.Zones.[player]
+
+            let updatedMonsterZones =
+                zones.MonsterZones
+                |> List.mapi (fun index existing -> if index = zoneIndex then None else existing)
+
+            let updatedZones = {
+                zones with
+                    MonsterZones = updatedMonsterZones
+                    Graveyard = monster.Card :: zones.Graveyard
+            }
+
+            { state with Zones = state.Zones |> Map.add player updatedZones }
 
     // Event order matters for battle resolution: DeclaredAttack must precede Destroyed / LifePointsLost
     // from the same attack so flip-and-calc uses the updated defender position.
@@ -238,23 +258,9 @@ module internal Game =
                     updateMonsterInZone stateAfterAttacker player zones zoneIndex flipped
                 | Some _ -> stateAfterAttacker
 
-        | Destroyed cardId ->
-            match GameQueriesImpl.findFieldMonsterByCardId state cardId with
-            | None -> state
-            | Some (player, zoneIndex, monster) ->
-                let zones = state.Zones.[player]
+        | Tributed cardId -> sendMonsterToGraveyard state cardId
 
-                let updatedMonsterZones =
-                    zones.MonsterZones
-                    |> List.mapi (fun index existing -> if index = zoneIndex then None else existing)
-
-                let updatedZones = {
-                    zones with
-                        MonsterZones = updatedMonsterZones
-                        Graveyard = monster.Card :: zones.Graveyard
-                }
-
-                { state with Zones = state.Zones |> Map.add player updatedZones }
+        | Destroyed cardId -> sendMonsterToGraveyard state cardId
 
         | LifePointsLost (player, amount) ->
             applyLifePointDamage state player amount
@@ -382,16 +388,16 @@ module internal Game =
 
                     Ok (advanceToMainPhase1 nextState)
                 | _ -> Error (ActionNotAvailable action)
-            | NormalSummon (handCardId, zoneIndex) ->
+            | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId (CardAction.NormalSummon zoneIndex)
-            | SetMonster (handCardId, zoneIndex) ->
+                    applyCardActionFromHand state handCardId (CardAction.NormalSummon (zoneIndex, tributeCardIds))
+            | SetMonster (handCardId, zoneIndex, tributeCardIds) ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId (CardAction.NormalSet zoneIndex)
+                    applyCardActionFromHand state handCardId (CardAction.NormalSet (zoneIndex, tributeCardIds))
             | FlipMonster zoneIndex ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)

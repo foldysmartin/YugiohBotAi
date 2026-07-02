@@ -168,11 +168,35 @@ let placeFaceUpAttack state player zoneIndex name summonedOnTurn =
 let monsterZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : Position option =
     monsterZoneAt state player zoneIndex |> Option.map (fun m -> m.Position)
 
+let monsterCardWithLevel name attack defense level : Card =
+    let card = monsterCard name attack defense level
+    registerCard name card.id
+    card
+
+let addLevelMonsterToHand (state: GameState) (player: PlayerId) (name: string) (level: int) : GameState =
+    let card = monsterCardWithLevel name 100 100 level
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let hasNormalSummonActionWithTributes (state: GameState) (card: Card) (zoneIndex: int) (tributeCardIds: CardId list) =
+    actions state |> List.contains (NormalSummon (card.id, zoneIndex, tributeCardIds))
+
 let hasNormalSummonAction (state: GameState) (card: Card) (zoneIndex: int) =
-    actions state |> List.contains (NormalSummon (card.id, zoneIndex))
+    hasNormalSummonActionWithTributes state card zoneIndex []
+
+let hasSetMonsterActionWithTributes (state: GameState) (card: Card) (zoneIndex: int) (tributeCardIds: CardId list) =
+    actions state |> List.contains (SetMonster (card.id, zoneIndex, tributeCardIds))
 
 let hasSetMonsterAction (state: GameState) (card: Card) (zoneIndex: int) =
-    actions state |> List.contains (SetMonster (card.id, zoneIndex))
+    hasSetMonsterActionWithTributes state card zoneIndex []
+
+let hasNoSummonOrSetActionsForCard (state: GameState) (card: Card) =
+    actions state
+    |> List.forall (function
+        | NormalSummon (id, _, _) | SetMonster (id, _, _) -> id <> card.id
+        | _ -> true)
 
 let hasFlipMonsterAction (state: GameState) (zoneIndex: int) =
     actions state |> List.contains (FlipMonster zoneIndex)

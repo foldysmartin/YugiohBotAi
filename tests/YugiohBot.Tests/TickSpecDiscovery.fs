@@ -39,3 +39,7 @@ let ``Main Phase 2`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.LifePoints.feature")>]
 let ``Life Points`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.TributeSummon.feature")>]
+let ``Tribute Summon`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

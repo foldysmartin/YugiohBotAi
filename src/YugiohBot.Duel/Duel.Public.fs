@@ -28,15 +28,15 @@ type AttackTarget =
     | Direct
 
 type CardAction =
-    | NormalSummon of zoneIndex: int
-    | NormalSet of zoneIndex: int
+    | NormalSummon of zoneIndex: int * tributeCardIds: CardId list
+    | NormalSet of zoneIndex: int * tributeCardIds: CardId list
     | FlipSummon
     | ChangePosition
     | Attack of target: AttackTarget
 
 type GameAction =
-    | NormalSummon of handCardId: CardId * zoneIndex: int
-    | SetMonster of handCardId: CardId * zoneIndex: int
+    | NormalSummon of handCardId: CardId * zoneIndex: int * tributeCardIds: CardId list
+    | SetMonster of handCardId: CardId * zoneIndex: int * tributeCardIds: CardId list
     | FlipMonster of zoneIndex: int
     | ChangePosition of zoneIndex: int
     | EnterBattlePhase
@@ -45,6 +45,7 @@ type GameAction =
     | Attack of attackerZoneIndex: int * target: AttackTarget
 
 type GameEvent =
+    | Tributed of cardId: CardId
     | Summoned of cardId: CardId * zoneIndex: int
     | Set of cardId: CardId * zoneIndex: int
     | Flipped of cardId: CardId
@@ -59,7 +60,17 @@ type GameEndReason =
     | DeckOut of Loser: PlayerId
     | LifePointsDepleted of Loser: PlayerId
 
+type TributeError =
+    | OpponentMonster of cardId: CardId
+    | CardInHand of cardId: CardId
+    | CardInGraveyard of cardId: CardId
+    | CardInDeck of cardId: CardId
+    | CardNotFound of cardId: CardId
+    | Duplicate of cardId: CardId
+    | WrongCount of required: int * actual: int
+
 type GameError =
+    | TributeError of TributeError
     | GameIsOver
     | ActionNotAvailable of GameAction
     | CardNotInHand of CardId
