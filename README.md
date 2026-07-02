@@ -1,6 +1,6 @@
 # YugiohBot
 
-F# Yu-Gi-Oh duel engine with Main Phase actions, automatic draw resolution, and a Battle Phase stub (no combat).
+F# Yu-Gi-Oh duel engine with Main Phase actions, automatic draw resolution, Battle Phase combat, and a console duel against a random AI opponent.
 
 `createGame` lands the active player in **Main Phase** on turn 1 (no opening draw). **EnterEndPhase** swaps players, increments the turn, and auto-draws for the new active player. Draw and Standby resolve internally — there is no public `Draw` or `EndPhase` action.
 
@@ -11,10 +11,15 @@ Full rules, public API, and mandatory test scenarios are defined in [spec.md](sp
 | Project | Role |
 |---------|------|
 | `YugiohBot.Duel` | Core game types and logic (`createGame`, `actions`, `apply`) |
-| `YugiohBot.CardData` | Card construction (`monsterCard`) |
+| `YugiohBot.CardEffects` | Card construction (`monsterCard`) |
+| `YugiohBot.Catalog` | Starter monster catalog (`all`, `instantiate`) |
+| `YugiohBot.DeckBuilder` | Deck validation, random build, shuffle |
+| `YugiohBot.GameLoop` | Turn loop (`runDuel`) |
+| `YugiohBot.RandomPlayer` | Random legal-action player |
+| `YugiohBot.Console` | Interactive Human vs AI console duel |
 | `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) |
 
-Public API is exposed only through `YugiohBot.Duel/Duel.fs` and `YugiohBot.CardData/CardData.fs`. All other modules are internal.
+Library public APIs live in each project's `*.Public.fs` files. Internal implementation modules are not referenced across project boundaries.
 
 ## Public actions
 
@@ -23,7 +28,9 @@ Public API is exposed only through `YugiohBot.Duel/Duel.fs` and `YugiohBot.CardD
 | `NormalSummon` / `SetMonster` | Main Phase |
 | `FlipMonster` / `ChangePosition` | Main Phase |
 | `EnterBattlePhase` | Main Phase (turn 2+) |
+| `EnterMainPhase2` | Battle Phase |
 | `EnterEndPhase` | Main Phase or Battle Phase |
+| `Attack` | Battle Phase |
 
 ## Prerequisites
 
@@ -59,18 +66,39 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 |---------|--------|
 | `GameSetup.feature` | Opening hands, deck validation, zone initialization |
 | `AutoDraw.feature` | Turn-1 skip and auto-draw on `EnterEndPhase` |
-| `MainPhase.feature` | Summon, set, flip, change position, phase transitions, Battle stub |
+| `MainPhase1.feature` | Summon, set, flip, change position, phase transitions |
+| `MainPhase2.feature` | Main Phase 2 actions |
+| `BattlePhase.feature` | Battle Phase entry, attacks, direct attacks |
+| `LifePoints.feature` | Life Point damage and depletion |
+| `TributeSummon.feature` | Tribute summon and set |
 | `DeckOut.feature` | Deck-out via auto-draw |
 | `Actions.feature` | `actions` enumeration and error paths |
-| `CardData.feature` | Card construction |
+| `Catalog.feature` | Catalog data and `instantiate` |
+| `DeckBuilder.feature` | Deck validation, random build, shuffle |
+| `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
+
+## Console duel
+
+Play a full duel against a random AI opponent (you are always Player 1):
+
+```bash
+dotnet run --project src/YugiohBot.Console
+```
+
+The console builds two random 40-card decks from the catalog, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. Setup failures print to stderr and exit with code 1; a completed match prints the result and exits 0.
 
 ## Solution layout
 
 ```text
-YugiohBot.sln
+YugiohBot.slnx
 src/
-  YugiohBot.Duel/       # Types.fs, Game.fs (internal), Duel.fs (public)
-  YugiohBot.CardData/   # Cards.fs (internal), CardData.fs (public)
+  YugiohBot.Duel/         # Duel.Public.fs, Game.fs (internal)
+  YugiohBot.CardEffects/  # CardEffects.Public.fs
+  YugiohBot.Catalog/      # Catalog.Public.fs
+  YugiohBot.DeckBuilder/  # DeckBuilder.Public.fs
+  YugiohBot.GameLoop/     # GameLoop.Public.fs
+  YugiohBot.RandomPlayer/ # RandomPlayer.Public.fs
+  YugiohBot.Console/      # Program.fs, Display.fs, ConsolePlayer.fs
 tests/
-  YugiohBot.Tests/      # Features/, StepDefinitions/
+  YugiohBot.Tests/        # Features/, StepDefinitions/
 ```

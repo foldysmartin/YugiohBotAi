@@ -43,3 +43,15 @@ let ``Life Points`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.TributeSummon.feature")>]
 let ``Tribute Summon`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Catalog.feature")>]
+let ``Catalog`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.DeckBuilder.feature")>]
+let ``Deck Builder`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.GameLoop.feature")>]
+let ``Game Loop`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

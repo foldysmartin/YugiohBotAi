@@ -1,7 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/YugiohBot.CardData/YugiohBot.CardData.fsproj" />
+    <Project Path="src/YugiohBot.CardEffects/YugiohBot.CardEffects.fsproj" />
+    <Project Path="src/YugiohBot.Catalog/YugiohBot.Catalog.fsproj" />
+    <Project Path="src/YugiohBot.DeckBuilder/YugiohBot.DeckBuilder.fsproj" />
     <Project Path="src/YugiohBot.Duel/YugiohBot.Duel.fsproj" />
+    <Project Path="src/YugiohBot.GameLoop/YugiohBot.GameLoop.fsproj" />
+    <Project Path="src/YugiohBot.RandomPlayer/YugiohBot.RandomPlayer.fsproj" />
+    <Project Path="src/YugiohBot.Console/YugiohBot.Console.fsproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/YugiohBot.Tests/YugiohBot.Tests.fsproj" />

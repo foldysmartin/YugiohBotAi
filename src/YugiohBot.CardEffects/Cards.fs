@@ -1,4 +1,4 @@
-namespace YugiohBot.CardData
+namespace YugiohBot.CardEffects
 
 module internal Cards =
 

@@ -9,13 +9,24 @@
 
 - Each project has one concern; its published contract lives in `*.Public.fs` files
 - Implementation modules are `internal`; downstream projects consume only `*.Public.fs` surfaces
-- `YugiohBot.Duel` and `YugiohBot.CardData`
-- Dependency direction: `YugiohBot.Tests` → `YugiohBot.CardData` → `YugiohBot.Duel`
+- Dependency direction (each project may only reference projects above it in this list):
+
+```text
+YugiohBot.Duel
+YugiohBot.CardEffects → Duel
+YugiohBot.Catalog → CardEffects
+YugiohBot.DeckBuilder → Catalog, CardEffects
+YugiohBot.GameLoop → Duel
+YugiohBot.RandomPlayer → GameLoop
+YugiohBot.Console → Duel, GameLoop, RandomPlayer, DeckBuilder, Catalog
+YugiohBot.Tests → Duel, CardEffects, Catalog, DeckBuilder, GameLoop, RandomPlayer
+```
+
 - Do not add project references that violate this graph
 
 ### Published contract (`*.Public.fs`)
 
-Each library project exposes its cross-project surface through one or more files named **`*.Public.fs`** (e.g. `Duel.Public.fs`, `CardData.Public.fs`). The `Public` suffix marks a file as part of the published contract.
+Each library project exposes its cross-project surface through one or more files named **`*.Public.fs`** (e.g. `Duel.Public.fs`, `CardEffects.Public.fs`). The `Public` suffix marks a file as part of the published contract.
 
 **File layout (per project):**
 
@@ -54,8 +65,6 @@ module Duel =
 // Game.fs — internal
 module internal Game = ...
 ```
-
-**Migration:** `Duel.fs`, `CardData.fs`, and standalone public `Types.fs` are legacy facades — consolidate into topic-based `*.Public.fs` files.
 
 ## Parse, don't validate
 

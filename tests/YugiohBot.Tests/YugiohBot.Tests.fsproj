@@ -9,6 +9,9 @@
   <ItemGroup>
     <Compile Include="StepDefinitions\StepHelpers.fs" />
     <Compile Include="StepDefinitions\GameSteps.fs" />
+    <Compile Include="StepDefinitions\CatalogSteps.fs" />
+    <Compile Include="StepDefinitions\DeckBuilderSteps.fs" />
+    <Compile Include="StepDefinitions\GameLoopSteps.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
 
@@ -22,6 +25,9 @@
     <EmbeddedResource Include="Features\MainPhase2.feature" />
     <EmbeddedResource Include="Features\LifePoints.feature" />
     <EmbeddedResource Include="Features\TributeSummon.feature" />
+    <EmbeddedResource Include="Features\Catalog.feature" />
+    <EmbeddedResource Include="Features\DeckBuilder.feature" />
+    <EmbeddedResource Include="Features\GameLoop.feature" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,7 +41,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
-    <ProjectReference Include="..\..\src\YugiohBot.CardData\YugiohBot.CardData.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.CardEffects\YugiohBot.CardEffects.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.Catalog\YugiohBot.Catalog.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.DeckBuilder\YugiohBot.DeckBuilder.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.RandomPlayer\YugiohBot.RandomPlayer.fsproj" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,5 @@
-namespace YugiohBot.CardData
+namespace YugiohBot.CardEffects
 
 [<AutoOpen>]
-module CardData =
+module CardEffects =
     let monsterCard = Cards.monsterCard

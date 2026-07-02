@@ -10,7 +10,7 @@
     <Compile Include="Position.fs" />
     <Compile Include="Battle.fs" />
     <Compile Include="Cards.fs" />
-    <Compile Include="CardData.Public.fs" />
+    <Compile Include="CardEffects.Public.fs" />
   </ItemGroup>
 
   <ItemGroup>

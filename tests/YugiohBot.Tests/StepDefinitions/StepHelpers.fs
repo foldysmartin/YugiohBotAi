@@ -1,7 +1,11 @@
 module internal StepHelpers
 
+open YugiohBot.Catalog
+open YugiohBot.DeckBuilder
 open YugiohBot.Duel
-open YugiohBot.CardData
+open YugiohBot.CardEffects
+open YugiohBot.GameLoop
+open YugiohBot.RandomPlayer
 
 let mutable private cardRegistry: Map<string, CardId> = Map.empty
 
@@ -253,6 +257,27 @@ let allAvailableActionsSucceed (state: GameState) =
         match apply state action with
         | Ok _ -> true
         | Error _ -> false)
+
+let buildSeededRandomDecks (seed: int) : System.Random * Card list * Card list =
+    let rng = System.Random seed
+
+    let deck1 =
+        match DeckBuilder.buildRandom rng Catalog.all with
+        | Ok deck -> deck
+        | Error error -> failwith $"buildRandom failed for player 1 deck: {error}"
+
+    let deck2 =
+        match DeckBuilder.buildRandom rng Catalog.all with
+        | Ok deck -> deck
+        | Error error -> failwith $"buildRandom failed for player 2 deck: {error}"
+
+    (rng, deck1, deck2)
+
+let randomFirstPlayer (rng: System.Random) : PlayerId =
+    if rng.Next 2 = 0 then Player1 else Player2
+
+let resolveRandomPlayers (rng: System.Random) : PlayerId -> Player =
+    fun _ -> RandomPlayer.create rng
 
 let buildGameOverState (winner: PlayerId) : GameState =
     let loser = opponentOf winner
