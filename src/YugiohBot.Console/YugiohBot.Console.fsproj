@@ -15,8 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\YugiohBot.Catalog\YugiohBot.Catalog.fsproj" />
-    <ProjectReference Include="..\YugiohBot.DeckBuilder\YugiohBot.DeckBuilder.fsproj" />
+    <ProjectReference Include="..\YugiohBot.Cards\YugiohBot.Cards.fsproj" />
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
     <ProjectReference Include="..\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
     <ProjectReference Include="..\YugiohBot.RandomPlayer\YugiohBot.RandomPlayer.fsproj" />

@@ -56,6 +56,46 @@ module internal ActionLabels =
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
             | None -> $"unknown monster"
 
+    let private shortCardId (cardId: CardId) : string =
+        cardId.ToString("N").Substring(0, 8)
+
+    let private formatTributesWithoutState (tributeCardIds: CardId list) : string =
+        tributeCardIds
+        |> List.map shortCardId
+        |> String.concat ", "
+
+    let private formatAttackTargetWithoutState (target: AttackTarget) : string =
+        match target with
+        | Direct -> "direct"
+        | Monster defenderCardId -> $"monster {shortCardId defenderCardId}"
+
+    let formatActionWithoutState (action: GameAction) : string =
+        match action with
+        | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->
+            if List.isEmpty tributeCardIds then
+                $"Normal Summon card {shortCardId handCardId} to zone {zoneIndex}"
+            else
+                $"Normal Summon card {shortCardId handCardId} to zone {zoneIndex} (tributes: {formatTributesWithoutState tributeCardIds})"
+
+        | SetMonster (handCardId, zoneIndex, tributeCardIds) ->
+            if List.isEmpty tributeCardIds then
+                $"Set card {shortCardId handCardId} to zone {zoneIndex}"
+            else
+                $"Set card {shortCardId handCardId} to zone {zoneIndex} (tributes: {formatTributesWithoutState tributeCardIds})"
+
+        | FlipMonster zoneIndex -> $"Flip Summon zone {zoneIndex}"
+
+        | ChangePosition zoneIndex -> $"Change position of zone {zoneIndex}"
+
+        | EnterBattlePhase -> "Enter Battle Phase"
+
+        | EnterMainPhase2 -> "Enter Main Phase 2"
+
+        | EnterEndPhase -> "Enter End Phase"
+
+        | Attack (attackerZoneIndex, target) ->
+            $"Attack from zone {attackerZoneIndex} → {formatAttackTargetWithoutState target}"
+
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
         match action with
         | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->

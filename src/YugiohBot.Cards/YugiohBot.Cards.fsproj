@@ -6,11 +6,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Catalog.Public.fs" />
+    <Compile Include="Cards.Public.fs" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\YugiohBot.CardEffects\YugiohBot.CardEffects.fsproj" />
+    <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
   </ItemGroup>
 
 </Project>

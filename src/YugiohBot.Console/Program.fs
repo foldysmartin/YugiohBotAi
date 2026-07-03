@@ -1,7 +1,6 @@
 open System
-open YugiohBot.Catalog
+open YugiohBot.Cards
 open YugiohBot.Console
-open YugiohBot.DeckBuilder
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
@@ -12,7 +11,7 @@ let humanSeat = Player1
 let formatDeckError = function
     | DeckError.WrongSize (expected, actual) -> $"Deck must have {expected} cards, got {actual}."
     | DeckError.TooManyCopies (key, count) -> $"Too many copies of \"{key}\": {count} (max 3)."
-    | DeckError.EmptyCatalog -> "Catalog is empty; cannot build a deck."
+    | DeckError.EmptyCardPool -> "Card pool is empty; cannot build a deck."
 
 let formatSetupError = function
     | SetupError.DeckTooSmall (player, required, actual) ->
@@ -48,7 +47,7 @@ let formatHumanResult (winner: PlayerId) (reason: GameEndReason) : string =
     $"{outcome} {detail}"
 
 let buildDeck (rng: Random) : Result<Card list, DeckError> =
-    DeckBuilder.buildRandom rng Catalog.all
+    Cards.buildRandom rng Cards.all
 
 let randomFirstPlayer (rng: Random) : PlayerId =
     if rng.Next 2 = 0 then Player1 else Player2
@@ -73,7 +72,7 @@ let main _argv =
     | Ok p1Deck, Ok p2Deck ->
         let firstPlayer = randomFirstPlayer rng
 
-        match createGame firstPlayer p1Deck p2Deck with
+        match createGame rng firstPlayer p1Deck p2Deck with
         | Error error ->
             eprintfn "%s" (formatSetupError error)
             1
@@ -84,8 +83,8 @@ let main _argv =
                 if player = humanSeat then
                     humanPlayer
                 else
-                    RandomPlayer.createWithLogger rng (fun state action ->
-                        let label = Display.formatAction humanSeat state action
+                    RandomPlayer.createWithLogger rng (fun action ->
+                        let label = Display.formatActionWithoutState action
                         io.WriteLine $"Opponent: {label}")
 
             let finalState, winner, reason =

@@ -12,8 +12,7 @@ Full rules, public API, and mandatory test scenarios are defined in [spec.md](sp
 |---------|------|
 | `YugiohBot.Duel` | Core game types and logic (`createGame`, `actions`, `apply`) |
 | `YugiohBot.CardEffects` | Card construction (`monsterCard`) |
-| `YugiohBot.Catalog` | Starter monster catalog (`all`, `instantiate`) |
-| `YugiohBot.DeckBuilder` | Deck validation, random build, shuffle |
+| `YugiohBot.Cards` | Card pool, deck validation, and random deck build (`all`, `build`, `buildRandom`) |
 | `YugiohBot.GameLoop` | Turn loop (`runDuel`) |
 | `YugiohBot.RandomPlayer` | Random legal-action player |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
@@ -64,7 +63,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 
 | Feature | Covers |
 |---------|--------|
-| `GameSetup.feature` | Opening hands, deck validation, zone initialization |
+| `GameSetup.feature` | Opening hands, deck validation, shuffle, zone initialization |
 | `AutoDraw.feature` | Turn-1 skip and auto-draw on `EnterEndPhase` |
 | `MainPhase1.feature` | Summon, set, flip, change position, phase transitions |
 | `MainPhase2.feature` | Main Phase 2 actions |
@@ -73,8 +72,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `TributeSummon.feature` | Tribute summon and set |
 | `DeckOut.feature` | Deck-out via auto-draw |
 | `Actions.feature` | `actions` enumeration and error paths |
-| `Catalog.feature` | Catalog data and `instantiate` |
-| `DeckBuilder.feature` | Deck validation, random build, shuffle |
+| `Cards.feature` | Card pool, deck build, random deck, summon integration |
 | `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
 
 ## Console duel
@@ -85,7 +83,7 @@ Play a full duel against a random AI opponent (you are always Player 1):
 dotnet run --project src/YugiohBot.Console
 ```
 
-The console builds two random 40-card decks from the catalog, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. Setup failures print to stderr and exit with code 1; a completed match prints the result and exits 0.
+The console builds two random 40-card decks from the card pool, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. Setup failures print to stderr and exit with code 1; a completed match prints the result and exits 0.
 
 ## Solution layout
 
@@ -94,8 +92,7 @@ YugiohBot.slnx
 src/
   YugiohBot.Duel/         # Duel.Public.fs, Game.fs (internal)
   YugiohBot.CardEffects/  # CardEffects.Public.fs
-  YugiohBot.Catalog/      # Catalog.Public.fs
-  YugiohBot.DeckBuilder/  # DeckBuilder.Public.fs
+  YugiohBot.Cards/        # Cards.Public.fs
   YugiohBot.GameLoop/     # GameLoop.Public.fs
   YugiohBot.RandomPlayer/ # RandomPlayer.Public.fs
   YugiohBot.Console/      # Program.fs, Display.fs, ConsolePlayer.fs

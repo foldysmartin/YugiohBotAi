@@ -64,3 +64,10 @@ Scenario: createGame does not modify caller deck lists
     When a game is created with player 1 going first
     Then player 1 deck list length is still 10
     And player 2 deck list length is still 10
+
+Scenario: createGame shuffles deck order
+    Given player 1 has an ordered deck of 40 distinct catalog cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    Then player 1 in-game deck order differs from the ordered input deck
+    And player 1 deck list length is still 40

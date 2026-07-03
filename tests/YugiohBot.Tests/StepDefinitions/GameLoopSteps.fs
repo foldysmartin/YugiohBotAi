@@ -2,8 +2,7 @@ namespace YugiohBot.Tests.StepDefinitions
 
 open TickSpec
 open global.Xunit
-open YugiohBot.Catalog
-open YugiohBot.DeckBuilder
+open YugiohBot.Cards
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
@@ -51,7 +50,7 @@ type GameLoopSteps() =
         | Player2 -> player2Deck <- deck
 
     [<Given>]
-    member _.``two random decks built from the catalog with seed (.*)`` (seed) =
+    member _.``two random decks built from the card pool with seed (.*)`` (seed) =
         resetCardRegistry ()
         let rng, deck1, deck2 = buildSeededRandomDecks (int seed)
         seededRng <- Some rng
@@ -67,13 +66,13 @@ type GameLoopSteps() =
 
         let firstPlayer = randomFirstPlayer rng
 
-        match createGame firstPlayer player1Deck player2Deck with
+        match createGame rng firstPlayer player1Deck player2Deck with
         | Ok state -> gameState <- Some state
         | Error error -> failwith $"createGame failed: {error}"
 
     [<When>]
     member _.``a game loop duel starts with player (.*) going first`` (player) =
-        match createGame (parsePlayer player) player1Deck player2Deck with
+        match createGame testRng (parsePlayer player) player1Deck player2Deck with
         | Ok state -> gameState <- Some state
         | Error error -> failwith $"createGame failed: {error}"
 

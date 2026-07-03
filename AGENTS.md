@@ -14,12 +14,11 @@
 ```text
 YugiohBot.Duel
 YugiohBot.CardEffects → Duel
-YugiohBot.Catalog → CardEffects
-YugiohBot.DeckBuilder → Catalog, CardEffects
+YugiohBot.Cards → CardEffects, Duel
 YugiohBot.GameLoop → Duel
 YugiohBot.RandomPlayer → GameLoop
-YugiohBot.Console → Duel, GameLoop, RandomPlayer, DeckBuilder, Catalog
-YugiohBot.Tests → Duel, CardEffects, Catalog, DeckBuilder, GameLoop, RandomPlayer
+YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
+YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
 - Do not add project references that violate this graph
@@ -56,9 +55,9 @@ type GameAction = NormalSummon of ... | EnterEndPhase | ...
 type GameState = { ... }
 
 module Duel =
-    let createGame = Game.createGame
-    let actions = Game.actions
-    let apply = Game.apply
+ let createGame = Game.createGame
+ let actions = Game.actions
+ let apply = Game.apply
 ```
 
 ```fsharp

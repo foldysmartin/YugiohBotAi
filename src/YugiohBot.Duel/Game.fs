@@ -270,6 +270,17 @@ module internal Game =
         |> List.fold applyEvent state
         |> checkLifePointGameOver
 
+    let private fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
+        let arr = items |> List.toArray
+
+        for i in arr.Length - 1 .. -1 .. 1 do
+            let j = rng.Next(i + 1)
+            let temp = arr.[i]
+            arr.[i] <- arr.[j]
+            arr.[j] <- temp
+
+        arr |> Array.toList
+
     let private applyCardActionFromHand
         (state: GameState)
         (handCardId: CardId)
@@ -299,7 +310,7 @@ module internal Game =
                 fieldMonster.Card.apply state cardAction
                 |> Result.map (foldEvents state)
 
-    let createGame (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<GameState, SetupError> =
+    let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<GameState, SetupError> =
         let validateDeck playerId deck =
             let count = List.length deck
             if count < openingHandSize then
@@ -309,12 +320,14 @@ module internal Game =
 
         match validateDeck Player1 player1Deck with
         | Error e -> Error e
-        | Ok p1Deck ->
+        | Ok _ ->
             match validateDeck Player2 player2Deck with
             | Error e -> Error e
-            | Ok p2Deck ->
-                let p1Hand, p1Rest = List.splitAt openingHandSize p1Deck
-                let p2Hand, p2Rest = List.splitAt openingHandSize p2Deck
+            | Ok _ ->
+                let p1Shuffled = fisherYatesShuffle rng (player1Deck |> List.map id)
+                let p2Shuffled = fisherYatesShuffle rng (player2Deck |> List.map id)
+                let p1Hand, p1Rest = List.splitAt openingHandSize p1Shuffled
+                let p2Hand, p2Rest = List.splitAt openingHandSize p2Shuffled
 
                 let initialState = {
                     ActivePlayer = firstPlayer
@@ -433,21 +446,3 @@ module internal Game =
                         | _ ->
                             attacker.Card.apply state (CardAction.Attack target)
                             |> Result.map (foldEvents state)
-
-[<AutoOpen>]
-module Duel =
-    let createGame = Game.createGame
-    let actions = Game.actions
-    let apply = Game.apply
-
-module GameQueries =
-    let findCardLocation = GameQueriesImpl.findCardLocation
-    let activePlayer = GameQueriesImpl.activePlayer
-    let activePlayerZones = GameQueriesImpl.activePlayerZones
-    let opponent = GameQueriesImpl.opponent
-    let emptyMonsterZoneIndices = GameQueriesImpl.emptyMonsterZoneIndices
-    let monstersInZone = GameQueriesImpl.monstersInZone
-    let monsterStats = GameQueriesImpl.monsterStats
-    let canNormalSummonOrSet = GameQueriesImpl.canNormalSummonOrSet
-    let isMainPhase = GameQueriesImpl.isMainPhase
-    let isBattlePhase = GameQueriesImpl.isBattlePhase

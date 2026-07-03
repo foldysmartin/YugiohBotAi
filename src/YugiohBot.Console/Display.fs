@@ -86,3 +86,6 @@ module internal Display =
 
     let formatAction humanPlayer state action =
         ActionLabels.formatAction humanPlayer state action
+
+    let formatActionWithoutState action =
+        ActionLabels.formatActionWithoutState action

@@ -1,7 +1,6 @@
 module internal StepHelpers
 
-open YugiohBot.Catalog
-open YugiohBot.DeckBuilder
+open YugiohBot.Cards
 open YugiohBot.Duel
 open YugiohBot.CardEffects
 open YugiohBot.GameLoop
@@ -258,16 +257,56 @@ let allAvailableActionsSucceed (state: GameState) =
         | Ok _ -> true
         | Error _ -> false)
 
+let mutable deckEntryList: CardDefinition list = []
+let mutable randomDeckForTests: Card list = []
+
+let testRng = System.Random(0)
+
+let buildDeckFeaturing (featuredKey: string) : Card list * Card =
+    let featuredDefinition =
+        Cards.all
+        |> List.find (fun definition -> definition.Key = featuredKey)
+
+    let fillPool =
+        Cards.all
+        |> List.filter (fun definition -> definition.Key <> featuredKey)
+
+    let entries =
+        featuredDefinition ::
+        List.init 39 (fun index -> fillPool.[index % fillPool.Length])
+
+    match Cards.build entries with
+    | Ok deck ->
+        let featuredCard =
+            deck
+            |> List.find (fun card ->
+                match card.info with
+                | CardInfo.Monster (name, _, _, _) -> name = featuredDefinition.Name
+                | _ -> false)
+
+        (deck, featuredCard)
+    | Error error -> failwith $"buildDeckFeaturing failed: {error}"
+
+let orderedCatalogDeck () : Card list =
+    let entries =
+        Cards.all
+        |> List.collect (fun definition -> List.init 3 (fun _ -> definition))
+        |> List.take 40
+
+    match Cards.build entries with
+    | Ok deck -> deck
+    | Error error -> failwith $"orderedCatalogDeck failed: {error}"
+
 let buildSeededRandomDecks (seed: int) : System.Random * Card list * Card list =
     let rng = System.Random seed
 
     let deck1 =
-        match DeckBuilder.buildRandom rng Catalog.all with
+        match Cards.buildRandom rng Cards.all with
         | Ok deck -> deck
         | Error error -> failwith $"buildRandom failed for player 1 deck: {error}"
 
     let deck2 =
-        match DeckBuilder.buildRandom rng Catalog.all with
+        match Cards.buildRandom rng Cards.all with
         | Ok deck -> deck
         | Error error -> failwith $"buildRandom failed for player 2 deck: {error}"
 

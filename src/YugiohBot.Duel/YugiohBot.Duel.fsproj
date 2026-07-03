@@ -9,6 +9,7 @@
     <Compile Include="Duel.Public.fs" />
     <Compile Include="GameQueries.fs" />
     <Compile Include="Game.fs" />
+    <Compile Include="Duel.Facade.Public.fs" />
   </ItemGroup>
 
 </Project>

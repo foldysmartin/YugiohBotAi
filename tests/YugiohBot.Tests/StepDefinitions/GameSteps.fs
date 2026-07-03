@@ -61,9 +61,21 @@ type GameSteps() =
         | Player1 -> player1Deck <- deck
         | Player2 -> player2Deck <- deck
 
+    [<Given>]
+    member _.``player (.*) has an ordered deck of (.*) distinct catalog cards`` (player, count) =
+        resetCardRegistry ()
+        let deck = orderedCatalogDeck ()
+
+        if deck.Length <> int count then
+            failwith $"orderedCatalogDeck returned {deck.Length} cards, expected {count}"
+
+        match parsePlayer player with
+        | Player1 -> player1Deck <- deck
+        | Player2 -> player2Deck <- deck
+
     [<When>]
     member _.``a game is created with player (.*) going first`` (player) =
-        match createGame (parsePlayer player) player1Deck player2Deck with
+        match createGame testRng (parsePlayer player) player1Deck player2Deck with
         | Ok gameState ->
             state <- Some gameState
             setupError <- None
@@ -604,6 +616,26 @@ type GameSteps() =
         match parsePlayer player with
         | Player1 -> Assert.Equal(expected, player1Deck.Length)
         | Player2 -> Assert.Equal(expected, player2Deck.Length)
+
+    [<Then>]
+    member _.``player (.*) in-game deck order differs from the ordered input deck`` (player) =
+        let current = requireState ()
+        let playerId = parsePlayer player
+        let zones = current.Zones.[playerId]
+
+        let inputDeck =
+            match playerId with
+            | Player1 -> player1Deck
+            | Player2 -> player2Deck
+
+        let inputIds = inputDeck |> List.map (fun card -> card.id)
+
+        let inGameIds =
+            (zones.Hand @ zones.Deck)
+            |> List.map (fun card -> card.id)
+
+        if inputIds = inGameIds then
+            failwith "Expected in-game deck order to differ from input deck order"
 
     [<Then>]
     member _.``the action fails with GameIsOver`` () =
