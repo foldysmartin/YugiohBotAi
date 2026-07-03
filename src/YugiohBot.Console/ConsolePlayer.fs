@@ -20,6 +20,7 @@ module ConsolePlayer =
 
     let create (io: ConsoleIO) (humanPlayer: PlayerId) : Player =
         fun state ->
+            io.WriteLine (Display.formatBoard humanPlayer state)
             let legal = applicableActions state
 
             let rec prompt () : GameAction =

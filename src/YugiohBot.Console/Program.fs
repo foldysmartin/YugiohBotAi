@@ -88,7 +88,7 @@ let main _argv =
                         io.WriteLine $"Opponent: {label}")
 
             let finalState, winner, reason =
-                MatchRunner.runInteractiveDuel humanSeat io resolvePlayer initialState
+                GameLoop.runDuel resolvePlayer initialState
 
             io.WriteLine ""
             io.WriteLine (formatHumanResult winner reason)

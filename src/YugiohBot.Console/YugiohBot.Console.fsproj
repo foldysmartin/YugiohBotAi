@@ -10,7 +10,6 @@
     <Compile Include="ActionLabels.fs" />
     <Compile Include="Display.fs" />
     <Compile Include="ConsolePlayer.fs" />
-    <Compile Include="MatchRunner.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
