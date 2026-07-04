@@ -1,32 +1,34 @@
 Feature: Tribute Summon and Set
     Level-based tribute costs for normal summon and set from hand.
 
-    Scenario: Level 6 summon with no tributes fails WrongCount
+    Scenario: Level 6 summon with no tributes has no starter
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
-        And the active player attempts to tribute summon "Behemoth" to zone 0 with no tributes
-        Then the action fails with TributeError WrongCount 1 0
+        Then normal summon of "Behemoth" is not available
 
-    Scenario: Level 4 summon with unnecessary tribute fails WrongCount
+    Scenario: Level 4 summon does not offer tribute step
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 4 monster "Soldier" in hand
         And zone 0 already has a face-up attack monster "Tribute"
-        And the active player attempts to tribute summon "Soldier" to zone 1 tributing "Tribute"
-        Then the action fails with TributeError WrongCount 0 1
+        And the active player normal summons "Soldier"
+        Then tribute of "Tribute" is not available
+        And available actions include select zone 1
 
-    Scenario: Level 6 summon with two tributes fails WrongCount
+    Scenario: Level 6 summon requires only one tribute
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "TributeA"
         And zone 1 already has a face-up attack monster "TributeB"
-        And the active player attempts to tribute summon "Behemoth" to zone 2 tributing "TributeA, TributeB"
-        Then the action fails with TributeError WrongCount 1 2
+        And the active player normal summons "Behemoth"
+        And the active player tributes "TributeA"
+        Then tribute of "TributeB" is not available
+        And available actions include select zone 2
 
     Scenario: Opponent monster cannot be tributed
         Given player 1 has a deck of 10 cards
@@ -34,44 +36,49 @@ Feature: Tribute Summon and Set
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And opponent zone 0 already has a face-up attack monster "Enemy" with 1000 atk and 1000 def
-        And the active player attempts to tribute summon "Behemoth" to zone 0 tributing "Enemy"
-        Then the action fails with TributeError OpponentMonster "Enemy"
+        Then normal summon of "Behemoth" is not available
 
     Scenario: Hand card cannot be tributed
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
-        And the active player attempts to tribute summon "Behemoth" to zone 0 tributing "Behemoth"
-        Then the action fails with TributeError CardInHand "Behemoth"
+        And zone 0 already has a face-up attack monster "Soldier"
+        And the active player normal summons "Behemoth"
+        Then tribute of "Behemoth" is not available
 
-    Scenario: Duplicate tribute ID fails
+    Scenario: Duplicate tribute not offered after first tribute
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 7 monster "Titan" in hand
-        And zone 0 already has a face-up attack monster "Tribute"
-        And the active player attempts to tribute summon "Titan" to zone 1 tributing "Tribute, Tribute"
-        Then the action fails with TributeError Duplicate "Tribute"
+        And zone 0 already has a face-up attack monster "TributeA"
+        And zone 1 already has a face-up attack monster "TributeB"
+        And the active player normal summons "Titan"
+        And the active player tributes "TributeA"
+        Then tribute of "TributeA" is not available
+        And available actions include tribute of "TributeB"
 
-    Scenario: Unknown tribute card fails CardNotFound
+    Scenario: Unknown tribute card not in choices
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "Tribute"
-        And the active player attempts to tribute summon "Behemoth" to zone 1 with unknown tribute card
-        Then the action fails with TributeError CardNotFound
+        And the active player normal summons "Behemoth"
+        Then unknown tribute is not available
 
-    Scenario: Destination occupied by non-tribute monster fails ZoneOccupied
+    Scenario: Destination occupied by non-tribute monster is not selectable
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "Tribute"
         And zone 1 already has a face-up attack monster "Blocker"
-        And the active player attempts to tribute summon "Behemoth" to zone 1 tributing "Tribute"
-        Then the action fails with ZoneOccupied 1
+        And the active player normal summons "Behemoth"
+        And the active player tributes "Tribute"
+        Then select zone 1 is not available
+        And available actions include select zone 0
 
     Scenario: Second tribute summon same turn fails NormalSummonAlreadyUsed
         Given player 1 has a deck of 10 cards
@@ -80,8 +87,9 @@ Feature: Tribute Summon and Set
         And the active player has level 6 monster "Behemoth" in hand
         And the active player has monster "Goblin" in hand
         And zone 0 already has a face-up attack monster "Tribute"
-        And the active player normal summons "Goblin" to zone 1
-        And the active player attempts to tribute summon "Behemoth" to zone 2 tributing "Tribute"
+        And the active player normal summons "Goblin"
+        And the active player selects zone 1
+        And the active player attempts to normal summon "Behemoth"
         Then the action fails with NormalSummonAlreadyUsed
 
     Scenario: Tribute summon level 6 with one face-up tribute
@@ -90,7 +98,9 @@ Feature: Tribute Summon and Set
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "Soldier"
-        And the active player tribute summons "Behemoth" to zone 1 tributing "Soldier"
+        And the active player normal summons "Behemoth"
+        And the active player tributes "Soldier"
+        And the active player selects zone 1
         Then zone 1 has a face-up attack monster "Behemoth"
         And player 1 graveyard top is "Soldier"
         And the active player has used normal summon this turn
@@ -101,7 +111,9 @@ Feature: Tribute Summon and Set
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-down defense monster "Soldier"
-        And the active player tribute sets "Behemoth" to zone 1 tributing "Soldier"
+        And the active player sets "Behemoth"
+        And the active player tributes "Soldier"
+        And the active player selects zone 1
         Then zone 1 has a face-down defense monster "Behemoth"
         And player 1 graveyard top is "Soldier"
         And the active player has used normal summon this turn
@@ -112,7 +124,9 @@ Feature: Tribute Summon and Set
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "Soldier"
-        And the active player tribute summons "Behemoth" to zone 0 tributing "Soldier"
+        And the active player normal summons "Behemoth"
+        And the active player tributes "Soldier"
+        And the active player selects zone 0
         Then zone 0 has a face-up attack monster "Behemoth"
         And player 1 graveyard top is "Soldier"
         And the active player has used normal summon this turn
@@ -122,7 +136,8 @@ Feature: Tribute Summon and Set
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 4 monster "Soldier" in hand
-        And the active player normal summons "Soldier" to zone 0
+        And the active player normal summons "Soldier"
+        And the active player selects zone 0
         Then zone 0 has a face-up attack monster "Soldier"
         And the active player has used normal summon this turn
 
@@ -132,7 +147,9 @@ Feature: Tribute Summon and Set
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-down defense monster "Soldier"
-        And the active player tribute sets "Behemoth" to zone 1 tributing "Soldier"
+        And the active player sets "Behemoth"
+        And the active player tributes "Soldier"
+        And the active player selects zone 1
         And the active player ends their turn
         And the active player ends their turn
         And the active player flips monster in zone 1
@@ -145,19 +162,28 @@ Feature: Tribute Summon and Set
         And the active player has level 7 monster "Titan" in hand
         And zone 0 already has a face-up attack monster "TributeA"
         And zone 1 already has a face-up attack monster "TributeB"
-        And the active player tribute summons "Titan" to zone 2 tributing "TributeA, TributeB"
+        And the active player normal summons "Titan"
+        And the active player tributes "TributeA"
+        And the active player tributes "TributeB"
+        And the active player selects zone 2
         Then zone 2 has a face-up attack monster "Titan"
         And player 1 graveyard top is "TributeB"
         And the active player has used normal summon this turn
 
-    Scenario: Level 6 in hand with one field monster lists tribute actions
+    Scenario: Level 6 in hand with one field monster lists starter and chain choices
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards
         When a game is created with player 1 going first
         And the active player has level 6 monster "Behemoth" in hand
         And zone 0 already has a face-up attack monster "Soldier"
-        Then available actions include tribute summon of "Behemoth" to zone 0 tributing "Soldier"
-        And available actions include tribute set of "Behemoth" to zone 1 tributing "Soldier"
+        Then available actions include normal summon of "Behemoth"
+        And available actions include set monster "Behemoth"
+        When the active player normal summons "Behemoth"
+        Then available actions include tribute of "Soldier"
+        And select zone 0 is not available
+        When the active player tributes "Soldier"
+        Then available actions include select zone 0
+        And available actions include select zone 1
 
     Scenario: Level 7 in hand with one field monster has no summon or set actions
         Given player 1 has a deck of 10 cards
@@ -181,5 +207,6 @@ Feature: Tribute Summon and Set
         And the active player has level 6 monster "Behemoth" in hand
         And the active player has monster "Goblin" in hand
         And zone 0 already has a face-up attack monster "Soldier"
-        And the active player normal summons "Goblin" to zone 1
+        And the active player normal summons "Goblin"
+        And the active player selects zone 1
         Then no tribute summon or set actions for "Behemoth"

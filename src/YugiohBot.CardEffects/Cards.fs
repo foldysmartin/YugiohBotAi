@@ -4,15 +4,18 @@ module internal Cards =
 
     open YugiohBot.Duel
 
-    let private monsterApply (card: Card) (state: GameState) (action: CardAction) : Result<Events, GameError> =
+    let private monsterApply (card: Card) (state: GameState) (action: CardAction) : Result<ActionResolution, GameError> =
         match action with
-        | CardAction.NormalSummon (zoneIndex, tributeCardIds) ->
-            Summon.validateNormalSummon state card zoneIndex tributeCardIds
-        | CardAction.NormalSet (zoneIndex, tributeCardIds) ->
-            Summon.validateNormalSet state card zoneIndex tributeCardIds
-        | CardAction.FlipSummon -> Position.validateFlipSummon state card
-        | CardAction.ChangePosition -> Position.validateChangePosition state card
-        | CardAction.Attack target -> Battle.validateAttack state card target
+        | CardAction.DeclareNormalSummon ->
+            Summon.declareNormalSummon state card
+        | CardAction.DeclareNormalSet ->
+            Summon.declareNormalSet state card
+        | CardAction.FlipSummon ->
+            Position.validateFlipSummon state card
+        | CardAction.ChangePosition ->
+            Position.validateChangePosition state card
+        | CardAction.Attack target ->
+            Battle.validateAttack state card target
 
     let private monsterActions (card: Card) (state: GameState) : CardAction list =
         match card.info with

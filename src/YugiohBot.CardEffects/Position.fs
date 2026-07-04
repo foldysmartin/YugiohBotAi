@@ -16,7 +16,7 @@ module internal Position =
             | _ -> None
         | _ -> None
 
-    let validateFlipSummon (state: GameState) (card: Card) : Result<Events, GameError> =
+    let validateFlipSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         match fieldMonsterForCard state card with
         | None -> Error (CardNotOnField card.id)
         | Some (zoneIndex, monster) ->
@@ -26,10 +26,10 @@ module internal Position =
                 Error (PositionAlreadyChanged zoneIndex)
             else
                 match monster.Position with
-                | FaceDownDefense -> Ok [ Flipped card.id ]
+                | FaceDownDefense -> Ok (ActionResolution.Resolved [ Flipped card.id ])
                 | _ -> Error (InvalidPositionForFlip zoneIndex)
 
-    let validateChangePosition (state: GameState) (card: Card) : Result<Events, GameError> =
+    let validateChangePosition (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         match fieldMonsterForCard state card with
         | None -> Error (CardNotOnField card.id)
         | Some (zoneIndex, monster) ->
@@ -39,7 +39,7 @@ module internal Position =
                 Error (PositionAlreadyChanged zoneIndex)
             else
                 match monster.Position with
-                | FaceUpAttack | FaceUpDefense -> Ok [ ChangedPosition card.id ]
+                | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolved [ ChangedPosition card.id ])
                 | FaceDownDefense -> Error (InvalidPositionForChange zoneIndex)
 
     let positionActions (state: GameState) (card: Card) : CardAction list =

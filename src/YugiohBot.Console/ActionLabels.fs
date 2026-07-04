@@ -35,11 +35,6 @@ module internal ActionLabels =
             | CardInfo.Other name -> name
         | None -> "?"
 
-    let private formatTributes (state: GameState) (tributeCardIds: CardId list) : string =
-        tributeCardIds
-        |> List.map (fun cardId -> $"\"{cardName state cardId}\"")
-        |> String.concat ", "
-
     let private possessive (humanPlayer: PlayerId) (owner: PlayerId) =
         if owner = humanPlayer then "your" else "opponent's"
 
@@ -59,11 +54,6 @@ module internal ActionLabels =
     let private shortCardId (cardId: CardId) : string =
         cardId.ToString("N").Substring(0, 8)
 
-    let private formatTributesWithoutState (tributeCardIds: CardId list) : string =
-        tributeCardIds
-        |> List.map shortCardId
-        |> String.concat ", "
-
     let private formatAttackTargetWithoutState (target: AttackTarget) : string =
         match target with
         | Direct -> "direct"
@@ -71,17 +61,17 @@ module internal ActionLabels =
 
     let formatActionWithoutState (action: GameAction) : string =
         match action with
-        | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->
-            if List.isEmpty tributeCardIds then
-                $"Normal Summon card {shortCardId handCardId} to zone {zoneIndex}"
-            else
-                $"Normal Summon card {shortCardId handCardId} to zone {zoneIndex} (tributes: {formatTributesWithoutState tributeCardIds})"
+        | NormalSummon handCardId ->
+            $"Normal Summon card {shortCardId handCardId}"
 
-        | SetMonster (handCardId, zoneIndex, tributeCardIds) ->
-            if List.isEmpty tributeCardIds then
-                $"Set card {shortCardId handCardId} to zone {zoneIndex}"
-            else
-                $"Set card {shortCardId handCardId} to zone {zoneIndex} (tributes: {formatTributesWithoutState tributeCardIds})"
+        | SetMonster handCardId ->
+            $"Set card {shortCardId handCardId}"
+
+        | Tribute cardId ->
+            $"Tribute card {shortCardId cardId}"
+
+        | SelectZone zoneIndex ->
+            $"Select zone {zoneIndex}"
 
         | FlipMonster zoneIndex -> $"Flip Summon zone {zoneIndex}"
 
@@ -98,21 +88,20 @@ module internal ActionLabels =
 
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
         match action with
-        | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->
+        | NormalSummon handCardId ->
             let name = cardName state handCardId
+            $"Normal Summon \"{name}\""
 
-            if List.isEmpty tributeCardIds then
-                $"Normal Summon \"{name}\" to zone {zoneIndex}"
-            else
-                $"Normal Summon \"{name}\" to zone {zoneIndex} (tributes: {formatTributes state tributeCardIds})"
-
-        | SetMonster (handCardId, zoneIndex, tributeCardIds) ->
+        | SetMonster handCardId ->
             let name = cardName state handCardId
+            $"Set \"{name}\""
 
-            if List.isEmpty tributeCardIds then
-                $"Set \"{name}\" to zone {zoneIndex}"
-            else
-                $"Set \"{name}\" to zone {zoneIndex} (tributes: {formatTributes state tributeCardIds})"
+        | Tribute cardId ->
+            let name = cardName state cardId
+            $"Tribute \"{name}\""
+
+        | SelectZone zoneIndex ->
+            $"Select zone {zoneIndex}"
 
         | FlipMonster zoneIndex -> $"Flip Summon zone {zoneIndex}"
 

@@ -78,6 +78,7 @@ let buildMainPhase1State
                   Player2, buildPlayerZones p2Deck p2Hand ]
         LifePoints = defaultLifePoints
         GameOver = None
+        PendingResolution = None
     }
 
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
@@ -183,22 +184,22 @@ let addLevelMonsterToHand (state: GameState) (player: PlayerId) (name: string) (
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let hasNormalSummonActionWithTributes (state: GameState) (card: Card) (zoneIndex: int) (tributeCardIds: CardId list) =
-    actions state |> List.contains (NormalSummon (card.id, zoneIndex, tributeCardIds))
+let hasNormalSummonStarter (state: GameState) (cardId: CardId) =
+    actions state |> List.contains (NormalSummon cardId)
 
-let hasNormalSummonAction (state: GameState) (card: Card) (zoneIndex: int) =
-    hasNormalSummonActionWithTributes state card zoneIndex []
+let hasSetMonsterStarter (state: GameState) (cardId: CardId) =
+    actions state |> List.contains (SetMonster cardId)
 
-let hasSetMonsterActionWithTributes (state: GameState) (card: Card) (zoneIndex: int) (tributeCardIds: CardId list) =
-    actions state |> List.contains (SetMonster (card.id, zoneIndex, tributeCardIds))
+let hasTributeChoice (state: GameState) (cardId: CardId) =
+    actions state |> List.contains (Tribute cardId)
 
-let hasSetMonsterAction (state: GameState) (card: Card) (zoneIndex: int) =
-    hasSetMonsterActionWithTributes state card zoneIndex []
+let hasSelectZoneChoice (state: GameState) (zoneIndex: int) =
+    actions state |> List.contains (SelectZone zoneIndex)
 
-let hasNoSummonOrSetActionsForCard (state: GameState) (card: Card) =
+let hasNoSummonOrSetStartersForCard (state: GameState) (card: Card) =
     actions state
     |> List.forall (function
-        | NormalSummon (id, _, _) | SetMonster (id, _, _) -> id <> card.id
+        | NormalSummon id | SetMonster id -> id <> card.id
         | _ -> true)
 
 let hasFlipMonsterAction (state: GameState) (zoneIndex: int) =
@@ -328,4 +329,5 @@ let buildGameOverState (winner: PlayerId) : GameState =
         Zones = buildZones loser [] (makeDeck "Hand" 5)
         LifePoints = defaultLifePoints
         GameOver = Some (winner, DeckOut loser)
+        PendingResolution = None
     }

@@ -39,7 +39,8 @@ Scenario: Normal summon available in Main Phase 2 if unused in Main Phase 1
     And the active player enters Main Phase 2
     And the active player has monster "Dragon" in hand
     And zone 0 is empty
-    And the active player normal summons "Dragon" to zone 0
+    And the active player normal summons "Dragon"
+    And the active player selects zone 0
     Then zone 0 has a face-up attack monster "Dragon"
     And the active player has used normal summon this turn
 
@@ -50,10 +51,11 @@ Scenario: Cannot normal summon in Main Phase 2 if already used in Main Phase 1
     And the active player ends their turn
     And the active player has monster "Dragon" in hand
     And zone 0 is empty
-    And the active player normal summons "Dragon" to zone 0
+    And the active player normal summons "Dragon"
+    And the active player selects zone 0
     And the active player enters Battle Phase
     And the active player enters Main Phase 2
     And the active player has monster "Warrior" in hand
     And zone 1 is empty
-    And the active player attempts to normal summon "Warrior" to zone 1
+    And the active player attempts to normal summon "Warrior"
     Then the action fails with NormalSummonAlreadyUsed

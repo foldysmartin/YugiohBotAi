@@ -28,15 +28,17 @@ type AttackTarget =
     | Direct
 
 type CardAction =
-    | NormalSummon of zoneIndex: int * tributeCardIds: CardId list
-    | NormalSet of zoneIndex: int * tributeCardIds: CardId list
+    | DeclareNormalSummon
+    | DeclareNormalSet
     | FlipSummon
     | ChangePosition
     | Attack of target: AttackTarget
 
 type GameAction =
-    | NormalSummon of handCardId: CardId * zoneIndex: int * tributeCardIds: CardId list
-    | SetMonster of handCardId: CardId * zoneIndex: int * tributeCardIds: CardId list
+    | NormalSummon of handCardId: CardId
+    | SetMonster of handCardId: CardId
+    | Tribute of cardId: CardId
+    | SelectZone of zoneIndex: int
     | FlipMonster of zoneIndex: int
     | ChangePosition of zoneIndex: int
     | EnterBattlePhase
@@ -60,17 +62,7 @@ type GameEndReason =
     | DeckOut of Loser: PlayerId
     | LifePointsDepleted of Loser: PlayerId
 
-type TributeError =
-    | OpponentMonster of cardId: CardId
-    | CardInHand of cardId: CardId
-    | CardInGraveyard of cardId: CardId
-    | CardInDeck of cardId: CardId
-    | CardNotFound of cardId: CardId
-    | Duplicate of cardId: CardId
-    | WrongCount of required: int * actual: int
-
 type GameError =
-    | TributeError of TributeError
     | GameIsOver
     | ActionNotAvailable of GameAction
     | CardNotInHand of CardId
@@ -101,10 +93,22 @@ type CardLocation =
     | InDeck of player: PlayerId
     | NotFound
 
+and [<NoEquality; NoComparison>] ActionResolution =
+    | Resolved of events: Events
+    | AwaitingInput of
+        events: Events *
+        choices: GameAction list *
+        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+
+and [<NoEquality; NoComparison>] PendingResolution = {
+    choices: GameAction list
+    continueWith: GameAction -> Result<ActionResolution, GameError>
+}
+
 [<NoEquality; NoComparison>]
 type Card = {
     id: CardId
-    apply: GameState -> CardAction -> Result<Events, GameError>
+    apply: GameState -> CardAction -> Result<ActionResolution, GameError>
     actions: GameState -> CardAction list
     info: CardInfo
 }
@@ -132,4 +136,5 @@ and [<NoEquality; NoComparison>] GameState = {
     Zones: Map<PlayerId, PlayerZones>
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
+    PendingResolution: PendingResolution option
 }

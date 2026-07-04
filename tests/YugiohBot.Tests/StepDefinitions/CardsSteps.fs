@@ -140,4 +140,8 @@ type CardsSteps() =
     member _.``built Skull Servant can be normal summoned to zone (.*)`` (zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer "Skull Servant"
-        Assert.True(hasNormalSummonAction current card (int zoneIndex))
+        Assert.True(hasNormalSummonStarter current card.id)
+
+        match apply current (NormalSummon card.id) with
+        | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
+        | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"

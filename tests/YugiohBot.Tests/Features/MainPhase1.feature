@@ -136,8 +136,9 @@ Scenario: Cannot set after normal summon in the same turn
     And the active player has monster "Warrior" in hand
     And zone 0 is empty
     And zone 1 is empty
-    And the active player normal summons "Dragon" to zone 0
-    And the active player attempts to set "Warrior" to zone 1
+    And the active player normal summons "Dragon"
+    And the active player selects zone 0
+    And the active player attempts to set "Warrior"
     Then the action fails with NormalSummonAlreadyUsed
 
 Scenario: Cannot normal summon after set in the same turn
@@ -148,9 +149,23 @@ Scenario: Cannot normal summon after set in the same turn
     And the active player has monster "Warrior" in hand
     And zone 0 is empty
     And zone 1 is empty
-    And the active player sets "Dragon" to zone 0
-    And the active player attempts to normal summon "Warrior" to zone 1
+    And the active player sets "Dragon"
+    And the active player selects zone 0
+    And the active player attempts to normal summon "Warrior"
     Then the action fails with NormalSummonAlreadyUsed
+
+Scenario: Phase transitions and other starters blocked during pending summon
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Dragon" in hand
+    And the active player has monster "Warrior" in hand
+    And zone 0 is empty
+    And zone 1 is empty
+    And the active player normal summons "Dragon"
+    Then EnterEndPhase is not available
+    And normal summon of "Warrior" is not available
+    And available actions include select zone 0
 
 Scenario: Cannot summon to occupied zone
     Given player 1 has a deck of 10 cards
@@ -158,8 +173,8 @@ Scenario: Cannot summon to occupied zone
     When a game is created with player 1 going first
     And zone 0 already has a face-up attack monster "Guardian"
     And the active player has monster "Dragon" in hand
-    And the active player attempts to normal summon "Dragon" to zone 0
-    Then the action fails with ZoneOccupied 0
+    And the active player normal summons "Dragon"
+    Then select zone 0 is not available
 
 Scenario: Cannot summon card not in hand
     Given player 1 has a deck of 10 cards
@@ -174,8 +189,9 @@ Scenario: Cannot summon to invalid zone index
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player has monster "Dragon" in hand
-    And the active player attempts to normal summon "Dragon" to invalid zone 5
-    Then the action fails with InvalidZoneIndex 5
+    And the active player normal summons "Dragon"
+    And the active player attempts to select zone 5
+    Then the action fails with ActionNotAvailable SelectZone
 
 Scenario: Cannot summon in Battle Phase
     Given player 1 has a deck of 10 cards

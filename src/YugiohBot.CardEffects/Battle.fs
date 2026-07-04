@@ -61,7 +61,7 @@ module internal Battle =
         else
             declared @ [ LifePointsLost (activePlayer, defD - atkA) ]
 
-    let validateAttack (state: GameState) (card: Card) (target: AttackTarget) : Result<Events, GameError> =
+    let validateAttack (state: GameState) (card: Card) (target: AttackTarget) : Result<ActionResolution, GameError> =
         match fieldMonsterForCard state card with
         | None -> Error (CardNotOnField card.id)
         | Some (zoneIndex, attacker) ->
@@ -76,10 +76,12 @@ module internal Battle =
 
                 match target with
                 | Direct ->
-                    Ok [
-                        DeclaredAttack (card.id, Direct)
-                        LifePointsLost (defenderPlayer, atkA)
-                    ]
+                    Ok (
+                        ActionResolution.Resolved [
+                            DeclaredAttack (card.id, Direct)
+                            LifePointsLost (defenderPlayer, atkA)
+                        ]
+                    )
                 | AttackTarget.Monster defenderCardId ->
                     match findDefender state defenderCardId with
                     | Error e -> Error e
@@ -89,13 +91,13 @@ module internal Battle =
                         match defender.Position with
                         | FaceUpAttack ->
                             let atkD, _ = GameQueries.monsterStats defender
-                            Ok (atkVsAtkEvents card.id defenderId defenderPlayer activePlayer atkA atkD)
+                            Ok (ActionResolution.Resolved (atkVsAtkEvents card.id defenderId defenderPlayer activePlayer atkA atkD))
                         | FaceUpDefense ->
                             let _, defD = GameQueries.monsterStats defender
-                            Ok (atkVsDefEvents card.id defenderId activePlayer atkA defD)
+                            Ok (ActionResolution.Resolved (atkVsDefEvents card.id defenderId activePlayer atkA defD))
                         | FaceDownDefense ->
                             let _, defD = GameQueries.monsterStats defender
-                            Ok (atkVsDefEvents card.id defenderId activePlayer atkA defD)
+                            Ok (ActionResolution.Resolved (atkVsDefEvents card.id defenderId activePlayer atkA defD))
 
     let battleActions (state: GameState) (card: Card) : CardAction list =
         if not (GameQueries.isBattlePhase state) then

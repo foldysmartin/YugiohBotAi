@@ -10,13 +10,15 @@ Scenario: Main Phase 1 offers EnterEndPhase
     When a game is created with player 1 going first
     Then available actions include EnterEndPhase
 
-Scenario: Main Phase 1 offers summon and set actions when legal
+Scenario: Main Phase 1 offers summon and set starters when legal
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player has monster "Dragon" in hand
     And zone 0 is empty
-    Then available actions include normal summon of "Dragon" to zone 0
+    Then available actions include normal summon of "Dragon"
+    And available actions include set monster "Dragon"
+    And available actions include normal summon of "Dragon" to zone 0
     And available actions include set monster "Dragon" to zone 0
 
 Scenario: Turn 2 plus Main Phase 1 offers EnterBattlePhase
@@ -34,10 +36,11 @@ Scenario: No summon or set actions after normal summon used
     And the active player has monster "Warrior" in hand
     And zone 0 is empty
     And zone 1 is empty
-    And the active player normal summons "Dragon" to zone 0
+    And the active player normal summons "Dragon"
+    And the active player selects zone 0
     Then no normal summon or set actions are available
 
-Scenario: Main Phase 1 enumerates all legal summon and set combinations
+Scenario: Main Phase 1 enumerates eligible summon and set starters
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -47,8 +50,8 @@ Scenario: Main Phase 1 enumerates all legal summon and set combinations
     And zone 1 already has a face-up attack monster "Blocker"
     And zone 3 already has a face-up attack monster "Guardian"
     And zone 4 already has a face-up attack monster "Defender"
-    Then available normal summon actions count is 4
-    And available set monster actions count is 4
+    Then available normal summon actions count is 2
+    And available set monster actions count is 2
 
 Scenario: Every available action succeeds when applied
     Given player 1 has a deck of 10 cards
@@ -70,5 +73,6 @@ Scenario: Monster summoned this turn is not offered for flip
     When a game is created with player 1 going first
     And the active player has monster "Warrior" in hand
     And zone 0 is empty
-    And the active player sets "Warrior" to zone 0
+    And the active player sets "Warrior"
+    And the active player selects zone 0
     Then flip monster in zone 0 is not available

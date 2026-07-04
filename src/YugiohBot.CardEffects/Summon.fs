@@ -4,13 +4,9 @@ module internal Summon =
 
     open YugiohBot.Duel
 
-    let private monsterZoneCount = 5
-
-    let private isValidZoneIndex zoneIndex =
-        zoneIndex >= 0 && zoneIndex < monsterZoneCount
-
-    let private tryActivePlayerZones (state: GameState) =
-        state.Zones |> Map.tryFind state.ActivePlayer
+    type private ChainFinalEvent =
+        | SummonToZone
+        | SetToZone
 
     let private tributeCountForLevel (level: int) : int =
         match level with
@@ -18,93 +14,27 @@ module internal Summon =
         | 5 | 6 -> 1
         | _ -> 2
 
-    let private validateTributeCount (level: int) (tributeCardIds: CardId list) : Result<unit, GameError> =
-        let required = tributeCountForLevel level
-        let actual = tributeCardIds.Length
+    let private getActiveZones (state: GameState) =
+        GameQueries.activePlayerZones state
 
-        if required <> actual then
-            Error (TributeError (WrongCount (required, actual)))
-        else
-            Ok ()
+    let private eligibleTributeTargets (state: GameState) : CardId list =
+        getActiveZones state
+        |> GameQueries.monstersInZone
+        |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
 
-    let private validateTributeId (state: GameState) (cardId: CardId) (seen: Set<CardId>) : Result<Set<CardId>, GameError> =
-        if Set.contains cardId seen then
-            Error (TributeError (Duplicate cardId))
-        else
-            let activePlayer = GameQueries.activePlayer state
+    let private zoneIndicesFreedByTributes (zones: PlayerZones) (tributedCardIds: CardId list) : int list =
+        GameQueries.monstersInZone zones
+        |> List.choose (fun (zoneIndex, fieldMonster) ->
+            if List.contains fieldMonster.Card.id tributedCardIds then
+                Some zoneIndex
+            else
+                None)
 
-            match GameQueries.findCardLocation state cardId with
-            | InMonsterZone (player, _) when player <> activePlayer ->
-                Error (TributeError (OpponentMonster cardId))
-            | InMonsterZone _ ->
-                Ok (Set.add cardId seen)
-            | InHand _ -> Error (TributeError (CardInHand cardId))
-            | InGraveyard _ -> Error (TributeError (CardInGraveyard cardId))
-            | InDeck _ -> Error (TributeError (CardInDeck cardId))
-            | NotFound -> Error (TributeError (CardNotFound cardId))
-
-    let private validateTributeIds (state: GameState) (tributeCardIds: CardId list) : Result<unit, GameError> =
-        tributeCardIds
-        |> List.fold
-            (fun acc cardId ->
-                acc
-                |> Result.bind (fun seen -> validateTributeId state cardId seen))
-            (Ok Set.empty)
-        |> Result.map ignore
-
-    let private isValidDestinationZone (zones: PlayerZones) (zoneIndex: int) (tributeCardIds: CardId list) : bool =
-        match zones.MonsterZones.[zoneIndex] with
-        | None -> true
-        | Some fieldMonster -> List.contains fieldMonster.Card.id tributeCardIds
-
-    let private validateSummonOrSet
-        (state: GameState)
-        (card: Card)
-        (zoneIndex: int)
-        (tributeCardIds: CardId list)
-        (buildSuccessEvents: CardId list -> Events)
-        : Result<Events, GameError> =
-        if not (GameQueries.canNormalSummonOrSet state) then
-            Error NormalSummonAlreadyUsed
-        elif not (isValidZoneIndex zoneIndex) then
-            Error (InvalidZoneIndex zoneIndex)
-        else
-            match card.info with
-            | CardInfo.Monster (_, _, _, level) ->
-                match validateTributeCount level tributeCardIds with
-                | Error e -> Error e
-                | Ok () ->
-                    match validateTributeIds state tributeCardIds with
-                    | Error e -> Error e
-                    | Ok () ->
-                        match tryActivePlayerZones state with
-                        | None -> Error (InvalidZoneIndex zoneIndex)
-                        | Some zones ->
-                            if not (isValidDestinationZone zones zoneIndex tributeCardIds) then
-                                Error (ZoneOccupied zoneIndex)
-                            else
-                                Ok (buildSuccessEvents tributeCardIds)
-            | _ -> Error (NotAMonster card.id)
-
-    let validateNormalSummon
-        (state: GameState)
-        (card: Card)
-        (zoneIndex: int)
-        (tributeCardIds: CardId list)
-        : Result<Events, GameError> =
-        validateSummonOrSet state card zoneIndex tributeCardIds (fun tributeIds ->
-            (tributeIds |> List.map Tributed)
-            @ [ Summoned (card.id, zoneIndex) ])
-
-    let validateNormalSet
-        (state: GameState)
-        (card: Card)
-        (zoneIndex: int)
-        (tributeCardIds: CardId list)
-        : Result<Events, GameError> =
-        validateSummonOrSet state card zoneIndex tributeCardIds (fun tributeIds ->
-            (tributeIds |> List.map Tributed)
-            @ [ Set (card.id, zoneIndex) ])
+    let private eligibleDestinationZones (state: GameState) (tributedSoFar: CardId list) : int list =
+        let zones = getActiveZones state
+        let emptyZones = GameQueries.emptyMonsterZoneIndices zones
+        let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
+        List.distinct (emptyZones @ freedZones)
 
     let rec private chooseCombinations k items =
         match k, items with
@@ -116,47 +46,153 @@ module internal Summon =
             withItem @ withoutItem
         | _ -> []
 
-    let private destinationZonesForTributes (zones: PlayerZones) (tributeMonsters: (int * FieldMonster) list) =
-        let tributeZoneIndices = tributeMonsters |> List.map fst
+    let private canReachResolved (state: GameState) (card: Card) : bool =
+        match card.info with
+        | CardInfo.Monster (_, _, _, level) ->
+            let tributeCount = tributeCountForLevel level
+            let zones = getActiveZones state
+            let fieldMonsters = GameQueries.monstersInZone zones
 
-        GameQueries.emptyMonsterZoneIndices zones @ tributeZoneIndices
-        |> List.distinct
+            if fieldMonsters.Length < tributeCount then
+                false
+            elif tributeCount = 0 then
+                eligibleDestinationZones state [] |> List.isEmpty |> not
+            elif tributeCount = 1 then
+                fieldMonsters
+                |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
+                |> List.exists (fun tributeId ->
+                    eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
+            else
+                let tributeIds =
+                    fieldMonsters |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
 
-    let private summonActionsForTributes
-        (zones: PlayerZones)
+                chooseCombinations 2 tributeIds
+                |> List.exists (fun pair ->
+                    eligibleDestinationZones state pair |> List.isEmpty |> not)
+        | _ -> false
+
+    let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
+        match card.info, GameQueries.findCardLocation state card.id with
+        | CardInfo.Monster _, InHand player when player = GameQueries.activePlayer state -> true
+        | _ -> false
+
+    let private canDeclare (state: GameState) (card: Card) : bool =
+        GameQueries.canNormalSummonOrSet state
+        && isEligibleHandMonster state card
+        && canReachResolved state card
+
+    let private buildSelectZoneContinueWith
+        (card: Card)
+        (finalEvent: ChainFinalEvent)
+        (zoneIndices: int list)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | SelectZone zoneIndex when List.contains zoneIndex zoneIndices ->
+                let events =
+                    match finalEvent with
+                    | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
+                    | SetToZone -> [ Set (card.id, zoneIndex) ]
+
+                Ok (ActionResolution.Resolved events)
+            | SelectZone zoneIndex -> Error (ActionNotAvailable (SelectZone zoneIndex))
+            | other -> Error (ActionNotAvailable other)
+
+    let rec private buildTributeContinueWith
+        (state: GameState)
+        (card: Card)
+        (finalEvent: ChainFinalEvent)
         (requiredTributes: int)
-        : (CardId list * int) list =
-        let fieldMonsters = GameQueries.monstersInZone zones
+        (tributedSoFar: CardId list)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | Tribute cardId ->
+                let eligibleTributes =
+                    eligibleTributeTargets state
+                    |> List.filter (fun id -> not (List.contains id tributedSoFar))
 
-        if fieldMonsters.Length < requiredTributes then
-            []
+                if not (List.contains cardId eligibleTributes) then
+                    Error (ActionNotAvailable (Tribute cardId))
+                else
+                    let tributedAfterStep = tributedSoFar @ [ cardId ]
+                    let remainingTributes = requiredTributes - tributedAfterStep.Length
+
+                    if remainingTributes > 0 then
+                        let nextTributeChoices =
+                            eligibleTributeTargets state
+                            |> List.filter (fun id -> not (List.contains id tributedAfterStep))
+                            |> List.map Tribute
+
+                        Ok (
+                            ActionResolution.AwaitingInput (
+                                [ Tributed cardId ],
+                                nextTributeChoices,
+                                buildTributeContinueWith state card finalEvent requiredTributes tributedAfterStep
+                            )
+                        )
+                    else
+                        let zoneIndices = eligibleDestinationZones state tributedAfterStep
+                        let zoneChoices = zoneIndices |> List.map SelectZone
+
+                        Ok (
+                            ActionResolution.AwaitingInput (
+                                [ Tributed cardId ],
+                                zoneChoices,
+                                buildSelectZoneContinueWith card finalEvent zoneIndices
+                            )
+                        )
+            | other -> Error (ActionNotAvailable other)
+
+    let private startChain
+        (state: GameState)
+        (card: Card)
+        (finalEvent: ChainFinalEvent)
+        (starter: GameAction)
+        : Result<ActionResolution, GameError> =
+        if not (GameQueries.canNormalSummonOrSet state) then
+            Error NormalSummonAlreadyUsed
+        elif not (isEligibleHandMonster state card) then
+            Error (NotAMonster card.id)
+        elif not (canReachResolved state card) then
+            Error (ActionNotAvailable starter)
         else
-            chooseCombinations requiredTributes fieldMonsters
-            |> List.map (fun tributeMonsters ->
-                let tributeCardIds = tributeMonsters |> List.map (snd >> fun m -> m.Card.id)
-                let destinationZones = destinationZonesForTributes zones tributeMonsters
-                tributeCardIds, destinationZones)
-            |> List.collect (fun (tributeCardIds, destinationZones) ->
-                destinationZones |> List.map (fun zoneIndex -> tributeCardIds, zoneIndex))
+            match card.info with
+            | CardInfo.Monster (_, _, _, level) ->
+                let requiredTributes = tributeCountForLevel level
+
+                if requiredTributes = 0 then
+                    let zoneIndices = eligibleDestinationZones state []
+                    let zoneChoices = zoneIndices |> List.map SelectZone
+
+                    Ok (
+                        ActionResolution.AwaitingInput (
+                            [],
+                            zoneChoices,
+                            buildSelectZoneContinueWith card finalEvent zoneIndices
+                        )
+                    )
+                else
+                    let tributeChoices =
+                        eligibleTributeTargets state |> List.map Tribute
+
+                    Ok (
+                        ActionResolution.AwaitingInput (
+                            [],
+                            tributeChoices,
+                            buildTributeContinueWith state card finalEvent requiredTributes []
+                        )
+                    )
+            | _ -> Error (NotAMonster card.id)
+
+    let declareNormalSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
+        startChain state card SummonToZone (NormalSummon card.id)
+
+    let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
+        startChain state card SetToZone (SetMonster card.id)
 
     let summonActions (state: GameState) (card: Card) : CardAction list =
-        match GameQueries.findCardLocation state card.id with
-        | InHand player when player = GameQueries.activePlayer state ->
-            match card.info with
-            | CardInfo.Monster (_, _, _, level) when GameQueries.canNormalSummonOrSet state ->
-                match tryActivePlayerZones state with
-                | None -> []
-                | Some zones ->
-                    if level <= 4 then
-                        GameQueries.emptyMonsterZoneIndices zones
-                        |> List.collect (fun zoneIndex ->
-                            [ CardAction.NormalSummon (zoneIndex, []); CardAction.NormalSet (zoneIndex, []) ])
-                    else
-                        let requiredTributes = tributeCountForLevel level
-
-                        summonActionsForTributes zones requiredTributes
-                        |> List.collect (fun (tributeCardIds, zoneIndex) ->
-                            [ CardAction.NormalSummon (zoneIndex, tributeCardIds)
-                              CardAction.NormalSet (zoneIndex, tributeCardIds) ])
-            | _ -> []
-        | _ -> []
+        if canDeclare state card then
+            [ CardAction.DeclareNormalSummon; CardAction.DeclareNormalSet ]
+        else
+            []

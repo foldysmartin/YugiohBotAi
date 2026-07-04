@@ -49,10 +49,10 @@ module internal Game =
 
     let private cardActionToGameAction (state: GameState) (card: Card) (cardAction: CardAction) : GameAction option =
         match cardAction with
-        | CardAction.NormalSummon (zoneIndex, tributeCardIds) ->
-            Some (NormalSummon (card.id, zoneIndex, tributeCardIds))
-        | CardAction.NormalSet (zoneIndex, tributeCardIds) ->
-            Some (SetMonster (card.id, zoneIndex, tributeCardIds))
+        | CardAction.DeclareNormalSummon ->
+            Some (NormalSummon card.id)
+        | CardAction.DeclareNormalSet ->
+            Some (SetMonster card.id)
         | CardAction.FlipSummon ->
             match GameQueriesImpl.findCardLocation state card.id with
             | InMonsterZone (player, zoneIndex) when player = state.ActivePlayer -> Some (FlipMonster zoneIndex)
@@ -270,16 +270,17 @@ module internal Game =
         |> List.fold applyEvent state
         |> checkLifePointGameOver
 
-    let private fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
-        let arr = items |> List.toArray
-
-        for i in arr.Length - 1 .. -1 .. 1 do
-            let j = rng.Next(i + 1)
-            let temp = arr.[i]
-            arr.[i] <- arr.[j]
-            arr.[j] <- temp
-
-        arr |> Array.toList
+    let private handleCardApplyResult
+        (state: GameState)
+        (result: Result<ActionResolution, GameError>)
+        : Result<GameState, GameError> =
+        result
+        |> Result.map (function
+            | ActionResolution.AwaitingInput (events, choices, continueWith) ->
+                { foldEvents state events with
+                    PendingResolution = Some { choices = choices; continueWith = continueWith } }
+            | ActionResolution.Resolved events ->
+                { foldEvents state events with PendingResolution = None })
 
     let private applyCardActionFromHand
         (state: GameState)
@@ -292,7 +293,7 @@ module internal Game =
         | None -> Error (CardNotInHand handCardId)
         | Some card ->
             card.apply state cardAction
-            |> Result.map (foldEvents state)
+            |> handleCardApplyResult state
 
     let private applyCardActionFromZone
         (state: GameState)
@@ -308,7 +309,18 @@ module internal Game =
             | None -> Error (ZoneEmpty zoneIndex)
             | Some fieldMonster ->
                 fieldMonster.Card.apply state cardAction
-                |> Result.map (foldEvents state)
+                |> handleCardApplyResult state
+
+    let private fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
+        let arr = items |> List.toArray
+
+        for i in arr.Length - 1 .. -1 .. 1 do
+            let j = rng.Next(i + 1)
+            let temp = arr.[i]
+            arr.[i] <- arr.[j]
+            arr.[j] <- temp
+
+        arr |> Array.toList
 
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<GameState, SetupError> =
         let validateDeck playerId deck =
@@ -350,6 +362,7 @@ module internal Game =
                         ]
                     LifePoints = initialLifePoints
                     GameOver = None
+                    PendingResolution = None
                 }
 
                 Ok (advanceToMainPhase1 initialState)
@@ -376,19 +389,30 @@ module internal Game =
         match state.GameOver with
         | Some _ -> []
         | None ->
-            match state.Phase with
-            | MainPhase1 ->
-                mainPhaseActions state
-                |> List.append (mainPhase1TransitionActions state)
-            | MainPhase2 ->
-                mainPhaseActions state
-                |> List.append [ EnterEndPhase ]
-            | BattlePhase -> battlePhaseActions state
-            | DrawPhase | StandbyPhase | EndPhase -> []
+            match state.PendingResolution with
+            | Some pending -> pending.choices
+            | None ->
+                match state.Phase with
+                | MainPhase1 ->
+                    mainPhaseActions state
+                    |> List.append (mainPhase1TransitionActions state)
+                | MainPhase2 ->
+                    mainPhaseActions state
+                    |> List.append [ EnterEndPhase ]
+                | BattlePhase -> battlePhaseActions state
+                | DrawPhase | StandbyPhase | EndPhase -> []
 
     let apply (state: GameState) (action: GameAction) : Result<GameState, GameError> =
         if state.GameOver.IsSome then
             Error GameIsOver
+        elif state.PendingResolution.IsSome then
+            let pending = state.PendingResolution.Value
+
+            if not (List.contains action pending.choices) then
+                Error (ActionNotAvailable action)
+            else
+                pending.continueWith action
+                |> handleCardApplyResult state
         else
             match action with
             | EnterEndPhase ->
@@ -401,16 +425,18 @@ module internal Game =
 
                     Ok (advanceToMainPhase1 nextState)
                 | _ -> Error (ActionNotAvailable action)
-            | NormalSummon (handCardId, zoneIndex, tributeCardIds) ->
+            | NormalSummon handCardId ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId (CardAction.NormalSummon (zoneIndex, tributeCardIds))
-            | SetMonster (handCardId, zoneIndex, tributeCardIds) ->
+                    applyCardActionFromHand state handCardId CardAction.DeclareNormalSummon
+            | SetMonster handCardId ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId (CardAction.NormalSet (zoneIndex, tributeCardIds))
+                    applyCardActionFromHand state handCardId CardAction.DeclareNormalSet
+            | Tribute _ | SelectZone _ ->
+                Error (ActionNotAvailable action)
             | FlipMonster zoneIndex ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
@@ -445,4 +471,4 @@ module internal Game =
                         | Direct when opponentHasMonsters state -> Error DirectAttackNotAllowed
                         | _ ->
                             attacker.Card.apply state (CardAction.Attack target)
-                            |> Result.map (foldEvents state)
+                            |> handleCardApplyResult state
