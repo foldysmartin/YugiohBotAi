@@ -27,13 +27,6 @@ type AttackTarget =
     | Monster of defenderCardId: CardId
     | Direct
 
-type CardAction =
-    | DeclareNormalSummon
-    | DeclareNormalSet
-    | FlipSummon
-    | ChangePosition
-    | Attack of target: AttackTarget
-
 type GameAction =
     | NormalSummon of handCardId: CardId
     | SetMonster of handCardId: CardId
@@ -50,6 +43,7 @@ type GameEvent =
     | Tributed of cardId: CardId
     | Summoned of cardId: CardId * zoneIndex: int
     | Set of cardId: CardId * zoneIndex: int
+    | FlipSummoned of cardId: CardId
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
@@ -108,9 +102,24 @@ and [<NoEquality; NoComparison>] PendingResolution = {
 [<NoEquality; NoComparison>]
 type Card = {
     id: CardId
-    apply: GameState -> CardAction -> Result<ActionResolution, GameError>
-    actions: GameState -> CardAction list
     info: CardInfo
+
+    canNormalSummon: GameState -> bool
+    canNormalSet: GameState -> bool
+    canFlipSummon: GameState -> bool
+    canChangePosition: GameState -> bool
+    canAttack: GameState -> bool
+
+    normalSummon: GameState -> Result<ActionResolution, GameError>
+    normalSet: GameState -> Result<ActionResolution, GameError>
+    flipSummon: GameState -> Result<ActionResolution, GameError>
+    changePosition: GameState -> Result<ActionResolution, GameError>
+    resolveFlip: GameState -> Result<ActionResolution, GameError>
+}
+
+and [<NoEquality; NoComparison>] AdditionalVisibility = {
+    lookedCards: Card list
+    visibleTo: PlayerId
 }
 
 and [<NoEquality; NoComparison>] FieldMonster = {
@@ -130,6 +139,7 @@ and [<NoEquality; NoComparison>] PlayerZones = {
 }
 
 and [<NoEquality; NoComparison>] GameState = {
+    PlayerTurn: PlayerId
     ActivePlayer: PlayerId
     TurnNumber: int
     Phase: Phase
@@ -137,4 +147,5 @@ and [<NoEquality; NoComparison>] GameState = {
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
+    AdditionalVisibility: AdditionalVisibility option
 }

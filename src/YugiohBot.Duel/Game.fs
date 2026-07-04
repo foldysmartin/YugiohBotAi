@@ -13,6 +13,13 @@ module internal Game =
 
     let private opponentOf = GameQueriesImpl.opponent
 
+    type private DamageTiming =
+        | Start
+        | BeforeDamageCalculation
+        | DamageCalculation of flipped: CardId[]
+        | AfterDamageCalculation of destroyed: CardId[] * flipped: CardId[]
+        | End of destroyed: CardId[]
+
     let private shouldSkipDraw (state: GameState) =
         state.TurnNumber = 1
 
@@ -44,55 +51,8 @@ module internal Game =
     let private isValidZoneIndex zoneIndex =
         zoneIndex >= 0 && zoneIndex < monsterZoneCount
 
-    let private getActiveZones (state: GameState) =
-        GameQueriesImpl.activePlayerZones state
-
-    let private cardActionToGameAction (state: GameState) (card: Card) (cardAction: CardAction) : GameAction option =
-        match cardAction with
-        | CardAction.DeclareNormalSummon ->
-            Some (NormalSummon card.id)
-        | CardAction.DeclareNormalSet ->
-            Some (SetMonster card.id)
-        | CardAction.FlipSummon ->
-            match GameQueriesImpl.findCardLocation state card.id with
-            | InMonsterZone (player, zoneIndex) when player = state.ActivePlayer -> Some (FlipMonster zoneIndex)
-            | _ -> None
-        | CardAction.ChangePosition ->
-            match GameQueriesImpl.findCardLocation state card.id with
-            | InMonsterZone (player, zoneIndex) when player = state.ActivePlayer -> Some (ChangePosition zoneIndex)
-            | _ -> None
-        | CardAction.Attack target ->
-            match GameQueriesImpl.findCardLocation state card.id with
-            | InMonsterZone (player, zoneIndex) when player = state.ActivePlayer ->
-                Some (Attack (zoneIndex, target))
-            | _ -> None
-
-    let private aggregateMainPhaseCardActions (state: GameState) : GameAction list =
-        let zones = getActiveZones state
-
-        let fromHand =
-            zones.Hand
-            |> List.collect (fun card ->
-                card.actions state
-                |> List.choose (cardActionToGameAction state card))
-
-        let fromField =
-            zones.MonsterZones
-            |> List.choose id
-            |> List.collect (fun fieldMonster ->
-                fieldMonster.Card.actions state
-                |> List.choose (cardActionToGameAction state fieldMonster.Card))
-
-        fromHand @ fromField
-
-    let private aggregateBattlePhaseCardActions (state: GameState) : GameAction list =
-        let zones = getActiveZones state
-
-        zones.MonsterZones
-        |> List.choose id
-        |> List.collect (fun fieldMonster ->
-            fieldMonster.Card.actions state
-            |> List.choose (cardActionToGameAction state fieldMonster.Card))
+    let private getPlayerTurnZones (state: GameState) =
+        GameQueriesImpl.playerTurnZones state
 
     let private updateMonsterInZone
         (state: GameState)
@@ -113,7 +73,7 @@ module internal Game =
         { state with LifePoints = state.LifePoints |> Map.add player (current - amount) }
 
     let private opponentHasMonsters (state: GameState) =
-        let opponent = opponentOf state.ActivePlayer
+        let opponent = opponentOf state.PlayerTurn
         state.Zones.[opponent].MonsterZones |> List.exists Option.isSome
 
     let private checkLifePointGameOver (state: GameState) : GameState =
@@ -204,7 +164,7 @@ module internal Game =
 
                 { state with Zones = state.Zones |> Map.add player updatedZones }
 
-        | Flipped cardId ->
+        | FlipSummoned cardId ->
             match GameQueriesImpl.findFieldMonsterByCardId state cardId with
             | None -> state
             | Some (player, zoneIndex, monster) ->
@@ -215,6 +175,16 @@ module internal Game =
                         Position = FaceUpAttack
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
+
+                updateMonsterInZone state player zones zoneIndex updatedMonster
+
+        | Flipped cardId ->
+            match GameQueriesImpl.findFieldMonsterByCardId state cardId with
+            | None -> state
+            | Some (player, zoneIndex, monster) ->
+                let zones = state.Zones.[player]
+
+                let updatedMonster = { monster with Position = FaceUpDefense }
 
                 updateMonsterInZone state player zones zoneIndex updatedMonster
 
@@ -238,25 +208,13 @@ module internal Game =
 
                 updateMonsterInZone state player zones zoneIndex updatedMonster
 
-        | DeclaredAttack (attackerCardId, target) ->
-            let stateAfterAttacker =
-                match GameQueriesImpl.findFieldMonsterByCardId state attackerCardId with
-                | None -> state
-                | Some (player, zoneIndex, monster) ->
-                    let zones = state.Zones.[player]
-                    let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
-                    updateMonsterInZone state player zones zoneIndex updated
-
-            match target with
-            | Direct -> stateAfterAttacker
-            | AttackTarget.Monster defenderCardId ->
-                match GameQueriesImpl.findFieldMonsterByCardId stateAfterAttacker defenderCardId with
-                | None -> stateAfterAttacker
-                | Some (player, zoneIndex, defender) when defender.Position = FaceDownDefense ->
-                    let zones = stateAfterAttacker.Zones.[player]
-                    let flipped = { defender with Position = FaceUpDefense }
-                    updateMonsterInZone stateAfterAttacker player zones zoneIndex flipped
-                | Some _ -> stateAfterAttacker
+        | DeclaredAttack (attackerCardId, _) ->
+            match GameQueriesImpl.findFieldMonsterByCardId state attackerCardId with
+            | None -> state
+            | Some (player, zoneIndex, monster) ->
+                let zones = state.Zones.[player]
+                let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
+                updateMonsterInZone state player zones zoneIndex updated
 
         | Tributed cardId -> sendMonsterToGraveyard state cardId
 
@@ -270,6 +228,286 @@ module internal Game =
         |> List.fold applyEvent state
         |> checkLifePointGameOver
 
+    let private aggregateMainPhaseActions (state: GameState) : GameAction list =
+        let zones = getPlayerTurnZones state
+
+        let fromHand =
+            zones.Hand
+            |> List.collect (fun card ->
+                [
+                    if card.canNormalSummon state then NormalSummon card.id
+                    if card.canNormalSet state then SetMonster card.id
+                ])
+
+        let fromField =
+            zones.MonsterZones
+            |> List.mapi (fun zoneIndex fieldMonster ->
+                fieldMonster
+                |> Option.toList
+                |> List.collect (fun fieldMonster ->
+                    let card = fieldMonster.Card
+
+                    [
+                        if card.canFlipSummon state then FlipMonster zoneIndex
+                        if card.canChangePosition state then ChangePosition zoneIndex
+                    ]))
+            |> List.concat
+
+        fromHand @ fromField
+
+    let private enumerateAttackTargets (state: GameState) (card: Card) (zoneIndex: int) : GameAction list =
+        if not (card.canAttack state) then
+            []
+        else
+            let opponent = opponentOf state.PlayerTurn
+            let opponentZones = state.Zones.[opponent]
+
+            let opponentMonsters =
+                opponentZones.MonsterZones
+                |> List.choose id
+                |> List.map (fun monster -> monster.Card.id)
+
+            let monsterTargets =
+                opponentMonsters
+                |> List.map (fun defenderCardId ->
+                    Attack (zoneIndex, AttackTarget.Monster defenderCardId))
+
+            let directTarget =
+                if List.isEmpty opponentMonsters then
+                    [ Attack (zoneIndex, Direct) ]
+                else
+                    []
+
+            monsterTargets @ directTarget
+
+    let private aggregateBattlePhaseActions (state: GameState) : GameAction list =
+        let zones = getPlayerTurnZones state
+
+        zones.MonsterZones
+        |> List.mapi (fun zoneIndex fieldMonster ->
+            fieldMonster
+            |> Option.toList
+            |> List.collect (fun fieldMonster ->
+                enumerateAttackTargets state fieldMonster.Card zoneIndex))
+        |> List.concat
+
+    let private findDefender (state: GameState) (defenderCardId: CardId) : Result<FieldMonster, GameError> =
+        let playerTurn = state.PlayerTurn
+        let defenderPlayer = opponentOf playerTurn
+
+        match GameQueriesImpl.findCardLocation state defenderCardId with
+        | InMonsterZone (player, _) when player = playerTurn ->
+            Error (CannotAttackOwnMonster defenderCardId)
+        | InMonsterZone (player, zoneIndex) when player = defenderPlayer ->
+            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            | Some defender -> Ok defender
+            | None -> Error (DefenderNotFound defenderCardId)
+        | InMonsterZone _ -> Error (DefenderNotFound defenderCardId)
+        | _ -> Error (DefenderNotFound defenderCardId)
+
+    let private damageCalculationEvents
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        (_flipped: CardId[])
+        : Events =
+        let activePlayer = state.PlayerTurn
+        let defenderPlayer = opponentOf activePlayer
+
+        match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+        | None -> []
+        | Some (_, _, attacker) ->
+            let atkA, _ = GameQueriesImpl.monsterStats attacker
+
+            match target with
+            | Direct ->
+                [ LifePointsLost (defenderPlayer, atkA) ]
+            | AttackTarget.Monster defenderCardId ->
+                match findDefender state defenderCardId with
+                | Error _ -> []
+                | Ok defender ->
+                    match defender.Position with
+                    | FaceUpAttack ->
+                        let atkD, _ = GameQueriesImpl.monsterStats defender
+
+                        if atkA > atkD then
+                            [ LifePointsLost (defenderPlayer, atkA - atkD) ]
+                        elif atkA < atkD then
+                            [ LifePointsLost (activePlayer, atkD - atkA) ]
+                        else
+                            []
+                    | FaceUpDefense | FaceDownDefense ->
+                        let _, defD = GameQueriesImpl.monsterStats defender
+
+                        if atkA > defD then
+                            []
+                        else
+                            [ LifePointsLost (activePlayer, defD - atkA) ]
+
+    let private endStepDestroyed
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        : CardId[] =
+        match target with
+        | Direct -> [||]
+        | AttackTarget.Monster defenderCardId ->
+            match findDefender state defenderCardId with
+            | Error _ -> [||]
+            | Ok defender ->
+                let defenderId = defender.Card.id
+
+                match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+                | None -> [||]
+                | Some (_, _, attacker) ->
+                    let atkA, _ = GameQueriesImpl.monsterStats attacker
+
+                    match defender.Position with
+                    | FaceUpAttack ->
+                        let atkD, _ = GameQueriesImpl.monsterStats defender
+
+                        if atkA > atkD then
+                            [| defenderId |]
+                        elif atkA < atkD then
+                            [| attackerId |]
+                        else
+                            [| defenderId; attackerId |]
+                    | FaceUpDefense | FaceDownDefense ->
+                        let _, defD = GameQueriesImpl.monsterStats defender
+
+                        if atkA > defD then
+                            [| defenderId |]
+                        else
+                            [||]
+
+    let private eventsForDamageTiming
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        (timing: DamageTiming)
+        : Events =
+        match timing with
+        | Start -> [ DeclaredAttack (attackerId, target) ]
+        | BeforeDamageCalculation ->
+            match target with
+            | Direct -> []
+            | AttackTarget.Monster defenderCardId ->
+                match findDefender state defenderCardId with
+                | Ok defender when defender.Position = FaceDownDefense -> [ Flipped defenderCardId ]
+                | _ -> []
+        | DamageCalculation flipped ->
+            damageCalculationEvents state attackerId target flipped
+        | AfterDamageCalculation _ -> []
+        | End destroyed ->
+            destroyed |> Array.map Destroyed |> Array.toList
+
+    let private handleFlipResult (state: GameState) (result: Result<ActionResolution, GameError>) : Result<GameState, GameError> =
+        result
+        |> Result.map (function
+            | ActionResolution.AwaitingInput (events, choices, continueWith) ->
+                { foldEvents state events with
+                    PendingResolution = Some { choices = choices; continueWith = continueWith } }
+            | ActionResolution.Resolved events ->
+                foldEvents state events)
+
+    let private runResolveFlip (state: GameState) (card: Card) : Result<GameState, GameError> =
+        match GameQueriesImpl.findCardLocation state card.id with
+        | InMonsterZone (owner, _) ->
+            let stateAfterSwitch =
+                if owner <> state.PlayerTurn then
+                    { state with ActivePlayer = owner }
+                else
+                    state
+
+            card.resolveFlip stateAfterSwitch
+            |> handleFlipResult stateAfterSwitch
+        | _ -> Ok state
+
+    let private runResolveFlipForIds (state: GameState) (cardIds: CardId[]) : GameState =
+        let mutable current = state
+
+        for cardId in cardIds do
+            match GameQueriesImpl.findFieldMonsterByCardId current cardId with
+            | None -> ()
+            | Some (_, _, monster) ->
+                match runResolveFlip current monster.Card with
+                | Ok next -> current <- next
+                | Error _ -> ()
+
+        if current.ActivePlayer <> current.PlayerTurn then
+            { current with ActivePlayer = current.PlayerTurn }
+        else
+            current
+
+    let rec private runDamageTimingPipeline
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        (timing: DamageTiming)
+        : GameState =
+        match timing with
+        | Start ->
+            let events = eventsForDamageTiming state attackerId target Start
+            let stateAfter = if List.isEmpty events then state else foldEvents state events
+            runDamageTimingPipeline stateAfter attackerId target BeforeDamageCalculation
+
+        | BeforeDamageCalculation ->
+            let events = eventsForDamageTiming state attackerId target BeforeDamageCalculation
+            let stateAfter = if List.isEmpty events then state else foldEvents state events
+
+            let flippedIds =
+                events
+                |> List.choose (function
+                    | Flipped id -> Some id
+                    | _ -> None)
+                |> Array.ofList
+
+            runDamageTimingPipeline stateAfter attackerId target (DamageCalculation flippedIds)
+
+        | DamageCalculation flipped ->
+            let events = eventsForDamageTiming state attackerId target (DamageCalculation flipped)
+            let stateAfter = if List.isEmpty events then state else foldEvents state events
+            let destroyed = endStepDestroyed stateAfter attackerId target
+            runDamageTimingPipeline stateAfter attackerId target (AfterDamageCalculation (destroyed, flipped))
+
+        | AfterDamageCalculation (destroyed, flipped) ->
+            let stateAfterResolve = runResolveFlipForIds state flipped
+            runDamageTimingPipeline stateAfterResolve attackerId target (End destroyed)
+
+        | End destroyed ->
+            let events = eventsForDamageTiming state attackerId target (End destroyed)
+            if List.isEmpty events then state else foldEvents state events
+
+    let private resolveAttack
+        (state: GameState)
+        (attackerZone: int)
+        (target: AttackTarget)
+        : Result<GameState, GameError> =
+        if state.Phase <> BattlePhase then
+            Error (ActionNotAvailable (Attack (attackerZone, target)))
+        elif not (isValidZoneIndex attackerZone) then
+            Error (InvalidZoneIndex attackerZone)
+        else
+            let zones = getPlayerTurnZones state
+
+            match zones.MonsterZones.[attackerZone] with
+            | None -> Error (ZoneEmpty attackerZone)
+            | Some attacker ->
+                if attacker.Position <> FaceUpAttack then
+                    Error (AttackerNotInAttackPosition attackerZone)
+                elif attacker.AttackedOnTurn = Some state.TurnNumber then
+                    Error (MonsterAlreadyAttacked attackerZone)
+                elif not (attacker.Card.canAttack state) then
+                    Error (ActionNotAvailable (Attack (attackerZone, target)))
+                else
+                    match target with
+                    | Direct when opponentHasMonsters state -> Error DirectAttackNotAllowed
+                    | AttackTarget.Monster defenderCardId ->
+                        match findDefender state defenderCardId with
+                        | Error e -> Error e
+                        | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target Start)
+                    | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target Start)
+
     let private handleCardApplyResult
         (state: GameState)
         (result: Result<ActionResolution, GameError>)
@@ -281,35 +519,6 @@ module internal Game =
                     PendingResolution = Some { choices = choices; continueWith = continueWith } }
             | ActionResolution.Resolved events ->
                 { foldEvents state events with PendingResolution = None })
-
-    let private applyCardActionFromHand
-        (state: GameState)
-        (handCardId: CardId)
-        (cardAction: CardAction)
-        : Result<GameState, GameError> =
-        let zones = getActiveZones state
-
-        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
-        | None -> Error (CardNotInHand handCardId)
-        | Some card ->
-            card.apply state cardAction
-            |> handleCardApplyResult state
-
-    let private applyCardActionFromZone
-        (state: GameState)
-        (zoneIndex: int)
-        (cardAction: CardAction)
-        : Result<GameState, GameError> =
-        if not (isValidZoneIndex zoneIndex) then
-            Error (InvalidZoneIndex zoneIndex)
-        else
-            let zones = getActiveZones state
-
-            match zones.MonsterZones.[zoneIndex] with
-            | None -> Error (ZoneEmpty zoneIndex)
-            | Some fieldMonster ->
-                fieldMonster.Card.apply state cardAction
-                |> handleCardApplyResult state
 
     let private fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
         let arr = items |> List.toArray
@@ -342,6 +551,7 @@ module internal Game =
                 let p2Hand, p2Rest = List.splitAt openingHandSize p2Shuffled
 
                 let initialState = {
+                    PlayerTurn = firstPlayer
                     ActivePlayer = firstPlayer
                     TurnNumber = 1
                     Phase = DrawPhase
@@ -363,6 +573,7 @@ module internal Game =
                     LifePoints = initialLifePoints
                     GameOver = None
                     PendingResolution = None
+                    AdditionalVisibility = None
                 }
 
                 Ok (advanceToMainPhase1 initialState)
@@ -371,7 +582,7 @@ module internal Game =
         phase = MainPhase1 || phase = MainPhase2
 
     let private mainPhaseActions (state: GameState) : GameAction list =
-        aggregateMainPhaseCardActions state
+        aggregateMainPhaseActions state
 
     let private mainPhase1TransitionActions (state: GameState) : GameAction list =
         if state.TurnNumber = 1 then
@@ -382,7 +593,7 @@ module internal Game =
     let private battlePhaseTransitionActions = [ EnterMainPhase2; EnterEndPhase ]
 
     let private battlePhaseActions (state: GameState) : GameAction list =
-        aggregateBattlePhaseCardActions state
+        aggregateBattlePhaseActions state
         |> List.append battlePhaseTransitionActions
 
     let actions (state: GameState) : GameAction list =
@@ -418,9 +629,12 @@ module internal Game =
             | EnterEndPhase ->
                 match state.Phase with
                 | MainPhase1 | BattlePhase | MainPhase2 ->
+                    let nextPlayer = opponentOf state.PlayerTurn
+
                     let nextState =
                         { state with
-                            ActivePlayer = opponentOf state.ActivePlayer
+                            PlayerTurn = nextPlayer
+                            ActivePlayer = nextPlayer
                             TurnNumber = state.TurnNumber + 1 }
 
                     Ok (advanceToMainPhase1 nextState)
@@ -429,24 +643,54 @@ module internal Game =
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId CardAction.DeclareNormalSummon
+                    let zones = getPlayerTurnZones state
+
+                    match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                    | None -> Error (CardNotInHand handCardId)
+                    | Some handCard ->
+                        handCard.normalSummon state
+                        |> handleCardApplyResult state
             | SetMonster handCardId ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
                 else
-                    applyCardActionFromHand state handCardId CardAction.DeclareNormalSet
+                    let zones = getPlayerTurnZones state
+
+                    match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                    | None -> Error (CardNotInHand handCardId)
+                    | Some handCard ->
+                        handCard.normalSet state
+                        |> handleCardApplyResult state
             | Tribute _ | SelectZone _ ->
                 Error (ActionNotAvailable action)
             | FlipMonster zoneIndex ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
+                elif not (isValidZoneIndex zoneIndex) then
+                    Error (InvalidZoneIndex zoneIndex)
                 else
-                    applyCardActionFromZone state zoneIndex CardAction.FlipSummon
+                    let zones = getPlayerTurnZones state
+
+                    match zones.MonsterZones.[zoneIndex] with
+                    | None -> Error (ZoneEmpty zoneIndex)
+                    | Some fieldMonster ->
+                        fieldMonster.Card.flipSummon state
+                        |> handleCardApplyResult state
+                        |> Result.bind (fun stateAfterFlip ->
+                            runResolveFlip stateAfterFlip fieldMonster.Card)
             | ChangePosition zoneIndex ->
                 if not (isMainPhase state.Phase) then
                     Error (ActionNotAvailable action)
+                elif not (isValidZoneIndex zoneIndex) then
+                    Error (InvalidZoneIndex zoneIndex)
                 else
-                    applyCardActionFromZone state zoneIndex CardAction.ChangePosition
+                    let zones = getPlayerTurnZones state
+
+                    match zones.MonsterZones.[zoneIndex] with
+                    | None -> Error (ZoneEmpty zoneIndex)
+                    | Some fieldMonster ->
+                        fieldMonster.Card.changePosition state
+                        |> handleCardApplyResult state
             | EnterBattlePhase ->
                 match state.Phase with
                 | MainPhase1 when state.TurnNumber = 1 -> Error BattlePhaseNotAllowedOnTurnOne
@@ -457,18 +701,4 @@ module internal Game =
                 | BattlePhase -> Ok { state with Phase = MainPhase2 }
                 | _ -> Error (ActionNotAvailable action)
             | Attack (attackerZone, target) ->
-                if state.Phase <> BattlePhase then
-                    Error (ActionNotAvailable action)
-                elif not (isValidZoneIndex attackerZone) then
-                    Error (InvalidZoneIndex attackerZone)
-                else
-                    let activeZones = getActiveZones state
-
-                    match activeZones.MonsterZones.[attackerZone] with
-                    | None -> Error (ZoneEmpty attackerZone)
-                    | Some attacker ->
-                        match target with
-                        | Direct when opponentHasMonsters state -> Error DirectAttackNotAllowed
-                        | _ ->
-                            attacker.Card.apply state (CardAction.Attack target)
-                            |> handleCardApplyResult state
+                resolveAttack state attackerZone target

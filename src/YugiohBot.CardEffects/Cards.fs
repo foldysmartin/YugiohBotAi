@@ -4,36 +4,25 @@ module internal Cards =
 
     open YugiohBot.Duel
 
-    let private monsterApply (card: Card) (state: GameState) (action: CardAction) : Result<ActionResolution, GameError> =
-        match action with
-        | CardAction.DeclareNormalSummon ->
-            Summon.declareNormalSummon state card
-        | CardAction.DeclareNormalSet ->
-            Summon.declareNormalSet state card
-        | CardAction.FlipSummon ->
-            Position.validateFlipSummon state card
-        | CardAction.ChangePosition ->
-            Position.validateChangePosition state card
-        | CardAction.Attack target ->
-            Battle.validateAttack state card target
-
-    let private monsterActions (card: Card) (state: GameState) : CardAction list =
-        match card.info with
-        | CardInfo.Monster _ ->
-            Summon.summonActions state card
-            @ Position.positionActions state card
-            @ Battle.battleActions state card
-        | _ -> []
-
     let monsterCard name attack defense level : Card =
+        let resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+
         let cardRef = ref Unchecked.defaultof<Card>
 
         cardRef :=
             {
                 id = System.Guid.NewGuid()
                 info = CardInfo.Monster (name, attack, defense, level)
-                actions = fun state -> monsterActions !cardRef state
-                apply = fun state action -> monsterApply !cardRef state action
+                canNormalSummon = fun state -> Summon.canNormalSummon state !cardRef
+                canNormalSet = fun state -> Summon.canNormalSet state !cardRef
+                canFlipSummon = fun state -> Position.canFlipSummon state !cardRef
+                canChangePosition = fun state -> Position.canChangePosition state !cardRef
+                canAttack = fun state -> AttackEligibility.canAttack state !cardRef
+                normalSummon = fun state -> Summon.declareNormalSummon state !cardRef
+                normalSet = fun state -> Summon.declareNormalSet state !cardRef
+                flipSummon = fun state -> Position.validateFlipSummon state !cardRef
+                changePosition = fun state -> Position.validateChangePosition state !cardRef
+                resolveFlip = resolveFlip
             }
 
         !cardRef

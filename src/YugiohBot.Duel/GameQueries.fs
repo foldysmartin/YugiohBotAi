@@ -10,7 +10,11 @@ module internal GameQueriesImpl =
 
     let activePlayer (state: GameState) = state.ActivePlayer
 
+    let playerTurn (state: GameState) = state.PlayerTurn
+
     let activePlayerZones (state: GameState) = state.Zones.[state.ActivePlayer]
+
+    let playerTurnZones (state: GameState) = state.Zones.[state.PlayerTurn]
 
     let private findInPlayerZones (player: PlayerId) (zones: PlayerZones) (cardId: CardId) : CardLocation =
         if zones.Hand |> List.exists (fun card -> card.id = cardId) then

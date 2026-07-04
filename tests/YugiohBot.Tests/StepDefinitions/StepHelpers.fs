@@ -69,6 +69,7 @@ let buildMainPhase1State
           NormalSummonOnTurn = None }
 
     {
+        PlayerTurn = activePlayer
         ActivePlayer = activePlayer
         TurnNumber = turnNumber
         Phase = MainPhase1
@@ -79,6 +80,7 @@ let buildMainPhase1State
         LifePoints = defaultLifePoints
         GameOver = None
         PendingResolution = None
+        AdditionalVisibility = None
     }
 
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
@@ -221,8 +223,16 @@ let nonMonsterCard (name: string) : Card =
     {
         id = cardId
         info = Other name
-        actions = fun _ -> []
-        apply = fun _ _ -> Error (NotAMonster cardId)
+        canNormalSummon = fun _ -> false
+        canNormalSet = fun _ -> false
+        canFlipSummon = fun _ -> false
+        canChangePosition = fun _ -> false
+        canAttack = fun _ -> false
+        normalSummon = fun _ -> Error (NotAMonster cardId)
+        normalSet = fun _ -> Error (NotAMonster cardId)
+        flipSummon = fun _ -> Error (NotAMonster cardId)
+        changePosition = fun _ -> Error (NotAMonster cardId)
+        resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
     }
 
 let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
@@ -323,6 +333,7 @@ let buildGameOverState (winner: PlayerId) : GameState =
     let loser = opponentOf winner
 
     {
+        PlayerTurn = loser
         ActivePlayer = loser
         TurnNumber = 2
         Phase = MainPhase1
@@ -330,4 +341,5 @@ let buildGameOverState (winner: PlayerId) : GameState =
         LifePoints = defaultLifePoints
         GameOver = Some (winner, DeckOut loser)
         PendingResolution = None
+        AdditionalVisibility = None
     }

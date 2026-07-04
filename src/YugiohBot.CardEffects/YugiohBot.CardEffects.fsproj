@@ -8,7 +8,7 @@
   <ItemGroup>
     <Compile Include="Summon.fs" />
     <Compile Include="Position.fs" />
-    <Compile Include="Battle.fs" />
+    <Compile Include="AttackEligibility.fs" />
     <Compile Include="Cards.fs" />
     <Compile Include="CardEffects.Public.fs" />
   </ItemGroup>

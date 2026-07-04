@@ -10,8 +10,8 @@ module internal Position =
 
     let private fieldMonsterForCard (state: GameState) (card: Card) : (int * FieldMonster) option =
         match GameQueries.findCardLocation state card.id with
-        | InMonsterZone (player, zoneIndex) when player = GameQueries.activePlayer state ->
-            match GameQueries.activePlayerZones state |> fun zones -> zones.MonsterZones.[zoneIndex] with
+        | InMonsterZone (player, zoneIndex) when player = GameQueries.playerTurn state ->
+            match GameQueries.playerTurnZones state |> fun zones -> zones.MonsterZones.[zoneIndex] with
             | Some monster when monster.Card.id = card.id -> Some (zoneIndex, monster)
             | _ -> None
         | _ -> None
@@ -26,7 +26,7 @@ module internal Position =
                 Error (PositionAlreadyChanged zoneIndex)
             else
                 match monster.Position with
-                | FaceDownDefense -> Ok (ActionResolution.Resolved [ Flipped card.id ])
+                | FaceDownDefense -> Ok (ActionResolution.Resolved [ FlipSummoned card.id ])
                 | _ -> Error (InvalidPositionForFlip zoneIndex)
 
     let validateChangePosition (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
@@ -42,11 +42,18 @@ module internal Position =
                 | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolved [ ChangedPosition card.id ])
                 | FaceDownDefense -> Error (InvalidPositionForChange zoneIndex)
 
-    let positionActions (state: GameState) (card: Card) : CardAction list =
+    let canFlipSummon (state: GameState) (card: Card) : bool =
         match fieldMonsterForCard state card with
-        | None -> []
+        | None -> false
+        | Some (_, monster) when canChangeMonsterPosition state monster ->
+            monster.Position = FaceDownDefense
+        | Some _ -> false
+
+    let canChangePosition (state: GameState) (card: Card) : bool =
+        match fieldMonsterForCard state card with
+        | None -> false
         | Some (_, monster) when canChangeMonsterPosition state monster ->
             match monster.Position with
-            | FaceDownDefense -> [ CardAction.FlipSummon ]
-            | FaceUpAttack | FaceUpDefense -> [ CardAction.ChangePosition ]
-        | Some _ -> []
+            | FaceUpAttack | FaceUpDefense -> true
+            | FaceDownDefense -> false
+        | Some _ -> false

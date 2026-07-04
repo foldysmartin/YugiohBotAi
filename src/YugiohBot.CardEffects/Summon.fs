@@ -191,8 +191,8 @@ module internal Summon =
     let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         startChain state card SetToZone (SetMonster card.id)
 
-    let summonActions (state: GameState) (card: Card) : CardAction list =
-        if canDeclare state card then
-            [ CardAction.DeclareNormalSummon; CardAction.DeclareNormalSet ]
-        else
-            []
+    let canNormalSummon (state: GameState) (card: Card) : bool =
+        canDeclare state card
+
+    let canNormalSet (state: GameState) (card: Card) : bool =
+        canDeclare state card
