@@ -4,14 +4,6 @@ type PlayerId =
     | Player1
     | Player2
 
-type Phase =
-    | DrawPhase
-    | StandbyPhase
-    | MainPhase1
-    | BattlePhase
-    | MainPhase2
-    | EndPhase
-
 type Position =
     | FaceUpAttack
     | FaceUpDefense
@@ -27,6 +19,32 @@ type AttackTarget =
     | Monster of defenderCardId: CardId
     | Direct
 
+type DamageTiming =
+    | Start
+    | BeforeDamageCalculation
+    | DamageCalculation of flipped: CardId option
+    | AfterDamageCalculation of flipped: CardId option * destroyed: CardId[]
+    | End of destroyed: CardId[]
+
+type AttackContext = {
+    attackerId: CardId
+    target: AttackTarget
+}
+
+type BattleStep =
+    | Start
+    | Battle
+    | Damage of context: AttackContext * timing: DamageTiming
+    | End
+
+type Phase =
+    | DrawPhase
+    | StandbyPhase
+    | MainPhase1
+    | BattlePhase of BattleStep
+    | MainPhase2
+    | EndPhase
+
 type GameAction =
     | NormalSummon of handCardId: CardId
     | SetMonster of handCardId: CardId
@@ -38,6 +56,7 @@ type GameAction =
     | EnterMainPhase2
     | EnterEndPhase
     | Attack of attackerZoneIndex: int * target: AttackTarget
+    | PlaceDeckCard of cardId: CardId
 
 type GameEvent =
     | Tributed of cardId: CardId
@@ -49,6 +68,8 @@ type GameEvent =
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
     | Destroyed of cardId: CardId
     | LifePointsLost of player: PlayerId * amount: int
+    | LookedAtDeck of player: PlayerId * cardIds: CardId list
+    | PlacedOnDeckTop of cardId: CardId
 
 type Events = GameEvent list
 
@@ -76,6 +97,7 @@ type GameError =
     | DefenderNotFound of cardId: CardId
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
+    | InvalidPlacedOnDeckTop of cardId: CardId
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

@@ -13,7 +13,7 @@ module internal AttackEligibility =
         | _ -> None
 
     let canAttack (state: GameState) (card: Card) : bool =
-        if not (GameQueries.isBattlePhase state) then
+        if not (GameQueries.isBattlePhaseIdle state) then
             false
         else
             match fieldMonsterForCard state card with

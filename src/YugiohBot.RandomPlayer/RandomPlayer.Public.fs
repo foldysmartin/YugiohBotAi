@@ -3,7 +3,7 @@ namespace YugiohBot.RandomPlayer
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 
-type ActionLogger = GameAction -> unit
+type ActionLogger = GameState -> GameAction -> unit
 
 module internal RandomPlayerLogic =
 
@@ -21,7 +21,7 @@ module internal RandomPlayerLogic =
             let action = legal.[index]
 
             match onAction with
-            | Some logger -> logger action
+            | Some logger -> logger state action
             | None -> ()
 
             action

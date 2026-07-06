@@ -19,3 +19,4 @@ module GameQueries =
     let canNormalSummonOrSet = GameQueriesImpl.canNormalSummonOrSet
     let isMainPhase = GameQueriesImpl.isMainPhase
     let isBattlePhase = GameQueriesImpl.isBattlePhase
+    let isBattlePhaseIdle = GameQueriesImpl.isBattlePhaseIdle

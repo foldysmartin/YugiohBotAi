@@ -22,10 +22,19 @@ module internal ActionLabels =
             @ zones.Deck
             @ (zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card)))
 
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (_, zones) ->
-            cardsInZones zones |> List.tryFind (fun card -> card.id = cardId))
+        let fromZones =
+            state.Zones
+            |> Map.toList
+            |> List.tryPick (fun (_, zones) ->
+                cardsInZones zones |> List.tryFind (fun card -> card.id = cardId))
+
+        match fromZones with
+        | Some card -> Some card
+        | None ->
+            match state.AdditionalVisibility with
+            | Some { lookedCards = lookedCards } ->
+                lookedCards |> List.tryFind (fun card -> card.id = cardId)
+            | None -> None
 
     let private cardName (state: GameState) (cardId: CardId) : string =
         match findCard state cardId with
@@ -86,6 +95,9 @@ module internal ActionLabels =
         | Attack (attackerZoneIndex, target) ->
             $"Attack from zone {attackerZoneIndex} → {formatAttackTargetWithoutState target}"
 
+        | PlaceDeckCard cardId ->
+            $"Place card {shortCardId cardId} on deck top"
+
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
         match action with
         | NormalSummon handCardId ->
@@ -114,4 +126,8 @@ module internal ActionLabels =
         | EnterEndPhase -> "Enter End Phase"
 
         | Attack (attackerZoneIndex, target) ->
-            $"Attack zone {attackerZoneIndex} → {formatAttackTarget humanPlayer state target}"
+            $"Attack from zone {attackerZoneIndex} → {formatAttackTarget humanPlayer state target}"
+
+        | PlaceDeckCard cardId ->
+            let name = cardName state cardId
+            $"Place \"{name}\" on deck top"

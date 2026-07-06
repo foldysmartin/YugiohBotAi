@@ -70,7 +70,12 @@ module internal GameQueriesImpl =
         state.Phase = MainPhase1 || state.Phase = MainPhase2
 
     let isBattlePhase (state: GameState) =
-        state.Phase = BattlePhase
+        match state.Phase with
+        | BattlePhase _ -> true
+        | _ -> false
+
+    let isBattlePhaseIdle (state: GameState) =
+        state.Phase = BattlePhase BattleStep.Battle
 
     let findFieldMonsterByCardId (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
         state.Zones

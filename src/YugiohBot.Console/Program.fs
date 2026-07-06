@@ -83,8 +83,8 @@ let main _argv =
                 if player = humanSeat then
                     humanPlayer
                 else
-                    RandomPlayer.createWithLogger rng (fun action ->
-                        let label = Display.formatActionWithoutState action
+                    RandomPlayer.createWithLogger rng (fun state action ->
+                        let label = Display.formatAction humanSeat state action
                         io.WriteLine $"Opponent: {label}")
 
             let finalState, winner, reason =

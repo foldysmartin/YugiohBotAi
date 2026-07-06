@@ -23,6 +23,7 @@ module internal CardsData =
     let all =
         [ card "BasicInsect" "Basic Insect" 500 700 2
           card "BeaverWarrior" "Beaver Warrior" 1200 1500 4
+          card "BigEye" "Big Eye" 1200 1000 4
           card "BigInsect" "Big Insect" 1200 1500 4
           card "DragonZombie" "Dragon Zombie" 1600 0 3
           card "Gokibore" "Gokibore" 1200 1400 4
@@ -58,11 +59,16 @@ module internal CardsLogic =
         arr |> Array.toList
 
     let instantiate (definition: CardDefinition) : Card =
-        CardEffects.monsterCard
-            definition.Name
-            definition.Attack
-            definition.Defense
-            definition.Level
+        let baseCard =
+            CardEffects.monsterCard
+                definition.Name
+                definition.Attack
+                definition.Defense
+                definition.Level
+
+        match definition.Key with
+        | "BigEye" -> { baseCard with resolveFlip = CardEffects.lookReorderResolveFlip 5 }
+        | _ -> baseCard
 
     let validateEntries (entries: CardDefinition list) : Result<unit, DeckError> =
         let actual = entries.Length
@@ -100,5 +106,6 @@ module internal CardsLogic =
 
 module Cards =
     let all = CardsData.all
+    let instantiate = CardsLogic.instantiate
     let build = CardsLogic.build
     let buildRandom = CardsLogic.buildRandom

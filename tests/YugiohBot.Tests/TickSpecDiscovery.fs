@@ -51,3 +51,7 @@ let ``Cards`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.GameLoop.feature")>]
 let ``Game Loop`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.BigEye.feature")>]
+let ``Big Eye`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

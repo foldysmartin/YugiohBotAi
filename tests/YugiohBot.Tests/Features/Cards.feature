@@ -1,7 +1,7 @@
 Feature: Cards
 
-Scenario: Card pool contains exactly 19 definitions
-    Then the card pool contains 19 definitions
+Scenario: Card pool contains exactly 20 definitions
+    Then the card pool contains 20 definitions
 
 Scenario: Skull Servant has official stats
     Then card definition "SkullServant" has level 1 attack 300 defense 200

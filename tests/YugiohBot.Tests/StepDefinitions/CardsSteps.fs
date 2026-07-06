@@ -36,6 +36,7 @@ type CardsSteps() =
         let others =
             Cards.all
             |> List.filter (fun definition -> definition.Key <> "SkullServant")
+            |> List.take 18
             |> List.collect (fun definition -> List.init 2 (fun _ -> definition))
 
         StepHelpers.deckEntryList <- List.init 4 (fun _ -> skullServant) @ others

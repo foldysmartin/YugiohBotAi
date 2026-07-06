@@ -103,7 +103,7 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
     | Player2 -> Map.ofList [ Player1, empty; Player2, active ]
 
 let setBattlePhase (turnNumber: int) (state: GameState) : GameState =
-    { state with Phase = BattlePhase; TurnNumber = turnNumber }
+    { state with Phase = BattlePhase BattleStep.Battle; TurnNumber = turnNumber }
 
 let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Card =
     state.Zones.[player].Hand
@@ -270,6 +270,140 @@ let allAvailableActionsSucceed (state: GameState) =
 
 let mutable deckEntryList: CardDefinition list = []
 let mutable randomDeckForTests: Card list = []
+
+let mutable resolvingCardId: CardId option = None
+
+let clearResolvingCard () =
+    resolvingCardId <- None
+
+let cardName (card: Card) =
+    match card.info with
+    | CardInfo.Monster (name, _, _, _) -> name
+    | Other name -> name
+
+let parseQuotedCardNames (spec: string) : string list =
+    if System.String.IsNullOrWhiteSpace spec then
+        []
+    else
+        spec.Split(',')
+        |> Array.map (fun part -> part.Trim().Trim('"'))
+        |> Array.filter (fun part -> part.Length > 0)
+        |> Array.toList
+
+let buildOrderedDeck (names: string list) : Card list =
+    names
+    |> List.map (fun name ->
+        let card = monsterCard name 100 100 1
+        registerCard name card.id
+        card)
+
+let bigEyeDefinition () : CardDefinition =
+    Cards.all |> List.find (fun definition -> definition.Key = "BigEye")
+
+let bigEyeCard () : Card =
+    let definition = bigEyeDefinition ()
+    let card = Cards.instantiate definition
+    registerCard definition.Name card.id
+    card
+
+let private placeBigEyeMonsterInZoneWithCard
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (summonedOnTurn: int)
+    (card: Card)
+    : GameState =
+
+    let fieldMonster = {
+        Card = card
+        Position = FaceDownDefense
+        SummonedOnTurn = summonedOnTurn
+        PositionChangedOnTurn = None
+        AttackedOnTurn = None
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedMonsterZones =
+        zones.MonsterZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let placeBigEyeMonsterInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (summonedOnTurn: int)
+    : GameState =
+    placeBigEyeMonsterInZoneWithCard state player zoneIndex summonedOnTurn (bigEyeCard ())
+
+let placeBigEyeMonsterWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (attack: int)
+    (defense: int)
+    (summonedOnTurn: int)
+    : GameState =
+    let definition = bigEyeDefinition ()
+
+    if definition.Attack <> attack || definition.Defense <> defense then
+        failwith
+            $"Big Eye catalog stats are {definition.Attack}/{definition.Defense}, got {attack}/{defense}"
+
+    placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
+
+let placeBigEyeMonster (state: GameState) (player: PlayerId) (zoneIndex: int) (summonedOnTurn: int) : GameState =
+    placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
+
+let setPlayerDeck (state: GameState) (player: PlayerId) (deck: Card list) : GameState =
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Deck = deck } }
+
+let deckTopNames (state: GameState) (player: PlayerId) : string list =
+    state.Zones.[player].Deck |> List.map cardName
+
+let battleResolvingCardId (state: GameState) : CardId option =
+    match state.Phase with
+    | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation (Some cardId, _))) -> Some cardId
+    | _ -> None
+
+let currentResolvingCardId (state: GameState) : CardId option =
+    match battleResolvingCardId state with
+    | Some cardId -> Some cardId
+    | None -> resolvingCardId
+
+let buildMainPhaseGame
+    (activePlayer: PlayerId)
+    (turnNumber: int)
+    (player1Deck: Card list)
+    (player2Deck: Card list)
+    : GameState =
+    buildMainPhase1State activePlayer turnNumber player1Deck [] player2Deck []
+
+let decksForPlayer (player: PlayerId) (deck: Card list) : Card list * Card list =
+    let empty = buildOrderedDeck []
+
+    match player with
+    | Player1 -> (deck, empty)
+    | Player2 -> (empty, deck)
+
+let onlyPlaceDeckCardActions (state: GameState) =
+    actions state
+    |> List.forall (function
+        | PlaceDeckCard _ -> true
+        | _ -> false)
+
+let hasPlaceDeckCardAction (state: GameState) (cardName: string) =
+    let cardId = lookupCardId cardName
+
+    actions state |> List.contains (PlaceDeckCard cardId)
 
 let testRng = System.Random(0)
 

@@ -3,7 +3,22 @@ namespace YugiohBot.Tests.StepDefinitions
 open TickSpec
 open global.Xunit
 open YugiohBot.Duel
+open YugiohBot.CardEffects
 open StepHelpers
+
+module private BigEyeGameStepHelpers =
+    let requirePlayerState (state: GameState option) (playerName: string) =
+        let current =
+            match state with
+            | Some value -> value
+            | None -> failwith "No game state in context"
+
+        let player = parsePlayer playerName
+
+        if current.ActivePlayer <> player then
+            failwith $"Expected active player {player}, got {current.ActivePlayer}"
+
+        current
 
 type GameSteps() =
     let mutable player1Deck: Card list = []
@@ -235,6 +250,25 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpDefense
                     name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def`` (playerName, zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    player
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
                     (current.TurnNumber - 1)
             )
 
@@ -589,7 +623,9 @@ type GameSteps() =
 
     [<Then>]
     member _.``the phase is Battle Phase`` () =
-        Assert.Equal(BattlePhase, (requireState ()).Phase)
+        match (requireState ()).Phase with
+        | BattlePhase _ -> ()
+        | phase -> failwith $"Expected Battle Phase, got {phase}"
 
     [<Then>]
     member _.``the phase is Main Phase 2`` () =
@@ -1057,3 +1093,244 @@ type GameSteps() =
         match applyError with
         | Some DirectAttackNotAllowed -> ()
         | _ -> failwith $"Expected DirectAttackNotAllowed, got {applyError}"
+
+    [<Given>]
+    member _.``player (.*) has an empty deck on turn (.*)`` (playerName, turnNumber) =
+        resetCardRegistry ()
+        clearResolvingCard ()
+        let player = parsePlayer playerName
+        let turn = int turnNumber
+
+        state <-
+            Some(
+                buildMainPhaseGame player turn [] []
+            )
+
+    [<Given>]
+    member _.``player (.*) deck top to bottom is (.*)`` (playerName, deckSpec) =
+        resetCardRegistry ()
+        clearResolvingCard ()
+        let player = parsePlayer playerName
+        let deck = buildOrderedDeck (parseQuotedCardNames deckSpec)
+        let player1Deck, player2Deck = decksForPlayer player deck
+
+        state <-
+            Some(
+                buildMainPhaseGame player 2 player1Deck player2Deck
+            )
+
+    [<Given>]
+    member _.``it is player (.*)'s turn in Battle Phase on turn (.*)`` (playerName, turnNumber) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let turn = int turnNumber
+
+        state <-
+            Some {
+                current with
+                    PlayerTurn = player
+                    ActivePlayer = player
+                    TurnNumber = turn
+                    Phase = BattlePhase BattleStep.Battle
+            }
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (playerName, zoneIndex, monsterName, attack, defense) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        if monsterName <> "Big Eye" then
+            failwith $"Expected Big Eye look-reorder monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeBigEyeMonsterWithStats
+                    current
+                    player
+                    (int zoneIndex)
+                    (int attack)
+                    (int defense)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Big Eye" then
+            failwith $"Expected Big Eye look-reorder monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeBigEyeMonsterWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    (int attack)
+                    (int defense)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    member _.``player (.*) zone (.*) already has a face-down defense look-reorder monster "(.*)"`` (playerName, zoneIndex, monsterName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        if monsterName <> "Big Eye" then
+            failwith $"Expected Big Eye look-reorder monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeBigEyeMonster
+                    current
+                    player
+                    (int zoneIndex)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let card = monsterCard cardName 100 100 1
+        registerCard cardName card.id
+        let zones = current.Zones.[player]
+
+        state <-
+            Some { current with Zones = current.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+    [<When>]
+    member _.``player (.*) attacks with "(.*)" targeting opponent "(.*)"`` (playerName, attackerName, defenderName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        let attackerZone = attackerZoneFromName current attackerName
+        let defenderCardId = lookupCardId defenderName
+
+        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
+
+    [<When>]
+    member _.``player (.*) flips monster in zone (.*)`` (playerName, zoneIndex) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+
+        match apply current (FlipMonster (int zoneIndex)) with
+        | Ok next ->
+            if next.PendingResolution.IsSome then
+                match monsterZoneAt next (parsePlayer playerName) (int zoneIndex) with
+                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
+                | None -> ()
+
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from FlipMonster, got Error {e}"
+
+    [<When>]
+    member _.``player (.*) reorders deck top to (.*)`` (playerName, deckSpec) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        let pickOrder = parseQuotedCardNames deckSpec |> List.rev
+        let mutable currentState = current
+
+        for cardName in pickOrder do
+            match apply currentState (PlaceDeckCard (lookupCardId cardName)) with
+            | Ok next -> currentState <- next
+            | Error e -> failwith $"Expected Ok from PlaceDeckCard {cardName}, got Error {e}"
+
+        if currentState.PendingResolution.IsNone then
+            clearResolvingCard ()
+
+        state <- Some currentState
+        applyError <- None
+
+    [<When>]
+    member _.``player (.*) attempts to place deck card "(.*)"`` (playerName, cardName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+
+        match apply current (PlaceDeckCard (lookupCardId cardName)) with
+        | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<Then>]
+    member _.``player (.*) deck top from top should be (.*)`` (playerName, deckSpec) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let expected = parseQuotedCardNames deckSpec
+        let actual = deckTopNames current player
+
+        if actual <> expected then
+            let expectedText = System.String.Join(", ", expected)
+            let actualText = System.String.Join(", ", actual)
+            failwith $"Expected deck top [{expectedText}], got [{actualText}]"
+
+    [<Then>]
+    member _.``only reorder deck actions are available for player (.*)`` (playerName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        Assert.True(onlyPlaceDeckCardActions current)
+
+    [<Then>]
+    member _.``place deck card "(.*)" is not available for player (.*)`` (cardName, playerName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        Assert.False(hasPlaceDeckCardAction current cardName)
+
+    [<Then>]
+    member _.``no pending resolution is open`` () =
+        Assert.Equal(None, (requireState ()).PendingResolution)
+
+    [<Then>]
+    member _.``battle flip effect opened after damage calculation`` () =
+        let current = requireState ()
+
+        Assert.True(
+            current.PendingResolution.IsSome,
+            "Expected battle flip effect to open pending resolution"
+        )
+
+        match current.Phase with
+        | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation _)) -> ()
+        | other ->
+            failwith
+                $"Flip effect should open during After Damage Calculation, not {other}"
+
+    [<Then>]
+    member _.``player (.*) zone (.*) has a face-up defense monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | Some { Position = FaceUpDefense; Card = card } ->
+            match card.info with
+            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
+        | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
+
+    [<Then>]
+    member _.``player (.*) zone (.*) is empty`` (playerName, zoneIndex) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | None -> ()
+        | Some _ -> failwith $"Expected player {player} zone {zoneIndex} to be empty"
+
+    [<Then>]
+    member _.``resolving card is "(.*)"`` (cardName) =
+        let current = requireState ()
+        let expectedId = lookupCardId cardName
+
+        match currentResolvingCardId current with
+        | Some cardId when cardId = expectedId -> ()
+        | other -> failwith $"Expected resolving card {cardName}, got {other}"
+
+    [<Then>]
+    member _.``resolving card is none`` () =
+        Assert.Equal(None, resolvingCardId)
+
+    [<Then>]
+    member _.``the action fails with InvalidPlacedOnDeckTop`` () =
+        match applyError with
+        | Some (InvalidPlacedOnDeckTop _) -> ()
+        | _ -> failwith $"Expected InvalidPlacedOnDeckTop, got {applyError}"

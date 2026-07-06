@@ -10,7 +10,7 @@ module internal Display =
         | DrawPhase -> "Draw Phase"
         | StandbyPhase -> "Standby Phase"
         | MainPhase1 -> "Main Phase 1"
-        | BattlePhase -> "Battle Phase"
+        | BattlePhase _ -> "Battle Phase"
         | MainPhase2 -> "Main Phase 2"
         | EndPhase -> "End Phase"
 
@@ -52,6 +52,20 @@ module internal Display =
                 | CardInfo.Other name -> $"\"{name}\"")
             |> String.concat ", "
 
+    let private cardDisplayName (card: Card) : string =
+        match card.info with
+        | CardInfo.Monster (name, _, _, _) -> name
+        | CardInfo.Other name -> name
+
+    let private formatLookedCards (humanPlayer: PlayerId) (state: GameState) : string list =
+        match state.AdditionalVisibility with
+        | None -> []
+        | Some { lookedCards = []; visibleTo = _ } -> []
+        | Some { lookedCards = lookedCards; visibleTo = visibleTo } when visibleTo = humanPlayer ->
+            lookedCards |> List.map (fun card -> $"  [looked] \"{cardDisplayName card}\"")
+        | Some { lookedCards = lookedCards; visibleTo = _ } ->
+            [ $"  Opponent is reordering {lookedCards.Length} looked card(s)" ]
+
     let formatBoard (humanPlayer: PlayerId) (state: GameState) : string =
         let opponentPlayer = opponent humanPlayer
         let humanZones = state.Zones.[humanPlayer]
@@ -79,6 +93,7 @@ module internal Display =
               ""
               $"Opponent hand: {opponentZones.Hand.Length} cards (hidden)"
               $"Your deck: {humanZones.Deck.Length} | Opponent deck: {opponentZones.Deck.Length}"
+              yield! formatLookedCards humanPlayer state
               $"Your graveyard: {formatGraveyard humanZones}"
               $"Opponent graveyard: {formatGraveyard opponentZones}" ]
 

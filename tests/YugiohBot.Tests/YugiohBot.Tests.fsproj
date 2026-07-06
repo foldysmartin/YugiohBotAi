@@ -28,6 +28,7 @@
     <EmbeddedResource Include="Features\TributeSummon.feature" />
     <EmbeddedResource Include="Features\Cards.feature" />
     <EmbeddedResource Include="Features\GameLoop.feature" />
+    <EmbeddedResource Include="Features\BigEye.feature" />
   </ItemGroup>
 
   <ItemGroup>
