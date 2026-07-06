@@ -11,17 +11,9 @@ type ConsoleIO =
 
 module ConsolePlayer =
 
-    let private applicableActions (state: GameState) : GameAction list =
-        actions state
-        |> List.filter (fun action ->
-            match apply state action with
-            | Ok _ -> true
-            | Error _ -> false)
-
     let create (io: ConsoleIO) (humanPlayer: PlayerId) : Player =
-        fun state ->
+        fun state legal ->
             io.WriteLine (Display.formatBoard humanPlayer state)
-            let legal = applicableActions state
 
             let rec prompt () : GameAction =
                 io.WriteLine ""

@@ -69,11 +69,6 @@ module internal GameQueriesImpl =
     let isMainPhase (state: GameState) =
         state.Phase = MainPhase1 || state.Phase = MainPhase2
 
-    let isBattlePhase (state: GameState) =
-        match state.Phase with
-        | BattlePhase _ -> true
-        | _ -> false
-
     let isBattlePhaseIdle (state: GameState) =
         state.Phase = BattlePhase BattleStep.Battle
 
@@ -87,11 +82,3 @@ module internal GameQueriesImpl =
                 |> Option.bind (fun fieldMonster ->
                     if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
             |> List.tryPick id)
-
-    let findMonsterInPlayerZones (zones: PlayerZones) (cardId: CardId) : (int * FieldMonster) option =
-        zones.MonsterZones
-        |> List.mapi (fun index monster ->
-            monster
-            |> Option.bind (fun fieldMonster ->
-                if fieldMonster.Card.id = cardId then Some (index, fieldMonster) else None))
-        |> List.tryPick id

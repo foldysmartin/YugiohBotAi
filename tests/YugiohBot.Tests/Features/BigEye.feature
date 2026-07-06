@@ -96,3 +96,22 @@ Scenario: Illegal card not in actions
     And player 1 has deck card "X" registered
     When player 1 flips monster in zone 0
     Then place deck card "X" is not available for player 1
+
+Scenario: Partial deck flip looks at all cards
+    Given player 1 deck top to bottom is "A", "B", "C"
+    And player 1 zone 0 already has a face-down defense look-reorder monster "Big Eye"
+    When player 1 flips monster in zone 0
+    Then only reorder deck actions are available for player 1
+    And reorder deck actions count is 3
+    When player 1 reorders deck top to "C", "A", "B"
+    Then player 1 deck top from top should be "C", "A", "B"
+    And resolving card is none
+
+Scenario: Invalid placement during multi-step reorder
+    Given player 1 deck top to bottom is "A", "B", "C", "D", "E", "F"
+    And player 1 zone 0 already has a face-down defense look-reorder monster "Big Eye"
+    And player 1 has deck card "X" registered
+    When player 1 flips monster in zone 0
+    And player 1 places deck card "A"
+    When player 1 attempts to place deck card "X"
+    Then the action fails with InvalidPlacedOnDeckTop

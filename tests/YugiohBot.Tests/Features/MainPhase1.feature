@@ -25,16 +25,6 @@ Scenario: Ending turn on turn 2 plus swaps player increments turn and auto-draws
     And player 1 has 6 cards in hand
     And player 1 has 4 cards in deck
 
-Scenario: Game starts in Main Phase 1 on turn 1
-    Given player 1 has a deck of 10 cards
-    And player 2 has a deck of 10 cards
-    When a game is created with player 1 going first
-    Then the phase is Main Phase 1
-    And turn number is 1
-    And the active player is player 1
-    And the game is not over
-    And available actions include EnterEndPhase
-
 Scenario: Turn 1 does not offer Enter Battle Phase
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
@@ -48,13 +38,6 @@ Scenario: Turn 2 plus Main Phase 1 offers EnterBattlePhase and EnterEndPhase
     And the active player ends their turn
     Then available actions include EnterBattlePhase
     And available actions include EnterEndPhase
-
-Scenario: Cannot enter Battle Phase on turn 1
-    Given player 1 has a deck of 10 cards
-    And player 2 has a deck of 10 cards
-    When a game is created with player 1 going first
-    And the active player attempts to enter Battle Phase
-    Then the action fails with BattlePhaseNotAllowedOnTurnOne
 
 Scenario: Entering Battle Phase on turn 2 plus sets phase
     Given player 1 has a deck of 10 cards
@@ -262,6 +245,23 @@ Scenario: Cannot flip monster twice in the same turn
     And zone 1 already has a face-down defense monster "Sentinel"
     And the active player flips monster in zone 1
     And the active player attempts to change position of monster in zone 1
+    Then the action fails with PositionAlreadyChanged 1
+
+Scenario: Cannot flip face-up monster after flip summon
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 1 already has a face-down defense monster "Sentinel"
+    And the active player flips monster in zone 1
+    And the active player attempts to flip monster in zone 1
+    Then the action fails with PositionAlreadyChanged 1
+
+Scenario: Cannot flip when position already changed this turn
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 1 already has a face-down defense monster "Sentinel" with position changed this turn
+    And the active player attempts to flip monster in zone 1
     Then the action fails with PositionAlreadyChanged 1
 
 Scenario: Cannot change position twice in the same turn

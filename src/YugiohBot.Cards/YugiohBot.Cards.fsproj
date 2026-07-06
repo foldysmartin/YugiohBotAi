@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\YugiohBot.CardEffects\YugiohBot.CardEffects.fsproj" />
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+    <ProjectReference Include="..\YugiohBot.Shuffle\YugiohBot.Shuffle.fsproj" />
   </ItemGroup>
 
 </Project>

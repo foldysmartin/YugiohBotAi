@@ -8,6 +8,7 @@ open StepHelpers
 
 type CardsSteps() =
     let mutable buildResult: Result<Card list, DeckError> option = None
+    let mutable buildRandomResult: Result<Card list, DeckError> option = None
     let mutable state: GameState option = None
 
     let requireState () =
@@ -77,6 +78,10 @@ type CardsSteps() =
     member _.``Cards.build is called on the deck entry list`` () =
         buildResult <- Some (Cards.build StepHelpers.deckEntryList)
 
+    [<When>]
+    member _.``Cards.buildRandom is called with an empty card pool`` () =
+        buildRandomResult <- Some (Cards.buildRandom (System.Random()) [])
+
     [<Then>]
     member _.``the card pool contains (.*) definitions`` (count) =
         Assert.Equal(int count, Cards.all.Length)
@@ -107,6 +112,14 @@ type CardsSteps() =
         | Some (Ok _) -> failwith "Expected build to fail with too many copies"
         | Some (Error other) -> failwith $"Expected TooManyCopies but got {other}"
         | None -> failwith "Cards.build was not called"
+
+    [<Then>]
+    member _.``buildRandom fails with EmptyCardPool`` () =
+        match buildRandomResult with
+        | Some (Error EmptyCardPool) -> ()
+        | Some (Ok _) -> failwith "Expected buildRandom to fail with EmptyCardPool"
+        | Some (Error other) -> failwith $"Expected EmptyCardPool but got {other}"
+        | None -> failwith "Cards.buildRandom was not called"
 
     [<Then>]
     member _.``no definition key appears more than 3 times in the random deck`` () =

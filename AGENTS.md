@@ -12,9 +12,10 @@
 - Dependency direction (each project may only reference projects above it in this list):
 
 ```text
-YugiohBot.Duel
+YugiohBot.Shuffle
+YugiohBot.Duel → Shuffle
 YugiohBot.CardEffects → Duel
-YugiohBot.Cards → CardEffects, Duel
+YugiohBot.Cards → CardEffects, Duel, Shuffle
 YugiohBot.GameLoop → Duel
 YugiohBot.RandomPlayer → GameLoop
 YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
@@ -85,6 +86,7 @@ module internal Game = ...
 - Register new feature files in `TickSpecDiscovery.fs` and `YugiohBot.Tests.fsproj`
 - Tests should be written in domain language rather than technical language
 - Step bindings are the only non-feature test code (plus `StepHelpers.fs`)
+- TickSpec remains the primary behavioural spec. **Engine invariants** may additionally live in `tests/YugiohBot.Tests/Property/*.fs` using FsCheck; these assert cross-cutting properties, not individual game rules.
 
 ## Debugging
 
@@ -94,7 +96,7 @@ module internal Game = ...
 
 ## Do not
 
-- Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner)
+- Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; `Property/*.fs` uses FsCheck property tests for cross-cutting invariants only)
 - Call `internal` modules from step bindings or helpers
 - Add test-only helpers to production `*.Public.fs` files — keep them in `StepDefinitions/`
 - Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, public `Types.fs`) — use `*.Public.fs` instead

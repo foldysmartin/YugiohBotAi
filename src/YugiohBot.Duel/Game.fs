@@ -3,6 +3,7 @@ namespace YugiohBot.Duel
 module internal Game =
 
     open YugiohBot.Duel
+    open YugiohBot.Shuffle
 
     let private openingHandSize = 5
     let private startingLifePoints = 8000
@@ -444,28 +445,6 @@ module internal Game =
         | DamageTiming.End destroyed ->
             destroyed |> Array.map Destroyed |> Array.toList
 
-    let private handleFlipResult (state: GameState) (result: Result<ActionResolution, GameError>) : Result<GameState, GameError> =
-        result
-        |> Result.map (function
-            | ActionResolution.AwaitingInput (events, choices, continueWith) ->
-                { foldEvents state events with
-                    PendingResolution = Some { choices = choices; continueWith = continueWith } }
-            | ActionResolution.Resolved events ->
-                foldEvents state events)
-
-    let private runResolveFlip (state: GameState) (card: Card) : Result<GameState, GameError> =
-        match GameQueriesImpl.findCardLocation state card.id with
-        | InMonsterZone (owner, _) ->
-            let stateAfterSwitch =
-                if owner <> state.PlayerTurn then
-                    { state with ActivePlayer = owner }
-                else
-                    state
-
-            card.resolveFlip stateAfterSwitch
-            |> handleFlipResult stateAfterSwitch
-        | _ -> Ok state
-
     let private restorePlayerTurnActivePlayer (state: GameState) : GameState =
         if state.ActivePlayer <> state.PlayerTurn then
             { state with ActivePlayer = state.PlayerTurn }
@@ -549,7 +528,7 @@ module internal Game =
                         (DamageTiming.End destroyed)
                 | Error _ -> runDamageTimingPipeline state attackerId target (DamageTiming.End destroyed)
 
-    let private tryResumeBattleDamage (state: GameState) : GameState =
+    and private tryResumeBattleDamage (state: GameState) : GameState =
         match state.PendingResolution, state.Phase with
         | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
             runDamageTimingPipeline
@@ -558,6 +537,32 @@ module internal Game =
                 ctx.target
                 (DamageTiming.End destroyed)
         | _ -> state
+
+    and private handleCardApplyResult
+        (state: GameState)
+        (result: Result<ActionResolution, GameError>)
+        : Result<GameState, GameError> =
+        result
+        |> Result.map (function
+            | ActionResolution.AwaitingInput (events, choices, continueWith) ->
+                { foldEvents state events with
+                    PendingResolution = Some { choices = choices; continueWith = continueWith } }
+            | ActionResolution.Resolved events ->
+                { foldEvents state events with PendingResolution = None }
+                |> tryResumeBattleDamage)
+
+    and private runResolveFlip (state: GameState) (card: Card) : Result<GameState, GameError> =
+        match GameQueriesImpl.findCardLocation state card.id with
+        | InMonsterZone (owner, _) ->
+            let stateAfterSwitch =
+                if owner <> state.PlayerTurn then
+                    { state with ActivePlayer = owner }
+                else
+                    state
+
+            card.resolveFlip stateAfterSwitch
+            |> handleCardApplyResult stateAfterSwitch
+        | _ -> Ok state
 
     let private resolveAttack
         (state: GameState)
@@ -589,30 +594,6 @@ module internal Game =
                         | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
                     | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
 
-    let private handleCardApplyResult
-        (state: GameState)
-        (result: Result<ActionResolution, GameError>)
-        : Result<GameState, GameError> =
-        result
-        |> Result.map (function
-            | ActionResolution.AwaitingInput (events, choices, continueWith) ->
-                { foldEvents state events with
-                    PendingResolution = Some { choices = choices; continueWith = continueWith } }
-            | ActionResolution.Resolved events ->
-                { foldEvents state events with PendingResolution = None }
-                |> tryResumeBattleDamage)
-
-    let private fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
-        let arr = items |> List.toArray
-
-        for i in arr.Length - 1 .. -1 .. 1 do
-            let j = rng.Next(i + 1)
-            let temp = arr.[i]
-            arr.[i] <- arr.[j]
-            arr.[j] <- temp
-
-        arr |> Array.toList
-
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<GameState, SetupError> =
         let validateDeck playerId deck =
             let count = List.length deck
@@ -627,8 +608,8 @@ module internal Game =
             match validateDeck Player2 player2Deck with
             | Error e -> Error e
             | Ok _ ->
-                let p1Shuffled = fisherYatesShuffle rng (player1Deck |> List.map id)
-                let p2Shuffled = fisherYatesShuffle rng (player2Deck |> List.map id)
+                let p1Shuffled = Shuffle.shuffle rng (player1Deck |> List.map id)
+                let p2Shuffled = Shuffle.shuffle rng (player2Deck |> List.map id)
                 let p1Hand, p1Rest = List.splitAt openingHandSize p1Shuffled
                 let p2Hand, p2Rest = List.splitAt openingHandSize p2Shuffled
 
@@ -660,11 +641,8 @@ module internal Game =
 
                 Ok (advanceToMainPhase1 initialState)
 
-    let private isMainPhase (phase: Phase) =
-        phase = MainPhase1 || phase = MainPhase2
-
     let private canPerformMainPhaseAction (state: GameState) =
-        isMainPhase state.Phase && not (GameQueriesImpl.isBattlePhase state)
+        GameQueriesImpl.isMainPhase state
 
     let private mainPhaseActions (state: GameState) : GameAction list =
         aggregateMainPhaseActions state

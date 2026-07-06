@@ -13,32 +13,26 @@ type GameLoopSteps() =
     let mutable player2Deck: Card list = []
     let mutable gameState: GameState option = None
     let mutable seededRng: System.Random option = None
+    let mutable loggedActionCount = 0
 
     let requireState () =
         match gameState with
         | Some state -> state
         | None -> failwith "No game state in game loop context"
 
-    let applicableActions (state: GameState) : GameAction list =
-        actions state
-        |> List.filter (fun action ->
-            match apply state action with
-            | Ok _ -> true
-            | Error _ -> false)
-
-    let stubPlayer (state: GameState) : GameAction =
-        (applicableActions state).Head
+    let stubPlayer (_state: GameState) (legal: GameAction list) : GameAction =
+        legal.Head
 
     let retryingStubPlayer =
         let attempts = ref 0
 
-        fun (state: GameState) ->
+        fun (_state: GameState) (legal: GameAction list) ->
             attempts := !attempts + 1
 
             if !attempts = 1 then
                 EnterBattlePhase
             else
-                (applicableActions state).Head
+                legal.Head
 
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards for the game loop`` (player, count) =
@@ -96,6 +90,19 @@ type GameLoopSteps() =
         gameState <- Some finalState
 
     [<When>]
+    member _.``the duel is run with a random player with logger and seed (.*)`` (seed) =
+        loggedActionCount <- 0
+        let rng = System.Random(int seed)
+        let state = requireState ()
+
+        let finalState, _, _ =
+            GameLoop.runDuel (fun _ ->
+                RandomPlayer.createWithLogger rng (fun _ _ -> loggedActionCount <- loggedActionCount + 1))
+                state
+
+        gameState <- Some finalState
+
+    [<When>]
     member _.``two random players play the duel to completion with seed (.*)`` (_seed) =
         let rng =
             match seededRng with
@@ -114,3 +121,7 @@ type GameLoopSteps() =
         match state.GameOver with
         | Some (Player1, _) | Some (Player2, _) -> ()
         | None -> failwith "Expected GameOver to be Some"
+
+    [<Then>]
+    member _.``at least one action was logged`` () =
+        Assert.True(loggedActionCount > 0, "Expected createWithLogger to log at least one action")

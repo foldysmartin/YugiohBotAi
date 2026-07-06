@@ -42,15 +42,6 @@ Scenario: Game starts in Main Phase 1 on turn 1
     And the game is not over
     And available actions include EnterEndPhase
 
-Scenario: Turn 1 first player does not draw on create
-    Given player 1 has a deck of 10 cards
-    And player 2 has a deck of 10 cards
-    When a game is created with player 1 going first
-    Then player 1 has 5 cards in hand
-    And player 1 has 5 cards in deck
-    And player 2 has 5 cards in hand
-    And player 2 has 5 cards in deck
-
 Scenario: Monster zones start empty
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

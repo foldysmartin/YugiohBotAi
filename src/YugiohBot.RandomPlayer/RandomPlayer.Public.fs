@@ -7,16 +7,8 @@ type ActionLogger = GameState -> GameAction -> unit
 
 module internal RandomPlayerLogic =
 
-    let private applicableActions (state: GameState) : GameAction list =
-        actions state
-        |> List.filter (fun action ->
-            match apply state action with
-            | Ok _ -> true
-            | Error _ -> false)
-
     let create (rng: System.Random) (onAction: ActionLogger option) : Player =
-        fun state ->
-            let legal = applicableActions state
+        fun state legal ->
             let index = rng.Next legal.Length
             let action = legal.[index]
 

@@ -120,7 +120,7 @@ let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : Game
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let placeMonsterInZoneWithStats
+let placeMonsterInZoneWithStatsAndFlags
     (state: GameState)
     (player: PlayerId)
     (zoneIndex: int)
@@ -129,6 +129,7 @@ let placeMonsterInZoneWithStats
     (atk: int)
     (def: int)
     (summonedOnTurn: int)
+    (positionChangedOnTurn: int option)
     : GameState =
     let card = monsterCard name atk def 1
     registerCard name card.id
@@ -137,7 +138,7 @@ let placeMonsterInZoneWithStats
         Card = card
         Position = position
         SummonedOnTurn = summonedOnTurn
-        PositionChangedOnTurn = None
+        PositionChangedOnTurn = positionChangedOnTurn
         AttackedOnTurn = None
     }
 
@@ -152,6 +153,18 @@ let placeMonsterInZoneWithStats
             state.Zones
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
+let placeMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (summonedOnTurn: int)
+    : GameState =
+    placeMonsterInZoneWithStatsAndFlags state player zoneIndex position name atk def summonedOnTurn None
+
 let placeMonsterInZone
     (state: GameState)
     (player: PlayerId)
@@ -164,6 +177,29 @@ let placeMonsterInZone
 
 let monsterZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
     state.Zones.[player].MonsterZones.[zoneIndex]
+
+let setDamagePhase
+    (state: GameState)
+    (attackerZoneIndex: int)
+    (target: AttackTarget)
+    (timing: DamageTiming)
+    : GameState =
+    match monsterZoneAt state state.ActivePlayer attackerZoneIndex with
+    | None -> failwith $"No attacker in zone {attackerZoneIndex}"
+    | Some attacker ->
+        let context = {
+            attackerId = attacker.Card.id
+            target = target
+        }
+
+        { state with Phase = BattlePhase (Damage (context, timing)) }
+
+let placeDeckCardActionCount (state: GameState) =
+    actions state
+    |> List.filter (function
+        | PlaceDeckCard _ -> true
+        | _ -> false)
+    |> List.length
 
 let placeFaceDownMonster state player zoneIndex name summonedOnTurn =
     placeMonsterInZone state player zoneIndex FaceDownDefense name summonedOnTurn
@@ -209,6 +245,20 @@ let hasFlipMonsterAction (state: GameState) (zoneIndex: int) =
 
 let hasChangePositionAction (state: GameState) (zoneIndex: int) =
     actions state |> List.contains (ChangePosition zoneIndex)
+
+let hasDirectAttackAction (state: GameState) =
+    actions state
+    |> List.exists (function
+        | Attack (_, Direct) -> true
+        | _ -> false)
+
+let hasAttackTargetingOpponentMonster (state: GameState) (defenderName: string) =
+    let defenderCardId = lookupCardId defenderName
+
+    actions state
+    |> List.exists (function
+        | Attack (_, AttackTarget.Monster cardId) -> cardId = defenderCardId
+        | _ -> false)
 
 let hasSummonOrSetActions (state: GameState) =
     actions state

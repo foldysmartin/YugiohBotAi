@@ -239,6 +239,25 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``zone (.*) already has a face-down defense monster "(.*)" with position changed this turn`` (zoneIndex, name) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStatsAndFlags
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    100
+                    100
+                    (current.TurnNumber - 1)
+                    (Some current.TurnNumber)
+            )
+
+    [<Given>]
+    [<When>]
     member _.``zone (.*) already has a face-up defense monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
 
@@ -417,6 +436,32 @@ type GameSteps() =
         | Error e -> applyError <- Some e
 
     [<When>]
+    member _.``the active player attempts to attack with "(.*)" targeting own "(.*)"`` (attackerName, ownMonsterName) =
+        let current = requireState ()
+        let attackerZone = attackerZoneFromName current attackerName
+        let ownCardId = lookupCardId ownMonsterName
+
+        match apply current (Attack (attackerZone, AttackTarget.Monster ownCardId)) with
+        | Ok _ -> failwith "Expected Error from Attack, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to attack from zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (Attack (int zoneIndex, Direct)) with
+        | Ok _ -> failwith "Expected Error from Attack, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to attack from invalid zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        match apply current (Attack (int zoneIndex, Direct)) with
+        | Ok _ -> failwith "Expected Error from Attack, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
     member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
@@ -579,6 +624,35 @@ type GameSteps() =
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from EnterMainPhase2, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to enter Main Phase 2`` () =
+        match apply (requireState ()) EnterMainPhase2 with
+        | Ok _ -> failwith "Expected Error from EnterMainPhase2, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<When>]
+    member _.``the active player attempts to place deck card "(.*)"`` (cardName) =
+        match apply (requireState ()) (PlaceDeckCard (lookupCardId cardName)) with
+        | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
+        | Error e -> applyError <- Some e
+
+    [<Given>]
+    [<When>]
+    member _.``the game is in damage phase during attack from zone (.*) targeting opponent "(.*)"`` (zoneIndex, defenderName) =
+        let current = requireState ()
+        let defenderCardId = lookupCardId defenderName
+
+        state <-
+            Some(
+                setDamagePhase
+                    current
+                    (int zoneIndex)
+                    (AttackTarget.Monster defenderCardId)
+                    DamageTiming.Start
+            )
+
+        applyError <- None
 
     [<When>]
     member _.``the active player ends their turn`` () =
@@ -997,6 +1071,18 @@ type GameSteps() =
         | _ -> failwith $"Expected ActionNotAvailable Tribute, got {applyError}"
 
     [<Then>]
+    member _.``the action fails with ActionNotAvailable PlaceDeckCard`` () =
+        match applyError with
+        | Some (ActionNotAvailable (PlaceDeckCard _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable PlaceDeckCard, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable EnterMainPhase2`` () =
+        match applyError with
+        | Some (ActionNotAvailable EnterMainPhase2) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable EnterMainPhase2, got {applyError}"
+
+    [<Then>]
     member _.``the action fails with BattlePhaseNotAllowedOnTurnOne`` () =
         match applyError with
         | Some BattlePhaseNotAllowedOnTurnOne -> ()
@@ -1093,6 +1179,26 @@ type GameSteps() =
         match applyError with
         | Some DirectAttackNotAllowed -> ()
         | _ -> failwith $"Expected DirectAttackNotAllowed, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with CannotAttackOwnMonster`` () =
+        match applyError with
+        | Some (CannotAttackOwnMonster _) -> ()
+        | _ -> failwith $"Expected CannotAttackOwnMonster, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with DefenderNotFound`` () =
+        match applyError with
+        | Some (DefenderNotFound _) -> ()
+        | _ -> failwith $"Expected DefenderNotFound, got {applyError}"
+
+    [<Then>]
+    member _.``direct attack is not available`` () =
+        Assert.False(hasDirectAttackAction (requireState ()))
+
+    [<Then>]
+    member _.``available actions include Attack targeting opponent "(.*)"`` (defenderName) =
+        Assert.True(hasAttackTargetingOpponentMonster (requireState ()) defenderName)
 
     [<Given>]
     member _.``player (.*) has an empty deck on turn (.*)`` (playerName, turnNumber) =
@@ -1254,6 +1360,19 @@ type GameSteps() =
         | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
         | Error e -> applyError <- Some e
 
+    [<When>]
+    member _.``player (.*) places deck card "(.*)"`` (playerName, cardName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+
+        match apply current (PlaceDeckCard (lookupCardId cardName)) with
+        | Ok next ->
+            if next.PendingResolution.IsNone then
+                clearResolvingCard ()
+
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from PlaceDeckCard {cardName}, got Error {e}"
+
     [<Then>]
     member _.``player (.*) deck top from top should be (.*)`` (playerName, deckSpec) =
         let current = requireState ()
@@ -1270,6 +1389,10 @@ type GameSteps() =
     member _.``only reorder deck actions are available for player (.*)`` (playerName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
         Assert.True(onlyPlaceDeckCardActions current)
+
+    [<Then>]
+    member _.``reorder deck actions count is (.*)`` (count) =
+        Assert.Equal(int count, placeDeckCardActionCount (requireState ()))
 
     [<Then>]
     member _.``place deck card "(.*)" is not available for player (.*)`` (cardName, playerName) =

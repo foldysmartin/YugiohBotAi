@@ -2,6 +2,7 @@ namespace YugiohBot.Cards
 
 open YugiohBot.CardEffects
 open YugiohBot.Duel
+open YugiohBot.Shuffle
 
 type CardDefinition =
     { Key: string
@@ -47,17 +48,6 @@ module internal CardsLogic =
     let private deckSize = 40
     let private maxCopies = 3
 
-    let fisherYatesShuffle (rng: System.Random) (items: 'a list) : 'a list =
-        let arr = items |> List.toArray
-
-        for i in arr.Length - 1 .. -1 .. 1 do
-            let j = rng.Next(i + 1)
-            let temp = arr.[i]
-            arr.[i] <- arr.[j]
-            arr.[j] <- temp
-
-        arr |> Array.toList
-
     let instantiate (definition: CardDefinition) : Card =
         let baseCard =
             CardEffects.monsterCard
@@ -97,7 +87,7 @@ module internal CardsLogic =
                 |> List.collect (fun definition -> List.init maxCopies (fun _ -> definition))
 
             let selected =
-                fisherYatesShuffle rng expanded
+                Shuffle.shuffle rng expanded
                 |> List.take deckSize
 
             selected

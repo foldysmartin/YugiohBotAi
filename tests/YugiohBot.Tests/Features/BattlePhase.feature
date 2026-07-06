@@ -172,3 +172,91 @@ Scenario: Turn 1 cannot enter Battle Phase
     When a game is created with player 1 going first
     And the active player attempts to enter Battle Phase
     Then the action fails with BattlePhaseNotAllowedOnTurnOne
+
+Scenario: Cannot attack own monster
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And zone 1 already has a face-up attack monster "Ally" with 1000 atk and 1000 def
+    And opponent zone 0 already has a face-up attack monster "Guard" with 1000 atk and 1000 def
+    And the active player enters Battle Phase
+    And the active player attempts to attack with "Dragon" targeting own "Ally"
+    Then the action fails with CannotAttackOwnMonster
+
+Scenario: Cannot attack non-existent defender
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And opponent zone 0 already has a face-up attack monster "Guard" with 1000 atk and 1000 def
+    And the active player has monster "Phantom" in hand
+    And the active player enters Battle Phase
+    And the active player attempts to attack with "Dragon" targeting opponent "Phantom"
+    Then the action fails with DefenderNotFound
+
+Scenario: Cannot attack from empty zone
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And the active player enters Battle Phase
+    And the active player attempts to attack from zone 3
+    Then the action fails with ZoneEmpty 3
+
+Scenario: Cannot attack from invalid zone index
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And the active player enters Battle Phase
+    And the active player attempts to attack from invalid zone 5
+    Then the action fails with InvalidZoneIndex 5
+
+Scenario: ATK vs DEF tie damages neither
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Knight" with 2000 atk and 1000 def
+    And opponent zone 1 already has a face-up defense monster "Wall" with 500 atk and 2000 def
+    And the active player enters Battle Phase
+    And the active player attacks with "Knight" targeting opponent "Wall"
+    Then opponent zone 1 has a face-up defense monster "Wall"
+    And player 1 has 8000 life points
+    And player 2 has 8000 life points
+    And zone 0 has a face-up attack monster "Knight"
+
+Scenario: No actions during damage sub-phase
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
+    And the active player enters Battle Phase
+    And the game is in damage phase during attack from zone 0 targeting opponent "Warrior"
+    Then no actions are available
+
+Scenario: Cannot enter Main Phase 2 during damage sub-phase
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
+    And the active player enters Battle Phase
+    And the game is in damage phase during attack from zone 0 targeting opponent "Warrior"
+    And the active player attempts to enter Main Phase 2
+    Then the action fails with ActionNotAvailable EnterMainPhase2

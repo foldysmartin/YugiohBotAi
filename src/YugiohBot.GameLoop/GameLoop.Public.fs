@@ -2,11 +2,11 @@ namespace YugiohBot.GameLoop
 
 open YugiohBot.Duel
 
-type Player = GameState -> GameAction
+type Player = GameState -> GameAction list -> GameAction
 
 module internal GameLoopLogic =
 
-    let applicableActions (state: GameState) : GameAction list =
+    let private applicableActions (state: GameState) : GameAction list =
         actions state
         |> List.filter (fun action ->
             match apply state action with
@@ -14,7 +14,7 @@ module internal GameLoopLogic =
             | Error _ -> false)
 
     let rec pickLegalAction (player: Player) (state: GameState) (legal: GameAction list) : GameAction =
-        let action = player state
+        let action = player state legal
 
         if List.contains action legal then
             action

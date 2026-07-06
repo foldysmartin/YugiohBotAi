@@ -76,3 +76,31 @@ Scenario: Monster summoned this turn is not offered for flip
     And the active player sets "Warrior"
     And the active player selects zone 0
     Then flip monster in zone 0 is not available
+
+Scenario: Battle Phase lists per-monster attacks when opponent has monsters
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
+    And the active player enters Battle Phase
+    Then direct attack is not available
+    And available actions include Attack targeting opponent "Warrior"
+
+Scenario: Tribute unavailable outside pending resolution
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Tribute"
+    And the active player attempts to tribute "Tribute"
+    Then the action fails with ActionNotAvailable Tribute
+
+Scenario: PlaceDeckCard unavailable outside pending resolution
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "DeckCard" in hand
+    And the active player attempts to place deck card "DeckCard"
+    Then the action fails with ActionNotAvailable PlaceDeckCard

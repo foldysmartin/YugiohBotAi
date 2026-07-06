@@ -12,4 +12,8 @@
     <Compile Include="Duel.Facade.Public.fs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\YugiohBot.Shuffle\YugiohBot.Shuffle.fsproj" />
+  </ItemGroup>
+
 </Project>

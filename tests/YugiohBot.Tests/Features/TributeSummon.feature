@@ -105,6 +105,19 @@ Feature: Tribute Summon and Set
         And player 1 graveyard top is "Soldier"
         And the active player has used normal summon this turn
 
+    Scenario: Tribute summon level 5 with one tribute
+        Given player 1 has a deck of 10 cards
+        And player 2 has a deck of 10 cards
+        When a game is created with player 1 going first
+        And the active player has level 5 monster "Beetle" in hand
+        And zone 0 already has a face-up attack monster "Soldier"
+        And the active player normal summons "Beetle"
+        And the active player tributes "Soldier"
+        And the active player selects zone 1
+        Then zone 1 has a face-up attack monster "Beetle"
+        And player 1 graveyard top is "Soldier"
+        And the active player has used normal summon this turn
+
     Scenario: Tribute set level 6 with one face-down tribute
         Given player 1 has a deck of 10 cards
         And player 2 has a deck of 10 cards

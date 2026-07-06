@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="FieldLookup.fs" />
     <Compile Include="Summon.fs" />
     <Compile Include="Position.fs" />
     <Compile Include="AttackEligibility.fs" />

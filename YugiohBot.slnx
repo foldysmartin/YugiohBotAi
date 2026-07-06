@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/YugiohBot.Shuffle/YugiohBot.Shuffle.fsproj" />
     <Project Path="src/YugiohBot.CardEffects/YugiohBot.CardEffects.fsproj" />
     <Project Path="src/YugiohBot.Cards/YugiohBot.Cards.fsproj" />
     <Project Path="src/YugiohBot.Duel/YugiohBot.Duel.fsproj" />

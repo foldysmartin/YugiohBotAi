@@ -31,3 +31,7 @@ Scenario: All cards in random deck come from the card pool
 Scenario: Built Skull Servant can be normal summoned
     Given a built Skull Servant is in player 1 hand in Main Phase 1 with empty zone 0
     Then built Skull Servant can be normal summoned to zone 0
+
+Scenario: buildRandom with empty pool fails
+    When Cards.buildRandom is called with an empty card pool
+    Then buildRandom fails with EmptyCardPool
