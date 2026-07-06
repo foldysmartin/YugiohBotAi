@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[YugiohBot.Duel]*,[YugiohBot.CardEffects]*,[YugiohBot.Cards]*,[YugiohBot.GameLoop]*,[YugiohBot.RandomPlayer]*</Include>
+          <Exclude>[YugiohBot.Tests]*</Exclude>
+          <ExcludeByFile>**/obj/**,**/*.fsproj</ExcludeByFile>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

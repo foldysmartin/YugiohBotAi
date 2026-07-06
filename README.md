@@ -59,6 +59,36 @@ Release test run:
 dotnet test -c Release
 ```
 
+## Code coverage
+
+Coverage uses [Coverlet](https://github.com/coverlet-coverage/coverlet) (already referenced by `YugiohBot.Tests`) and [ReportGenerator](https://github.com/danielpalme/ReportGenerator) for HTML output.
+
+Run tests with coverage and open an HTML report:
+
+```powershell
+powershell -File scripts/coverage.ps1
+```
+
+```bash
+./scripts/coverage.sh
+```
+
+Raw Cobertura output is written under `coverage/`; the HTML report is at `coverage/report/index.html`.
+
+Coverage-only run without generating the HTML report:
+
+```powershell
+powershell -File scripts/coverage.ps1 -NoReport
+```
+
+Manual equivalent:
+
+```bash
+dotnet tool restore
+dotnet test tests/YugiohBot.Tests/YugiohBot.Tests.fsproj -c Release --settings coverlet.runsettings --collect:"XPlat Code Coverage" --results-directory coverage
+dotnet reportgenerator -reports:coverage/**/coverage.cobertura.xml -targetdir:coverage/report -reporttypes:Html;TextSummary
+```
+
 All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, executed via TickSpec:
 
 | Feature | Covers |
