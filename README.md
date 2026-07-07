@@ -1,10 +1,6 @@
 # YugiohBot
 
-F# Yu-Gi-Oh duel engine with Main Phase actions, automatic draw resolution, Battle Phase combat, and a console duel against a random AI opponent.
-
-`createGame` lands the active player in **Main Phase** on turn 1 (no opening draw). **EnterEndPhase** swaps players, increments the turn, and auto-draws for the new active player. Draw and Standby resolve internally — there is no public `Draw` or `EndPhase` action.
-
-Full rules, public API, and mandatory test scenarios are defined in [spec.md](spec.md).
+F# Yu-Gi-Oh duel engine developed as a test project for AI
 
 ## Projects
 
