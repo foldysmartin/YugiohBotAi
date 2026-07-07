@@ -29,6 +29,10 @@
     <EmbeddedResource Include="Features\Cards.feature" />
     <EmbeddedResource Include="Features\GameLoop.feature" />
     <EmbeddedResource Include="Features\BigEye.feature" />
+    <EmbeddedResource Include="Features\SpellZones.feature" />
+    <EmbeddedResource Include="Features\Forest.feature" />
+    <EmbeddedResource Include="Features\BlueMedicine.feature" />
+    <EmbeddedResource Include="Features\SpellTiming.feature" />
   </ItemGroup>
 
   <ItemGroup>

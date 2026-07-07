@@ -38,7 +38,7 @@ let parsePlayerOrRole (name: string) (state: GameState) : PlayerId =
 let makeDeck (prefix: string) (count: int) : Card list =
     List.init count (fun i ->
         let name = $"{prefix}{i}"
-        let card = monsterCard name 100 100 1
+        let card = monsterCard name 100 100 1 Warrior
         registerCard name card.id
         card)
 
@@ -65,6 +65,8 @@ let buildMainPhase1State
         { Deck = deck
           Hand = hand
           MonsterZones = buildMonsterZones ()
+          SpellTrapZones = List.init 5 (fun _ -> None)
+          FieldZone = None
           Graveyard = []
           NormalSummonOnTurn = None }
 
@@ -88,6 +90,8 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
         { Deck = []
           Hand = []
           MonsterZones = buildMonsterZones ()
+          SpellTrapZones = List.init 5 (fun _ -> None)
+          FieldZone = None
           Graveyard = []
           NormalSummonOnTurn = None }
 
@@ -95,6 +99,8 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
         { Deck = deck
           Hand = hand
           MonsterZones = buildMonsterZones ()
+          SpellTrapZones = List.init 5 (fun _ -> None)
+          FieldZone = None
           Graveyard = []
           NormalSummonOnTurn = None }
 
@@ -109,11 +115,11 @@ let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Ca
     state.Zones.[player].Hand
     |> List.find (fun card ->
         match card.info with
-        | CardInfo.Monster (cardName, _, _, _) -> cardName = name
-        | Other cardName -> cardName = name)
+        | CardInfo.Monster (cardName, _, _, _, _) -> cardName = name
+        | CardInfo.Spell (cardName, _) -> cardName = name)
 
 let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
-    let card = monsterCard name 100 100 1
+    let card = monsterCard name 100 100 1 Warrior
     registerCard name card.id
     let zones = state.Zones.[player]
 
@@ -131,7 +137,7 @@ let placeMonsterInZoneWithStatsAndFlags
     (summonedOnTurn: int)
     (positionChangedOnTurn: int option)
     : GameState =
-    let card = monsterCard name atk def 1
+    let card = monsterCard name atk def 1 Warrior
     registerCard name card.id
 
     let fieldMonster = {
@@ -140,6 +146,8 @@ let placeMonsterInZoneWithStatsAndFlags
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = positionChangedOnTurn
         AttackedOnTurn = None
+        AttackModifier = 0
+        DefenseModifier = 0
     }
 
     let zones = state.Zones.[player]
@@ -174,6 +182,47 @@ let placeMonsterInZone
     (summonedOnTurn: int)
     : GameState =
     placeMonsterInZoneWithStats state player zoneIndex position name 100 100 summonedOnTurn
+
+let placeMonsterWithModifiers
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (attackModifier: int)
+    (defenseModifier: int)
+    (summonedOnTurn: int)
+    : GameState =
+    let card = monsterCard name atk def 1 Warrior
+    registerCard name card.id
+
+    let fieldMonster = {
+        Card = card
+        Position = position
+        SummonedOnTurn = summonedOnTurn
+        PositionChangedOnTurn = None
+        AttackedOnTurn = None
+        AttackModifier = attackModifier
+        DefenseModifier = defenseModifier
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedMonsterZones =
+        zones.MonsterZones
+        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let effectiveMonsterStats (state: GameState) (player: PlayerId) (zoneIndex: int) : int * int =
+    match state.Zones.[player].MonsterZones.[zoneIndex] with
+    | None -> failwith $"No monster in player {player} zone {zoneIndex}"
+    | Some monster -> GameQueries.monsterStats monster
 
 let monsterZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
     state.Zones.[player].MonsterZones.[zoneIndex]
@@ -211,9 +260,89 @@ let monsterZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) :
     monsterZoneAt state player zoneIndex |> Option.map (fun m -> m.Position)
 
 let monsterCardWithLevel name attack defense level : Card =
-    let card = monsterCard name attack defense level
+    let card = monsterCard name attack defense level Warrior
     registerCard name card.id
     card
+
+let monsterCardWithType name attack defense level monsterType : Card =
+    let card = monsterCard name attack defense level monsterType
+    registerCard name card.id
+    card
+
+let private catalogDefinition (key: string) : CardDefinition =
+    Cards.all |> List.find (fun definition -> CardDefinition.key definition = key)
+
+let private withDisplayName (displayName: string) (card: Card) : Card =
+    registerCard displayName card.id
+
+    match card.info with
+    | CardInfo.Monster (_, attack, defense, level, monsterType) ->
+        { card with info = CardInfo.Monster (displayName, attack, defense, level, monsterType) }
+    | CardInfo.Spell (_, spellType) ->
+        { card with info = CardInfo.Spell (displayName, spellType) }
+
+let catalogCard (key: string) (displayName: string) : Card =
+    catalogDefinition key |> Cards.instantiate |> withDisplayName displayName
+
+let blueMedicineCard (name: string) : Card =
+    catalogCard "BlueMedicine" name
+
+let forestCard (name: string) : Card =
+    catalogCard "Forest" name
+
+let normalSpellCard (name: string) : Card =
+    blueMedicineCard name
+
+let fieldSpellCard (name: string) : Card =
+    forestCard name
+
+let placeTypedMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (level: int)
+    (monsterType: MonsterType)
+    (summonedOnTurn: int)
+    : GameState =
+    let card = monsterCardWithType name atk def level monsterType
+    registerCard name card.id
+
+    let fieldMonster = {
+        Card = card
+        Position = position
+        SummonedOnTurn = summonedOnTurn
+        PositionChangedOnTurn = None
+        AttackedOnTurn = None
+        AttackModifier = 0
+        DefenseModifier = 0
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedMonsterZones =
+        zones.MonsterZones
+        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let placeBeastMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (summonedOnTurn: int)
+    : GameState =
+    placeTypedMonsterInZoneWithStats state player zoneIndex position name atk def 1 Beast summonedOnTurn
 
 let addLevelMonsterToHand (state: GameState) (player: PlayerId) (name: string) (level: int) : GameState =
     let card = monsterCardWithLevel name 100 100 level
@@ -266,27 +395,129 @@ let hasSummonOrSetActions (state: GameState) =
         | NormalSummon _ | SetMonster _ -> true
         | _ -> false)
 
-let nonMonsterCard (name: string) : Card =
-    let cardId = System.Guid.NewGuid()
-    registerCard name cardId
+let addSpellToHand (state: GameState) (player: PlayerId) (card: Card) : GameState =
+    let zones = state.Zones.[player]
 
-    {
-        id = cardId
-        info = Other name
-        canNormalSummon = fun _ -> false
-        canNormalSet = fun _ -> false
-        canFlipSummon = fun _ -> false
-        canChangePosition = fun _ -> false
-        canAttack = fun _ -> false
-        normalSummon = fun _ -> Error (NotAMonster cardId)
-        normalSet = fun _ -> Error (NotAMonster cardId)
-        flipSummon = fun _ -> Error (NotAMonster cardId)
-        changePosition = fun _ -> Error (NotAMonster cardId)
-        resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let addBlueMedicineToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    addSpellToHand state player (blueMedicineCard name)
+
+let addForestToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    addSpellToHand state player (forestCard name)
+
+let addBeastMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) : GameState =
+    let card = monsterCardWithType name attack defense 1 Beast
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let spellTrapZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldSpellTrap option =
+    state.Zones.[player].SpellTrapZones.[zoneIndex]
+
+let fieldZoneAt (state: GameState) (player: PlayerId) : FieldSpellTrap option =
+    state.Zones.[player].FieldZone
+
+let placeSpellTrapInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (name: string)
+    (position: SpellTrapPosition)
+    : GameState =
+    let card = normalSpellCard name
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = position
+        SetOnTurn = Some state.TurnNumber
     }
 
+    let zones = state.Zones.[player]
+
+    let updatedSpellTrapZones =
+        zones.SpellTrapZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
+let placeFieldSpell
+    (state: GameState)
+    (player: PlayerId)
+    (name: string)
+    (position: SpellTrapPosition)
+    : GameState =
+    let card = fieldSpellCard name
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = position
+        SetOnTurn = Some state.TurnNumber
+    }
+
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+
+let occupySpellTrapZones (state: GameState) (player: PlayerId) (zoneIndices: int list) : GameState =
+    zoneIndices
+    |> List.fold (fun current zoneIndex ->
+        placeSpellTrapInZone current player zoneIndex $"Occupied{zoneIndex}" FaceDown) state
+
+let hasSetSpellTrapAction (state: GameState) (cardId: CardId) =
+    actions state |> List.contains (SetSpellTrap cardId)
+
+let hasActivateAction (state: GameState) (cardId: CardId) =
+    actions state |> List.contains (Activate cardId)
+
+let hasSelectSpellTrapZoneChoice (state: GameState) (zoneIndex: int) =
+    actions state |> List.contains (SelectSpellTrapZone zoneIndex)
+
+let pendingResolutionHasChoices (state: GameState) =
+    state.PendingResolution.IsSome
+
+let spellTrapZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : SpellTrapPosition option =
+    spellTrapZoneAt state player zoneIndex |> Option.map (fun spellTrap -> spellTrap.Position)
+
+let fieldZonePosition (state: GameState) (player: PlayerId) : SpellTrapPosition option =
+    fieldZoneAt state player |> Option.map (fun fieldSpell -> fieldSpell.Position)
+
+let cardOnField (state: GameState) (cardName: string) : Card =
+    let cardId = lookupCardId cardName
+
+    match GameQueries.findCardLocation state cardId with
+    | OnField (player, MonsterZone zoneIndex) ->
+        match state.Zones.[player].MonsterZones.[zoneIndex] with
+        | Some fieldMonster -> fieldMonster.Card
+        | None -> failwith $"Expected card {cardName} in monster zone {zoneIndex}"
+    | OnField (player, SpellTrapZone zoneIndex) ->
+        match state.Zones.[player].SpellTrapZones.[zoneIndex] with
+        | Some spellTrap -> spellTrap.Card
+        | None -> failwith $"Expected card {cardName} in spell trap zone {zoneIndex}"
+    | OnField (player, FieldSpellZone) ->
+        match state.Zones.[player].FieldZone with
+        | Some fieldSpell -> fieldSpell.Card
+        | None -> failwith $"Expected card {cardName} in field zone"
+    | location -> failwith $"Expected card {cardName} on field, got {location}"
+
+let findCardByName (state: GameState) (cardName: string) : Card =
+    let cardId = lookupCardId cardName
+
+    match GameQueries.findCardLocation state cardId with
+    | InHand player ->
+        state.Zones.[player].Hand
+        |> List.find (fun card -> card.id = cardId)
+    | OnField _ -> cardOnField state cardName
+    | location -> failwith $"Cannot find card {cardName} in hand or on field, got {location}"
+
 let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
-    let card = nonMonsterCard name
+    let card = blueMedicineCard name
     let zones = state.Zones.[player]
 
     { state with
@@ -298,7 +529,7 @@ let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameSt
     let cards =
         names
         |> List.map (fun name ->
-            let card = monsterCard name 100 100 1
+            let card = monsterCard name 100 100 1 Warrior
             registerCard name card.id
             card)
 
@@ -328,8 +559,8 @@ let clearResolvingCard () =
 
 let cardName (card: Card) =
     match card.info with
-    | CardInfo.Monster (name, _, _, _) -> name
-    | Other name -> name
+    | CardInfo.Monster (name, _, _, _, _) -> name
+    | CardInfo.Spell (name, _) -> name
 
 let parseQuotedCardNames (spec: string) : string list =
     if System.String.IsNullOrWhiteSpace spec then
@@ -343,17 +574,17 @@ let parseQuotedCardNames (spec: string) : string list =
 let buildOrderedDeck (names: string list) : Card list =
     names
     |> List.map (fun name ->
-        let card = monsterCard name 100 100 1
+        let card = monsterCard name 100 100 1 Warrior
         registerCard name card.id
         card)
 
 let bigEyeDefinition () : CardDefinition =
-    Cards.all |> List.find (fun definition -> definition.Key = "BigEye")
+    catalogDefinition "BigEye"
 
 let bigEyeCard () : Card =
     let definition = bigEyeDefinition ()
     let card = Cards.instantiate definition
-    registerCard definition.Name card.id
+    registerCard (CardDefinition.name definition) card.id
     card
 
 let private placeBigEyeMonsterInZoneWithCard
@@ -370,6 +601,8 @@ let private placeBigEyeMonsterInZoneWithCard
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
         AttackedOnTurn = None
+        AttackModifier = 0
+        DefenseModifier = 0
     }
 
     let zones = state.Zones.[player]
@@ -401,9 +634,12 @@ let placeBigEyeMonsterWithStats
     : GameState =
     let definition = bigEyeDefinition ()
 
-    if definition.Attack <> attack || definition.Defense <> defense then
-        failwith
-            $"Big Eye catalog stats are {definition.Attack}/{definition.Defense}, got {attack}/{defense}"
+    match definition with
+    | CardDefinition.Monster monster ->
+        if monster.Attack <> attack || monster.Defense <> defense then
+            failwith
+                $"Big Eye catalog stats are {monster.Attack}/{monster.Defense}, got {attack}/{defense}"
+    | CardDefinition.Spell _ -> failwith "Expected Big Eye monster definition"
 
     placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
 
@@ -458,13 +694,11 @@ let hasPlaceDeckCardAction (state: GameState) (cardName: string) =
 let testRng = System.Random(0)
 
 let buildDeckFeaturing (featuredKey: string) : Card list * Card =
-    let featuredDefinition =
-        Cards.all
-        |> List.find (fun definition -> definition.Key = featuredKey)
+    let featuredDefinition = catalogDefinition featuredKey
 
     let fillPool =
         Cards.all
-        |> List.filter (fun definition -> definition.Key <> featuredKey)
+        |> List.filter (fun definition -> CardDefinition.key definition <> featuredKey)
 
     let entries =
         featuredDefinition ::
@@ -472,12 +706,14 @@ let buildDeckFeaturing (featuredKey: string) : Card list * Card =
 
     match Cards.build entries with
     | Ok deck ->
+        let featuredName = CardDefinition.name featuredDefinition
+
         let featuredCard =
             deck
             |> List.find (fun card ->
                 match card.info with
-                | CardInfo.Monster (name, _, _, _) -> name = featuredDefinition.Name
-                | _ -> false)
+                | CardInfo.Monster (name, _, _, _, _) -> name = featuredName
+                | CardInfo.Spell (name, _) -> name = featuredName)
 
         (deck, featuredCard)
     | Error error -> failwith $"buildDeckFeaturing failed: {error}"

@@ -28,14 +28,28 @@ module internal GameQueriesImpl =
                 |> List.tryPick id
 
             match monsterZone with
-            | Some zoneIndex -> InMonsterZone (player, zoneIndex)
+            | Some zoneIndex -> OnField (player, MonsterZone zoneIndex)
             | None ->
-                if zones.Graveyard |> List.exists (fun card -> card.id = cardId) then
-                    InGraveyard player
-                elif zones.Deck |> List.exists (fun card -> card.id = cardId) then
-                    InDeck player
-                else
-                    NotFound
+                let spellTrapZone =
+                    zones.SpellTrapZones
+                    |> List.mapi (fun index spellTrap ->
+                        spellTrap
+                        |> Option.bind (fun fieldSpellTrap ->
+                            if fieldSpellTrap.Card.id = cardId then Some index else None))
+                    |> List.tryPick id
+
+                match spellTrapZone with
+                | Some zoneIndex -> OnField (player, SpellTrapZone zoneIndex)
+                | None ->
+                    match zones.FieldZone with
+                    | Some fieldSpell when fieldSpell.Card.id = cardId -> OnField (player, FieldSpellZone)
+                    | _ ->
+                        if zones.Graveyard |> List.exists (fun card -> card.id = cardId) then
+                            InGraveyard player
+                        elif zones.Deck |> List.exists (fun card -> card.id = cardId) then
+                            InDeck player
+                        else
+                            NotFound
 
     let findCardLocation (state: GameState) (cardId: CardId) : CardLocation =
         state.Zones
@@ -51,6 +65,11 @@ module internal GameQueriesImpl =
         |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
         |> List.choose id
 
+    let emptySpellTrapZoneIndices (zones: PlayerZones) =
+        zones.SpellTrapZones
+        |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
+        |> List.choose id
+
     let monstersInZone (zones: PlayerZones) =
         zones.MonsterZones
         |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
@@ -58,7 +77,8 @@ module internal GameQueriesImpl =
 
     let monsterStats (monster: FieldMonster) =
         match monster.Card.info with
-        | CardInfo.Monster (_, attack, defense, _) -> attack, defense
+        | CardInfo.Monster (_, attack, defense, _, _) ->
+            max 0 (attack + monster.AttackModifier), max 0 (defense + monster.DefenseModifier)
         | _ -> 0, 0
 
     let canNormalSummonOrSet (state: GameState) =
@@ -71,6 +91,17 @@ module internal GameQueriesImpl =
 
     let isBattlePhaseIdle (state: GameState) =
         state.Phase = BattlePhase BattleStep.Battle
+
+    let spellTrapZoneCount = 5
+
+    let isSpellTrapZoneEmpty (zones: PlayerZones) (zoneIndex: int) =
+        zones.SpellTrapZones.[zoneIndex].IsNone
+
+    let allSpellTrapZonesEmpty (zones: PlayerZones) =
+        zones.SpellTrapZones |> List.forall Option.isNone
+
+    let isFieldZoneEmpty (zones: PlayerZones) =
+        zones.FieldZone.IsNone
 
     let findFieldMonsterByCardId (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
         state.Zones

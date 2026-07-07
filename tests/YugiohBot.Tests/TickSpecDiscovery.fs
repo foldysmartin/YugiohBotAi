@@ -55,3 +55,19 @@ let ``Game Loop`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.BigEye.feature")>]
 let ``Big Eye`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SpellZones.feature")>]
+let ``Spell Zones`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Forest.feature")>]
+let ``Forest`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.BlueMedicine.feature")>]
+let ``Blue Medicine`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SpellTiming.feature")>]
+let ``Spell Timing`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

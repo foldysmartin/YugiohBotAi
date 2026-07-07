@@ -9,11 +9,39 @@ type Position =
     | FaceUpDefense
     | FaceDownDefense
 
+type MonsterType =
+    | Insect
+    | Beast
+    | Plant
+    | BeastWarrior
+    | Warrior
+    | Zombie
+    | Dragon
+    | Dinosaur
+    | Fish
+    | Machine
+    | Fiend
+    | Rock
+    | Spellcaster
+
+type SpellType =
+    | Normal
+    | Field
+
+type SpellTrapPosition =
+    | FaceDown
+    | FaceUp
+
+type FieldZone =
+    | MonsterZone of index: int
+    | SpellTrapZone of index: int
+    | FieldSpellZone
+
 type CardId = System.Guid
 
 type CardInfo =
-    | Monster of name: string * attack: int * defense: int * level: int
-    | Other of name: string
+    | Monster of name: string * attack: int * defense: int * level: int * monsterType: MonsterType
+    | Spell of name: string * spellType: SpellType
 
 type AttackTarget =
     | Monster of defenderCardId: CardId
@@ -57,6 +85,9 @@ type GameAction =
     | EnterEndPhase
     | Attack of attackerZoneIndex: int * target: AttackTarget
     | PlaceDeckCard of cardId: CardId
+    | SetSpellTrap of handCardId: CardId
+    | Activate of cardId: CardId
+    | SelectSpellTrapZone of zoneIndex: int
 
 type GameEvent =
     | Tributed of cardId: CardId
@@ -66,10 +97,18 @@ type GameEvent =
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
-    | Destroyed of cardId: CardId
     | LifePointsLost of player: PlayerId * amount: int
     | LookedAtDeck of player: PlayerId * cardIds: CardId list
     | PlacedOnDeckTop of cardId: CardId
+    | Activated of cardId: CardId
+    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
+    | FieldSpellSet of cardId: CardId
+    | LifePointsGained of player: PlayerId * amount: int
+    | SentToGraveyard of cardId: CardId
+    | AttackIncreased of cardId: CardId * amount: int
+    | AttackDecreased of cardId: CardId * amount: int
+    | DefenseIncreased of cardId: CardId * amount: int
+    | DefenseDecreased of cardId: CardId * amount: int
 
 type Events = GameEvent list
 
@@ -98,13 +137,19 @@ type GameError =
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
     | InvalidPlacedOnDeckTop of cardId: CardId
+    | NotASpell of cardId: CardId
+    | NoEmptySpellTrapZone
+    | SpellTrapZoneOccupied of zoneIndex: int
+    | SpellTrapZoneEmpty of zoneIndex: int
+    | CardNotFaceDown of cardId: CardId
+    | CardAlreadyFaceUp of cardId: CardId
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int
 
 type CardLocation =
     | InHand of player: PlayerId
-    | InMonsterZone of player: PlayerId * zoneIndex: int
+    | OnField of player: PlayerId * zone: FieldZone
     | InGraveyard of player: PlayerId
     | InDeck of player: PlayerId
     | NotFound
@@ -131,17 +176,46 @@ type Card = {
     canFlipSummon: GameState -> bool
     canChangePosition: GameState -> bool
     canAttack: GameState -> bool
+    canActivate: GameState -> bool
+    canSetSpellTrap: GameState -> bool
 
     normalSummon: GameState -> Result<ActionResolution, GameError>
     normalSet: GameState -> Result<ActionResolution, GameError>
     flipSummon: GameState -> Result<ActionResolution, GameError>
     changePosition: GameState -> Result<ActionResolution, GameError>
     resolveFlip: GameState -> Result<ActionResolution, GameError>
+
+    /// <summary>
+    /// This is used to activate a card.
+    /// </summary>
+    /// <returns>The action resolution of the activation.</returns>
+    activate: GameState -> Result<ActionResolution, GameError>
+
+    /// <summary>
+    /// This is used to destroy a card.
+    /// </summary>
+    /// <returns>The action resolution of the destruction.</returns>
+    destroy: GameState -> ActionResolution
+
+    /// <summary>
+    /// Resolves ongoing effects triggered by a single game event.
+    /// Called after each applied event for every card on the field;
+    /// returned events are folded immediately and may trigger further continuous effects.
+    /// </summary>
+    /// <returns>The action resolution of the effects that are ongoing.</returns>
+    continuousEffect: GameEvent -> ActionResolution
 }
+
 
 and [<NoEquality; NoComparison>] AdditionalVisibility = {
     lookedCards: Card list
     visibleTo: PlayerId
+}
+
+and [<NoEquality; NoComparison>] FieldSpellTrap = {
+    Card: Card
+    Position: SpellTrapPosition
+    SetOnTurn: int option
 }
 
 and [<NoEquality; NoComparison>] FieldMonster = {
@@ -150,12 +224,16 @@ and [<NoEquality; NoComparison>] FieldMonster = {
     SummonedOnTurn: int
     PositionChangedOnTurn: int option
     AttackedOnTurn: int option
+    AttackModifier: int
+    DefenseModifier: int
 }
 
 and [<NoEquality; NoComparison>] PlayerZones = {
     Deck: Card list
     Hand: Card list
     MonsterZones: FieldMonster option list
+    SpellTrapZones: FieldSpellTrap option list
+    FieldZone: FieldSpellTrap option
     Graveyard: Card list
     NormalSummonOnTurn: int option
 }

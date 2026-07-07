@@ -10,6 +10,7 @@ type CardsSteps() =
     let mutable buildResult: Result<Card list, DeckError> option = None
     let mutable buildRandomResult: Result<Card list, DeckError> option = None
     let mutable state: GameState option = None
+    let mutable instantiatedCard: Card option = None
 
     let requireState () =
         match state with
@@ -17,26 +18,26 @@ type CardsSteps() =
         | None -> failwith "No game state in context"
 
     let findDefinition (key: string) : CardDefinition =
-        match Cards.all |> List.tryFind (fun definition -> definition.Key = key) with
+        match Cards.all |> List.tryFind (fun definition -> CardDefinition.key definition = key) with
         | Some definition -> definition
         | None -> failwith $"Unknown definition key: {key}"
 
     let cardName (card: Card) : string =
         match card.info with
-        | CardInfo.Monster (name, _, _, _) -> name
-        | CardInfo.Other name -> name
+        | CardInfo.Monster (name, _, _, _, _) -> name
+        | CardInfo.Spell (name, _) -> name
 
     let nameToKey (name: string) : string option =
         Cards.all
-        |> List.tryFind (fun definition -> definition.Name = name)
-        |> Option.map (fun definition -> definition.Key)
+        |> List.tryFind (fun definition -> CardDefinition.name definition = name)
+        |> Option.map CardDefinition.key
 
     [<Given>]
     member _.``a deck entry list with 4 Skull Servant cards and 36 other card definitions`` () =
         let skullServant = findDefinition "SkullServant"
         let others =
             Cards.all
-            |> List.filter (fun definition -> definition.Key <> "SkullServant")
+            |> List.filter (fun definition -> CardDefinition.key definition <> "SkullServant")
             |> List.take 18
             |> List.collect (fun definition -> List.init 2 (fun _ -> definition))
 
@@ -57,8 +58,8 @@ type CardsSteps() =
 
         let cardName =
             match featuredCard.info with
-            | CardInfo.Monster (name, _, _, _) -> name
-            | CardInfo.Other name -> name
+            | CardInfo.Monster (name, _, _, _, _) -> name
+            | CardInfo.Spell (name, _) -> name
 
         registerCard cardName featuredCard.id
 
@@ -82,16 +83,84 @@ type CardsSteps() =
     member _.``Cards.buildRandom is called with an empty card pool`` () =
         buildRandomResult <- Some (Cards.buildRandom (System.Random()) [])
 
+    [<When>]
+    member _.``Blue Medicine is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "BlueMedicine"))
+
+    [<When>]
+    member _.``Forest is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "Forest"))
+
     [<Then>]
     member _.``the card pool contains (.*) definitions`` (count) =
         Assert.Equal(int count, Cards.all.Length)
 
     [<Then>]
     member _.``card definition "(.*)" has level (.*) attack (.*) defense (.*)`` (key, level, attack, defense) =
-        let definition = findDefinition key
-        Assert.Equal(int level, definition.Level)
-        Assert.Equal(int attack, definition.Attack)
-        Assert.Equal(int defense, definition.Defense)
+        match findDefinition key with
+        | CardDefinition.Monster monster ->
+            Assert.Equal(int level, monster.Level)
+            Assert.Equal(int attack, monster.Attack)
+            Assert.Equal(int defense, monster.Defense)
+        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+
+    [<Then>]
+    member _.``card definition "(.*)" has monster type (.*)`` (key, monsterTypeName) =
+        match findDefinition key with
+        | CardDefinition.Monster monster ->
+            let expected =
+                match monsterTypeName with
+                | "Insect" -> Insect
+                | "Beast" -> Beast
+                | "Plant" -> Plant
+                | "BeastWarrior" -> BeastWarrior
+                | "Warrior" -> Warrior
+                | "Zombie" -> Zombie
+                | "Dragon" -> Dragon
+                | "Dinosaur" -> Dinosaur
+                | "Fish" -> Fish
+                | "Machine" -> Machine
+                | "Fiend" -> Fiend
+                | "Rock" -> Rock
+                | "Spellcaster" -> Spellcaster
+                | other -> failwith $"Unknown monster type: {other}"
+
+            Assert.Equal(expected, monster.MonsterType)
+        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+
+    [<Then>]
+    member _.``card definition "(.*)" is a normal spell named "(.*)"`` (key, expectedName) =
+        match findDefinition key with
+        | CardDefinition.Spell spell ->
+            Assert.Equal(Normal, spell.SpellType)
+            Assert.Equal(expectedName, spell.Name)
+        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+
+    [<Then>]
+    member _.``card definition "(.*)" is a field spell named "(.*)"`` (key, expectedName) =
+        match findDefinition key with
+        | CardDefinition.Spell spell ->
+            Assert.Equal(Field, spell.SpellType)
+            Assert.Equal(expectedName, spell.Name)
+        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+
+    [<Then>]
+    member _.``the instantiated card is a normal spell named "(.*)"`` (expectedName) =
+        match instantiatedCard with
+        | Some card ->
+            match card.info with
+            | CardInfo.Spell (name, Normal) -> Assert.Equal(expectedName, name)
+            | _ -> failwith "Expected instantiated normal spell"
+        | None -> failwith "No instantiated card in context"
+
+    [<Then>]
+    member _.``the instantiated card is a field spell named "(.*)"`` (expectedName) =
+        match instantiatedCard with
+        | Some card ->
+            match card.info with
+            | CardInfo.Spell (name, Field) -> Assert.Equal(expectedName, name)
+            | _ -> failwith "Expected instantiated field spell"
+        | None -> failwith "No instantiated card in context"
 
     [<Then>]
     member _.``build fails with wrong size (.*) expected (.*)`` (actual, expected) =
@@ -140,7 +209,7 @@ type CardsSteps() =
     member _.``all cards in the random deck come from the card pool`` () =
         let poolNames =
             Cards.all
-            |> List.map (fun definition -> definition.Name)
+            |> List.map CardDefinition.name
             |> Set.ofList
 
         let unknown =

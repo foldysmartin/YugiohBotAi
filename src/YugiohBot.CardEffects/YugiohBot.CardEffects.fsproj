@@ -12,6 +12,9 @@
     <Compile Include="AttackEligibility.fs" />
     <Compile Include="FlipLookReorder.fs" />
     <Compile Include="Cards.fs" />
+    <Compile Include="SpellCards.fs" />
+    <Compile Include="BlueMedicine.fs" />
+    <Compile Include="Forest.fs" />
     <Compile Include="CardEffects.Public.fs" />
   </ItemGroup>
 

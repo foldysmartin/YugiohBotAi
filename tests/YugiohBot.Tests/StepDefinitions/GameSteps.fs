@@ -40,7 +40,7 @@ type GameSteps() =
         let cardId = lookupCardId name
 
         match GameQueries.findCardLocation current cardId with
-        | InMonsterZone (player, zoneIndex) when player = current.ActivePlayer -> zoneIndex
+        | OnField (player, MonsterZone zoneIndex) when player = current.ActivePlayer -> zoneIndex
         | _ -> failwith $"Expected active player monster \"{name}\" on field"
 
     let parseTributeNames (tributeSpec: string) : CardId list =
@@ -306,6 +306,103 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*)`` (zoneIndex, name, atk, def, attackModifier) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterWithModifiers
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (int attackModifier)
+                    0
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack beast monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeBeastMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack zombie monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    1
+                    Zombie
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense beast monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeBeastMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    1
+                    Insect
                     (current.TurnNumber - 1)
             )
 
@@ -752,6 +849,240 @@ type GameSteps() =
         assertEmptyZones Player2
 
     [<Then>]
+    member _.``player (.*) has 5 empty spell trap zones`` (playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let zones = current.Zones.[player]
+
+        Assert.Equal(GameQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
+        Assert.True(GameQueries.allSpellTrapZonesEmpty zones)
+
+    [<Then>]
+    member _.``player (.*) field zone is empty`` (playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        Assert.True(GameQueries.isFieldZoneEmpty current.Zones.[player])
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-down spell "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeSpellTrapInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    name
+                    FaceDown
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has spell "(.*)" in hand`` (name) =
+        let current = requireState ()
+        let card = blueMedicineCard name
+        state <- Some (addSpellToHand current current.ActivePlayer card)
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has field spell "(.*)" in hand`` (name) =
+        let current = requireState ()
+        state <- Some (addForestToHand current current.ActivePlayer name)
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has beast monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
+        let current = requireState ()
+        state <- Some (addBeastMonsterToHand current current.ActivePlayer name (int attack) (int defense))
+
+    [<When>]
+    member _.``the active player sets spell trap "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActionExpectOk (SetSpellTrap card.id)
+
+    [<When>]
+    member _.``the active player sets spell trap "(.*)" to zone (.*)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match apply current (SetSpellTrap card.id) with
+        | Error e -> failwith $"Expected Ok from SetSpellTrap, got Error {e}"
+        | Ok afterDeclare ->
+            match apply afterDeclare (SelectSpellTrapZone (int zoneIndex)) with
+            | Ok next ->
+                state <- Some next
+                applyError <- None
+            | Error e -> failwith $"Expected Ok from SelectSpellTrapZone {zoneIndex}, got Error {e}"
+
+    [<When>]
+    member _.``the active player activates "(.*)" from set zone`` (name) =
+        let current = requireState ()
+        let card = findCardByName current name
+        applyActionExpectOk (Activate card.id)
+
+    [<When>]
+    member _.``the active player activates "(.*)" from hand`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActionExpectOk (Activate card.id)
+
+    [<When>]
+    member _.``the active player attempts to activate "(.*)" from hand`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActionExpectError (Activate card.id)
+
+    [<When>]
+    member _.``the active player attempts to set spell trap "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActionExpectError (SetSpellTrap card.id)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-down field spell "(.*)"`` (playerName, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFieldSpell
+                    current
+                    player
+                    name
+                    FaceDown
+            )
+
+    [<Then>]
+    member _.``zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
+        let current = requireState ()
+        let attack, defense = effectiveMonsterStats current current.ActivePlayer (int zoneIndex)
+        Assert.Equal(int expectedAttack, attack)
+        Assert.Equal(int expectedDefense, defense)
+
+    [<Then>]
+    member _.``opponent zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+        let attack, defense = effectiveMonsterStats current opponent (int zoneIndex)
+        Assert.Equal(int expectedAttack, attack)
+        Assert.Equal(int expectedDefense, defense)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-up field spell "(.*)"`` (playerName, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFieldSpell
+                    current
+                    player
+                    name
+                    FaceUp
+            )
+
+    [<Then>]
+    member _.``card "(.*)" is in player (.*) spell trap zone (.*)`` (name, playerName, zoneIndex) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let cardId = lookupCardId name
+
+        match GameQueries.findCardLocation current cardId with
+        | OnField (locatedPlayer, SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+            ()
+        | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
+
+    [<Then>]
+    member _.``card "(.*)" is in player (.*) field zone`` (name, playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let cardId = lookupCardId name
+
+        match GameQueries.findCardLocation current cardId with
+        | OnField (locatedPlayer, FieldSpellZone) when locatedPlayer = player -> ()
+        | location -> failwith $"Expected {name} in player {player} field zone, got {location}"
+
+    [<Then>]
+    member _.``player (.*) has an empty spell trap zone (.*)`` (playerName, zoneIndex) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        Assert.True(GameQueries.isSpellTrapZoneEmpty current.Zones.[player] (int zoneIndex))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zones (.*) are occupied`` (playerName: string, zoneSpec: string) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        let zoneIndices =
+            zoneSpec.Split(',')
+            |> Array.map (fun s -> int (s.Trim()))
+            |> Array.toList
+
+        state <- Some (occupySpellTrapZones current player zoneIndices)
+
+    [<Then>]
+    member _.``card "(.*)" is face-down in player (.*) spell trap zone (.*)`` (name, playerName, zoneIndex) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match spellTrapZonePosition current player (int zoneIndex) with
+        | Some FaceDown -> ()
+        | other -> failwith $"Expected face-down spell in zone {zoneIndex}, got {other}"
+
+        let cardId = lookupCardId name
+
+        match GameQueries.findCardLocation current cardId with
+        | OnField (locatedPlayer, SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+            ()
+        | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
+
+    [<Then>]
+    member _.``card "(.*)" is face-down in player (.*) field zone`` (name, playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match fieldZonePosition current player with
+        | Some FaceDown -> ()
+        | other -> failwith $"Expected face-down field spell, got {other}"
+
+        let cardId = lookupCardId name
+
+        match GameQueries.findCardLocation current cardId with
+        | OnField (locatedPlayer, FieldSpellZone) when locatedPlayer = player -> ()
+        | location -> failwith $"Expected {name} in player {player} field zone, got {location}"
+
+    [<Then>]
+    member _.``available actions include SetSpellTrap for "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.True(hasSetSpellTrapAction current card.id)
+
+    [<Then>]
+    member _.``available actions include SelectSpellTrapZone for zone (.*)`` (zoneIndex) =
+        Assert.True(hasSelectSpellTrapZoneChoice (requireState ()) (int zoneIndex))
+
+    [<Then>]
+    member _.``pending zone selection is required`` () =
+        Assert.True(pendingResolutionHasChoices (requireState ()))
+
+    [<Then>]
+    member _.``no pending zone selection is required`` () =
+        Assert.False(pendingResolutionHasChoices (requireState ()))
+
+    [<Then>]
+    member _.``Activate is not available for "(.*)"`` (name) =
+        let current = requireState ()
+        let cardId = lookupCardId name
+        Assert.False(hasActivateAction current cardId)
+
+    [<Then>]
     member _.``neither player has used normal summon this turn`` () =
         let current = requireState ()
         Assert.Equal(None, current.Zones.[Player1].NormalSummonOnTurn)
@@ -805,7 +1136,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
 
@@ -817,7 +1148,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpAttack; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-up attack monster {name} in zone {zoneIndex}, got {other}"
 
@@ -829,7 +1160,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceDownDefense; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-down defense monster {name} in zone {zoneIndex}, got {other}"
 
@@ -1083,6 +1414,18 @@ type GameSteps() =
         | _ -> failwith $"Expected ActionNotAvailable EnterMainPhase2, got {applyError}"
 
     [<Then>]
+    member _.``the action fails with ActionNotAvailable SetSpellTrap`` () =
+        match applyError with
+        | Some (ActionNotAvailable (SetSpellTrap _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable SetSpellTrap, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable Activate`` () =
+        match applyError with
+        | Some (ActionNotAvailable (Activate _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable Activate, got {applyError}"
+
+    [<Then>]
     member _.``the action fails with BattlePhaseNotAllowedOnTurnOne`` () =
         match applyError with
         | Some BattlePhaseNotAllowedOnTurnOne -> ()
@@ -1125,7 +1468,7 @@ type GameSteps() =
         match monsterZoneAt current opponent (int zoneIndex) with
         | Some { Position = FaceUpAttack; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in opponent zone {zoneIndex}"
         | other -> failwith $"Expected face-up attack monster {name} in opponent zone {zoneIndex}, got {other}"
 
@@ -1137,7 +1480,7 @@ type GameSteps() =
         match monsterZoneAt current opponent (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in opponent zone {zoneIndex}"
         | other -> failwith $"Expected face-up defense monster {name} in opponent zone {zoneIndex}, got {other}"
 
@@ -1149,8 +1492,8 @@ type GameSteps() =
         match current.Zones.[playerId].Graveyard with
         | card :: _ ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
-            | Other cardName -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Spell (cardName, _) -> Assert.Equal(name, cardName)
         | [] -> failwith $"Expected graveyard top for {player}, got empty graveyard"
 
     [<Then>]
@@ -1301,7 +1644,7 @@ type GameSteps() =
     member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let card = monsterCard cardName 100 100 1
+        let card = monsterCard cardName 100 100 1 Warrior
         registerCard cardName card.id
         let zones = current.Zones.[player]
 
@@ -1426,7 +1769,7 @@ type GameSteps() =
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
             match card.info with
-            | CardInfo.Monster (cardName, _, _, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Monster (cardName, _, _, _, _) -> Assert.Equal(name, cardName)
             | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
         | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
 

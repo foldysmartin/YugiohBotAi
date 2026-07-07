@@ -9,6 +9,6 @@ type DeckEntrySteps() =
     member _.``a deck entry list with (.*) Skull Servant cards`` (count) =
         let skullServant =
             Cards.all
-            |> List.find (fun definition -> definition.Key = "SkullServant")
+            |> List.find (fun definition -> CardDefinition.key definition = "SkullServant")
 
         StepHelpers.deckEntryList <- List.init (int count) (fun _ -> skullServant)

@@ -21,6 +21,8 @@ module internal ActionLabels =
             @ zones.Graveyard
             @ zones.Deck
             @ (zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card)))
+            @ (zones.SpellTrapZones |> List.choose (Option.map (fun spellTrap -> spellTrap.Card)))
+            @ (zones.FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card) |> Option.toList)
 
         let fromZones =
             state.Zones
@@ -40,8 +42,8 @@ module internal ActionLabels =
         match findCard state cardId with
         | Some card ->
             match card.info with
-            | CardInfo.Monster (name, _, _, _) -> name
-            | CardInfo.Other name -> name
+            | CardInfo.Monster (name, _, _, _, _) -> name
+            | CardInfo.Spell (name, _) -> name
         | None -> "?"
 
     let private possessive (humanPlayer: PlayerId) (owner: PlayerId) =
@@ -54,9 +56,9 @@ module internal ActionLabels =
             match findFieldMonster state defenderCardId with
             | Some (owner, zoneIndex, fieldMonster) ->
                 match fieldMonster.Card.info with
-                | CardInfo.Monster (name, _, _, _) ->
+                | CardInfo.Monster (name, _, _, _, _) ->
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
-                | CardInfo.Other name ->
+                | CardInfo.Spell (name, _) ->
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
             | None -> $"unknown monster"
 
@@ -98,6 +100,15 @@ module internal ActionLabels =
         | PlaceDeckCard cardId ->
             $"Place card {shortCardId cardId} on deck top"
 
+        | SetSpellTrap handCardId ->
+            $"Set spell/trap card {shortCardId handCardId}"
+
+        | Activate cardId ->
+            $"Activate card {shortCardId cardId}"
+
+        | SelectSpellTrapZone zoneIndex ->
+            $"Select spell/trap zone {zoneIndex}"
+
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
         match action with
         | NormalSummon handCardId ->
@@ -131,3 +142,14 @@ module internal ActionLabels =
         | PlaceDeckCard cardId ->
             let name = cardName state cardId
             $"Place \"{name}\" on deck top"
+
+        | SetSpellTrap handCardId ->
+            let name = cardName state handCardId
+            $"Set \"{name}\" face-down"
+
+        | Activate cardId ->
+            let name = cardName state cardId
+            $"Activate \"{name}\""
+
+        | SelectSpellTrapZone zoneIndex ->
+            $"Select spell/trap zone {zoneIndex}"

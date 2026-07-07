@@ -1,0 +1,61 @@
+Feature: Spell Timing
+
+Scenario: SetSpellTrap in Main Phase 1 succeeds
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has spell "BlueMedicine" in hand
+    When the active player sets spell trap "BlueMedicine" to zone 0
+    Then card "BlueMedicine" is face-down in player 1 spell trap zone 0
+
+Scenario: SetSpellTrap in Main Phase 2 succeeds
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And the active player enters Battle Phase
+    And the active player enters Main Phase 2
+    And the active player has spell "BlueMedicine" in hand
+    When the active player sets spell trap "BlueMedicine" to zone 0
+    Then card "BlueMedicine" is face-down in player 1 spell trap zone 0
+
+Scenario: SetSpellTrap in Battle Phase fails
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And the active player enters Battle Phase
+    And the active player has spell "BlueMedicine" in hand
+    When the active player attempts to set spell trap "BlueMedicine"
+    Then the action fails with ActionNotAvailable SetSpellTrap
+
+Scenario: Activate in Main Phase 1 succeeds
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has spell "BlueMedicine" in hand
+    When the active player activates "BlueMedicine" from hand
+    Then player 1 has 8400 life points
+
+Scenario: Activate in Battle Phase fails
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And the active player enters Battle Phase
+    And the active player has spell "BlueMedicine" in hand
+    When the active player attempts to activate "BlueMedicine" from hand
+    Then the action fails with ActionNotAvailable Activate
+
+Scenario: Same-turn set and activate succeeds
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has spell "BlueMedicine" in hand
+    And the active player sets spell trap "BlueMedicine" to zone 3
+    When the active player activates "BlueMedicine" from set zone
+    Then player 1 has 8400 life points
+    And player 1 graveyard top is "BlueMedicine"

@@ -48,7 +48,7 @@ module internal Summon =
 
     let private canReachResolved (state: GameState) (card: Card) : bool =
         match card.info with
-        | CardInfo.Monster (_, _, _, level) ->
+        | CardInfo.Monster (_, _, _, level, _) ->
             let tributeCount = tributeCountForLevel level
             let zones = getActiveZones state
             let fieldMonsters = GameQueries.monstersInZone zones
@@ -158,7 +158,7 @@ module internal Summon =
             Error (ActionNotAvailable starter)
         else
             match card.info with
-            | CardInfo.Monster (_, _, _, level) ->
+            | CardInfo.Monster (_, _, _, level, _) ->
                 let requiredTributes = tributeCountForLevel level
 
                 if requiredTributes = 0 then

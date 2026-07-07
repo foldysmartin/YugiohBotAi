@@ -6,6 +6,10 @@ open YugiohBot.Duel.GameQueries
 
 module internal Display =
 
+    let private opponentOf = function
+        | Player1 -> Player2
+        | Player2 -> Player1
+
     let private phaseLabel = function
         | DrawPhase -> "Draw Phase"
         | StandbyPhase -> "Standby Phase"
@@ -14,16 +18,62 @@ module internal Display =
         | MainPhase2 -> "Main Phase 2"
         | EndPhase -> "End Phase"
 
+    let private spellTrapPositionLabel = function
+        | FaceDown -> "Face-Down"
+        | FaceUp -> "Face-Up"
+
     let private positionLabel = function
         | FaceUpAttack -> "Face-Up Attack"
         | FaceUpDefense -> "Face-Up Defense"
         | FaceDownDefense -> "Face-Down Defense"
 
+    let private formatSpellTrapLine (zoneIndex: int) (spellTrap: FieldSpellTrap) : string =
+        match spellTrap.Card.info with
+        | CardInfo.Spell (name, spellType) ->
+            let spellTypeLabel =
+                match spellType with
+                | Normal -> "Normal Spell"
+                | Field -> "Field Spell"
+
+            $"  [{zoneIndex}] \"{name}\" ({spellTypeLabel}, {spellTrapPositionLabel spellTrap.Position})"
+        | CardInfo.Monster (name, _, _, _, _) ->
+            $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
+
+    let private formatFieldZoneLine (spellTrap: FieldSpellTrap) : string =
+        match spellTrap.Card.info with
+        | CardInfo.Spell (name, _) ->
+            $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
+        | CardInfo.Monster (name, _, _, _, _) ->
+            $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
+
+    let private formatSpellTrapZones (zones: PlayerZones) : string list =
+        [ 0 .. 4 ]
+        |> List.map (fun zoneIndex ->
+            match zones.SpellTrapZones.[zoneIndex] with
+            | Some spellTrap -> formatSpellTrapLine zoneIndex spellTrap
+            | None -> $"  [{zoneIndex}] (empty)")
+
+    let private formatFieldZone (zones: PlayerZones) : string list =
+        match zones.FieldZone with
+        | Some fieldSpell -> [ formatFieldZoneLine fieldSpell ]
+        | None -> [ "  (empty)" ]
+
+    let private formatSigned (value: int) =
+        if value >= 0 then $"+{value}" else $"{value}"
+
     let private formatMonsterLine (zoneIndex: int) (fieldMonster: FieldMonster) : string =
+        let effectiveAttack, effectiveDefense = monsterStats fieldMonster
+
         match fieldMonster.Card.info with
-        | CardInfo.Monster (name, attack, defense, _) ->
-            $"  [{zoneIndex}] \"{name}\" ATK {attack} / DEF {defense} ({positionLabel fieldMonster.Position})"
-        | CardInfo.Other name ->
+        | CardInfo.Monster (name, baseAttack, baseDefense, _, _) ->
+            let modifierSuffix =
+                if fieldMonster.AttackModifier <> 0 || fieldMonster.DefenseModifier <> 0 then
+                    $" (base {baseAttack}/{baseDefense}, mod {formatSigned fieldMonster.AttackModifier}/{formatSigned fieldMonster.DefenseModifier})"
+                else
+                    ""
+
+            $"  [{zoneIndex}] \"{name}\" ATK {effectiveAttack} / DEF {effectiveDefense}{modifierSuffix} ({positionLabel fieldMonster.Position})"
+        | CardInfo.Spell (name, _) ->
             $"  [{zoneIndex}] \"{name}\" ({positionLabel fieldMonster.Position})"
 
     let private formatMonsterZones (zones: PlayerZones) : string list =
@@ -37,9 +87,15 @@ module internal Display =
         zones.Hand
         |> List.map (fun card ->
             match card.info with
-            | CardInfo.Monster (name, attack, defense, level) ->
+            | CardInfo.Monster (name, attack, defense, level, _) ->
                 $"  - \"{name}\" L{level} ATK {attack} / DEF {defense}"
-            | CardInfo.Other name -> $"  - \"{name}\"")
+            | CardInfo.Spell (name, spellType) ->
+                let spellTypeLabel =
+                    match spellType with
+                    | Normal -> "Normal Spell"
+                    | Field -> "Field Spell"
+
+                $"  - \"{name}\" ({spellTypeLabel})")
 
     let private formatGraveyard (zones: PlayerZones) : string =
         match zones.Graveyard with
@@ -48,14 +104,14 @@ module internal Display =
             cards
             |> List.map (fun card ->
                 match card.info with
-                | CardInfo.Monster (name, _, _, _) -> $"\"{name}\""
-                | CardInfo.Other name -> $"\"{name}\"")
+                | CardInfo.Monster (name, _, _, _, _) -> $"\"{name}\""
+                | CardInfo.Spell (name, _) -> $"\"{name}\"")
             |> String.concat ", "
 
     let private cardDisplayName (card: Card) : string =
         match card.info with
-        | CardInfo.Monster (name, _, _, _) -> name
-        | CardInfo.Other name -> name
+        | CardInfo.Monster (name, _, _, _, _) -> name
+        | CardInfo.Spell (name, _) -> name
 
     let private formatLookedCards (humanPlayer: PlayerId) (state: GameState) : string list =
         match state.AdditionalVisibility with
@@ -67,7 +123,7 @@ module internal Display =
             [ $"  Opponent is reordering {lookedCards.Length} looked card(s)" ]
 
     let formatBoard (humanPlayer: PlayerId) (state: GameState) : string =
-        let opponentPlayer = opponent humanPlayer
+        let opponentPlayer = opponentOf humanPlayer
         let humanZones = state.Zones.[humanPlayer]
         let opponentZones = state.Zones.[opponentPlayer]
         let humanLp = state.LifePoints.[humanPlayer]
@@ -83,6 +139,18 @@ module internal Display =
               ""
               "Opponent monsters (zones 0-4):"
               yield! formatMonsterZones opponentZones
+              ""
+              "Your spell/trap zones (zones 0-4):"
+              yield! formatSpellTrapZones humanZones
+              ""
+              "Opponent spell/trap zones (zones 0-4):"
+              yield! formatSpellTrapZones opponentZones
+              ""
+              "Your field zone:"
+              yield! formatFieldZone humanZones
+              ""
+              "Opponent field zone:"
+              yield! formatFieldZone opponentZones
               ""
               $"Your hand ({humanZones.Hand.Length} cards):"
               yield!

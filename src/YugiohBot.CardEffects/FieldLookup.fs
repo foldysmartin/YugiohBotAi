@@ -6,7 +6,7 @@ module internal FieldLookup =
 
     let fieldMonsterForCard (state: GameState) (card: Card) : (int * FieldMonster) option =
         match GameQueries.findCardLocation state card.id with
-        | InMonsterZone (player, zoneIndex) when player = GameQueries.playerTurn state ->
+        | OnField (player, MonsterZone zoneIndex) when player = GameQueries.playerTurn state ->
             match GameQueries.playerTurnZones state |> fun zones -> zones.MonsterZones.[zoneIndex] with
             | Some monster when monster.Card.id = card.id -> Some (zoneIndex, monster)
             | _ -> None

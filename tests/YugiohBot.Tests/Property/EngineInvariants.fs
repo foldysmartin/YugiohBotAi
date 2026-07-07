@@ -3,6 +3,7 @@ module YugiohBot.Tests.Property.EngineInvariants
 open FsCheck
 open FsCheck.Xunit
 open Xunit
+open YugiohBot.CardEffects
 open YugiohBot.Cards
 open YugiohBot.Duel
 open YugiohBot.GameLoop
@@ -33,6 +34,8 @@ module private Helpers =
         + zones.Deck.Length
         + zones.Graveyard.Length
         + (zones.MonsterZones |> List.choose id |> List.length)
+        + (zones.SpellTrapZones |> List.choose id |> List.length)
+        + (if zones.FieldZone.IsSome then 1 else 0)
 
     let cardCounts (state: GameState) : Map<PlayerId, int> =
         state.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
@@ -65,6 +68,82 @@ module private Helpers =
             match apply state action with
             | Ok _ -> ()
             | Error error -> failwith $"actions listed {action} but apply returned {error}"
+
+    let buildMonsterWithModifiers attack defense attackModifier defenseModifier : FieldMonster =
+        let card = monsterCard "PropertyMonster" attack defense 4 Warrior
+
+        {
+            Card = card
+            Position = FaceUpAttack
+            SummonedOnTurn = 1
+            PositionChangedOnTurn = None
+            AttackedOnTurn = None
+            AttackModifier = attackModifier
+            DefenseModifier = defenseModifier
+        }
+
+    let forestDefinition =
+        Cards.all
+        |> List.find (function
+            | CardDefinition.Spell spell when spell.Key = "Forest" -> true
+            | _ -> false)
+
+    let instantiateForest (displayName: string) : Card =
+        let card = Cards.instantiate forestDefinition
+
+        match card.info with
+        | CardInfo.Spell (_, spellType) -> { card with info = CardInfo.Spell (displayName, spellType) }
+        | _ -> card
+
+    let setForestInFieldZone (state: GameState) (displayName: string) (position: SpellTrapPosition) : GameState =
+        let spell = instantiateForest displayName
+        let player = state.ActivePlayer
+        let zones = state.Zones.[player]
+
+        let fieldSpellTrap = {
+            Card = spell
+            Position = position
+            SetOnTurn = Some state.TurnNumber
+        }
+
+        { state with
+            Zones =
+                state.Zones
+                |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+
+    let addForestToHand (state: GameState) (displayName: string) : GameState =
+        let spell = instantiateForest displayName
+        let player = state.ActivePlayer
+        let zones = state.Zones.[player]
+
+        { state with
+            Zones =
+                state.Zones
+                |> Map.add player { zones with Hand = spell :: zones.Hand } }
+
+[<Property(MaxTest = 100)>]
+let ``SentToGraveyard removes exactly one field occupant`` (seed: int) =
+    let state =
+        Helpers.createSeededGame seed
+        |> Helpers.setForestInFieldZone "OldField" FaceUp
+        |> Helpers.addForestToHand "NewField"
+
+    let player = state.ActivePlayer
+    let zones = state.Zones.[player]
+    let oldCardId = zones.FieldZone.Value.Card.id
+    let beforeCount = Helpers.zoneCardCount zones
+    let newCardId = state.Zones.[player].Hand |> List.head |> fun card -> card.id
+
+    let afterState = Helpers.applyListedAction state (SetSpellTrap newCardId)
+
+    let afterZones = afterState.Zones.[player]
+    let afterCount = Helpers.zoneCardCount afterZones
+
+    Assert.Equal(beforeCount, afterCount)
+    Assert.True(afterZones.FieldZone.Value.Card.id = newCardId)
+    Assert.True(afterZones.Graveyard |> List.exists (fun card -> card.id = oldCardId))
+
+    true
 
 [<Property(MaxTest = 200)>]
 let ``every listed action is applicable`` (seed: int) =
@@ -112,3 +191,17 @@ let ``random duel always terminates`` (seed: int) =
 let ``legal action sequences never throw`` (seed: int) =
     let _ = Helpers.walkFirstLegal (Helpers.createSeededGame seed) 60
     true
+
+[<Property(MaxTest = 200)>]
+let ``monsterStats never returns negative values`` (attack, defense, attackModifier, defenseModifier) =
+    let attack = abs attack % 10000
+    let defense = abs defense % 10000
+    let attackModifier = attackModifier % 4000 - 2000
+    let defenseModifier = defenseModifier % 4000 - 2000
+
+    let monster =
+        Helpers.buildMonsterWithModifiers attack defense attackModifier defenseModifier
+
+    let effectiveAttack, effectiveDefense = GameQueries.monsterStats monster
+
+    effectiveAttack >= 0 && effectiveDefense >= 0

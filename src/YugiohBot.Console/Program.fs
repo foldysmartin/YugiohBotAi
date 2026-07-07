@@ -57,10 +57,8 @@ let productionIo : ConsoleIO =
       Write = fun text -> Console.Write text
       WriteLine = fun line -> Console.WriteLine line }
 
-[<EntryPoint>]
-let main _argv =
+let private runStandardDuel (io: ConsoleIO) =
     let rng = Random ()
-    let io = productionIo
 
     let p1DeckResult = buildDeck rng
     let p2DeckResult = buildDeck rng
@@ -97,3 +95,18 @@ let main _argv =
             match finalState.GameOver with
             | Some _ -> 0
             | None -> 1
+
+let isSpellDemo (argv: string array) =
+    argv
+    |> Array.exists (fun argument ->
+        let normalized = argument.Trim().ToLowerInvariant()
+        normalized = "spell-demo" || normalized = "--spell-demo")
+
+[<EntryPoint>]
+let main argv =
+    let io = productionIo
+
+    if isSpellDemo argv then
+        SpellDemo.run io
+    else
+        runStandardDuel io
