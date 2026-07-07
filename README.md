@@ -16,17 +16,6 @@ F# Yu-Gi-Oh duel engine developed as a test project for AI
 
 Library public APIs live in each project's `*.Public.fs` files. Internal implementation modules are not referenced across project boundaries.
 
-## Public actions
-
-| Action | Phase |
-|--------|-------|
-| `NormalSummon` / `SetMonster` | Main Phase |
-| `FlipMonster` / `ChangePosition` | Main Phase |
-| `EnterBattlePhase` | Main Phase (turn 2+) |
-| `EnterMainPhase2` | Battle Phase |
-| `EnterEndPhase` | Main Phase or Battle Phase |
-| `Attack` | Battle Phase |
-
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (`dotnet --version` should report 10.x)
