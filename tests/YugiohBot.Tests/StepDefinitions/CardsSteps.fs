@@ -88,6 +88,14 @@ type CardsSteps() =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "BlueMedicine"))
 
     [<When>]
+    member _.``Mooyan Curry is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "MooyanCurry"))
+
+    [<When>]
+    member _.``Machine Conversion Factory is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "MachineConversionFactory"))
+
+    [<When>]
     member _.``Forest is instantiated from the catalog`` () =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "Forest"))
 
@@ -145,6 +153,14 @@ type CardsSteps() =
         | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
 
     [<Then>]
+    member _.``card definition "(.*)" is an equip spell named "(.*)"`` (key, expectedName) =
+        match findDefinition key with
+        | CardDefinition.Spell spell ->
+            Assert.Equal(Equip, spell.SpellType)
+            Assert.Equal(expectedName, spell.Name)
+        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+
+    [<Then>]
     member _.``the instantiated card is a normal spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->
@@ -160,6 +176,15 @@ type CardsSteps() =
             match card.info with
             | CardInfo.Spell (name, Field) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated field spell"
+        | None -> failwith "No instantiated card in context"
+
+    [<Then>]
+    member _.``the instantiated card is an equip spell named "(.*)"`` (expectedName) =
+        match instantiatedCard with
+        | Some card ->
+            match card.info with
+            | CardInfo.Spell (name, Equip) -> Assert.Equal(expectedName, name)
+            | _ -> failwith "Expected instantiated equip spell"
         | None -> failwith "No instantiated card in context"
 
     [<Then>]

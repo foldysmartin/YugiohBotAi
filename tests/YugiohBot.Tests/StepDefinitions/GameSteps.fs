@@ -331,6 +331,126 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterWithModifiers
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (int attackModifier)
+                    (int defenseModifier)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up Machine monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    6
+                    Machine
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up Machine monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
+        let current = requireState ()
+        let card = monsterCardWithType name (int atk) (int def) 6 Machine
+        registerCard name card.id
+
+        let fieldMonster = {
+            Card = card
+            Position = FaceUpAttack
+            SummonedOnTurn = current.TurnNumber - 1
+            PositionChangedOnTurn = None
+            AttackedOnTurn = None
+            AttackModifier = int attackModifier
+            DefenseModifier = int defenseModifier
+        }
+
+        let zones = current.Zones.[current.ActivePlayer]
+
+        let updatedMonsterZones =
+            zones.MonsterZones
+            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+
+        state <-
+            Some {
+                current with
+                    Zones =
+                        current.Zones
+                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+            }
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up Machine monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    6
+                    Machine
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-up equip "(.*)" equipped to "(.*)"`` (playerName, equipName, monsterName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceUpEquipInFieldZoneEquippedTo
+                    current
+                    player
+                    equipName
+                    monsterName
+            )
+
+    [<When>]
+    member _.``the active player equips to "(.*)"`` (monsterName) =
+        let monsterCardId = lookupCardId monsterName
+        applyActionExpectOk (SelectEquipTarget monsterCardId)
+
+    [<Then>]
+    member _.``"(.*)" is equipped to "(.*)"`` (equipName, monsterName) =
+        Assert.True(isEquippedTo (requireState ()) equipName monsterName)
+
+    [<Then>]
+    member _.``pending equip target selection is required`` () =
+        Assert.True(pendingResolutionHasChoices (requireState ()))
+
+    [<Given>]
+    [<When>]
     member _.``zone (.*) already has a face-up attack beast monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
 
@@ -883,7 +1003,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player has spell "(.*)" in hand`` (name) =
         let current = requireState ()
-        let card = blueMedicineCard name
+        let card = spellCardForHand name
         state <- Some (addSpellToHand current current.ActivePlayer card)
 
     [<Given>]
@@ -1075,6 +1195,15 @@ type GameSteps() =
     [<Then>]
     member _.``no pending zone selection is required`` () =
         Assert.False(pendingResolutionHasChoices (requireState ()))
+
+    [<When>]
+    member _.``the active player selects player (.*)`` (playerName) =
+        let player = parsePlayer playerName
+        applyActionExpectOk (SelectPlayer player)
+
+    [<Then>]
+    member _.``pending player selection is required`` () =
+        Assert.True(pendingResolutionHasChoices (requireState ()))
 
     [<Then>]
     member _.``Activate is not available for "(.*)"`` (name) =
@@ -1569,6 +1698,7 @@ type GameSteps() =
             )
 
     [<Given>]
+    [<When>]
     member _.``it is player (.*)'s turn in Battle Phase on turn (.*)`` (playerName, turnNumber) =
         let current = requireState ()
         let player = parsePlayer playerName

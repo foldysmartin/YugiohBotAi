@@ -287,8 +287,28 @@ let catalogCard (key: string) (displayName: string) : Card =
 let blueMedicineCard (name: string) : Card =
     catalogCard "BlueMedicine" name
 
+let mooyanCurryCard (name: string) : Card =
+    catalogCard "MooyanCurry" name
+
+let machineConversionFactoryCard (name: string) : Card =
+    catalogCard "MachineConversionFactory" name
+
 let forestCard (name: string) : Card =
     catalogCard "Forest" name
+
+let private findSpellCatalogKey (name: string) : string option =
+    Cards.all
+    |> List.tryPick (function
+        | CardDefinition.Spell spell when spell.Key = name || spell.Name = name -> Some spell.Key
+        | _ -> None)
+
+let spellCardForHand (name: string) : Card =
+    match findSpellCatalogKey name with
+    | Some key -> catalogCard key name
+    | None ->
+        match name with
+        | "BlueMed" -> blueMedicineCard name
+        | _ -> failwith $"Unknown spell name for hand: {name}"
 
 let normalSpellCard (name: string) : Card =
     blueMedicineCard name
@@ -363,6 +383,42 @@ let hasTributeChoice (state: GameState) (cardId: CardId) =
 let hasSelectZoneChoice (state: GameState) (zoneIndex: int) =
     actions state |> List.contains (SelectZone zoneIndex)
 
+let hasSelectPlayerChoice (state: GameState) (player: PlayerId) =
+    actions state |> List.contains (SelectPlayer player)
+
+let hasSelectEquipTargetChoice (state: GameState) (monsterName: string) =
+    let monsterCardId = lookupCardId monsterName
+    actions state |> List.contains (SelectEquipTarget monsterCardId)
+
+let isEquippedTo (state: GameState) (equipName: string) (monsterName: string) =
+    let equipCardId = lookupCardId equipName
+    let monsterCardId = lookupCardId monsterName
+
+    match GameQueries.equippedTo state equipCardId with
+    | Some equippedMonsterId -> equippedMonsterId = monsterCardId
+    | None -> false
+
+let placeFaceUpEquipInFieldZoneEquippedTo
+    (state: GameState)
+    (player: PlayerId)
+    (equipName: string)
+    (monsterName: string)
+    : GameState =
+    let card = machineConversionFactoryCard equipName
+    let monsterCardId = lookupCardId monsterName
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = FaceUp
+        SetOnTurn = None
+        EquippedTo = Some monsterCardId
+    }
+
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+
 let hasNoSummonOrSetStartersForCard (state: GameState) (card: Card) =
     actions state
     |> List.forall (function
@@ -433,6 +489,7 @@ let placeSpellTrapInZone
         Card = card
         Position = position
         SetOnTurn = Some state.TurnNumber
+        EquippedTo = None
     }
 
     let zones = state.Zones.[player]
@@ -458,6 +515,7 @@ let placeFieldSpell
         Card = card
         Position = position
         SetOnTurn = Some state.TurnNumber
+        EquippedTo = None
     }
 
     let zones = state.Zones.[player]

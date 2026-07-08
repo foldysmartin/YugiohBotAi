@@ -71,3 +71,11 @@ let ``Blue Medicine`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SpellTiming.feature")>]
 let ``Spell Timing`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MooyanCurry.feature")>]
+let ``Mooyan Curry`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MachineConversionFactory.feature")>]
+let ``Machine Conversion Factory`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

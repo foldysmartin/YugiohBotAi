@@ -27,17 +27,29 @@ module internal Display =
         | FaceUpDefense -> "Face-Up Defense"
         | FaceDownDefense -> "Face-Down Defense"
 
-    let private formatSpellTrapLine (zoneIndex: int) (spellTrap: FieldSpellTrap) : string =
+    let private formatSpellTrapLine (state: GameState) (zoneIndex: int) (spellTrap: FieldSpellTrap) : string =
+        let equippedSuffix =
+            match spellTrap.EquippedTo with
+            | None -> ""
+            | Some monsterCardId ->
+                match GameQueries.findFieldMonsterByCardId state monsterCardId with
+                | Some (_, monsterZoneIndex, fieldMonster) ->
+                    match fieldMonster.Card.info with
+                    | CardInfo.Monster (name, _, _, _, _) -> $" → \"{name}\" (zone {monsterZoneIndex})"
+                    | _ -> ""
+                | None -> ""
+
         match spellTrap.Card.info with
         | CardInfo.Spell (name, spellType) ->
             let spellTypeLabel =
                 match spellType with
                 | Normal -> "Normal Spell"
                 | Field -> "Field Spell"
+                | Equip -> "Equip Spell"
 
-            $"  [{zoneIndex}] \"{name}\" ({spellTypeLabel}, {spellTrapPositionLabel spellTrap.Position})"
+            $"  [{zoneIndex}] \"{name}\" ({spellTypeLabel}, {spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
         | CardInfo.Monster (name, _, _, _, _) ->
-            $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
+            $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
 
     let private formatFieldZoneLine (spellTrap: FieldSpellTrap) : string =
         match spellTrap.Card.info with
@@ -46,11 +58,11 @@ module internal Display =
         | CardInfo.Monster (name, _, _, _, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
 
-    let private formatSpellTrapZones (zones: PlayerZones) : string list =
+    let private formatSpellTrapZones (state: GameState) (zones: PlayerZones) : string list =
         [ 0 .. 4 ]
         |> List.map (fun zoneIndex ->
             match zones.SpellTrapZones.[zoneIndex] with
-            | Some spellTrap -> formatSpellTrapLine zoneIndex spellTrap
+            | Some spellTrap -> formatSpellTrapLine state zoneIndex spellTrap
             | None -> $"  [{zoneIndex}] (empty)")
 
     let private formatFieldZone (zones: PlayerZones) : string list =
@@ -94,6 +106,7 @@ module internal Display =
                     match spellType with
                     | Normal -> "Normal Spell"
                     | Field -> "Field Spell"
+                    | Equip -> "Equip Spell"
 
                 $"  - \"{name}\" ({spellTypeLabel})")
 
@@ -141,10 +154,10 @@ module internal Display =
               yield! formatMonsterZones opponentZones
               ""
               "Your spell/trap zones (zones 0-4):"
-              yield! formatSpellTrapZones humanZones
+              yield! formatSpellTrapZones state humanZones
               ""
               "Opponent spell/trap zones (zones 0-4):"
-              yield! formatSpellTrapZones opponentZones
+              yield! formatSpellTrapZones state opponentZones
               ""
               "Your field zone:"
               yield! formatFieldZone humanZones

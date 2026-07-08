@@ -14,7 +14,7 @@ module internal SpellCards =
             | OnField (player, (SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
             | InHand player when player = GameQueries.playerTurn state ->
                 match card.info with
-                | CardInfo.Spell (_, Normal) ->
+                | CardInfo.Spell (_, Normal) | CardInfo.Spell (_, Equip) ->
                     GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
                     |> List.isEmpty
                     |> not
@@ -27,7 +27,7 @@ module internal SpellCards =
             false
         else
             match card.info with
-            | CardInfo.Spell (_, Normal) ->
+            | CardInfo.Spell (_, Normal) | CardInfo.Spell (_, Equip) ->
                 GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
                 |> List.isEmpty
                 |> not

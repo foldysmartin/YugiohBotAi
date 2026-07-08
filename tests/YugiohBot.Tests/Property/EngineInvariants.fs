@@ -104,6 +104,7 @@ module private Helpers =
             Card = spell
             Position = position
             SetOnTurn = Some state.TurnNumber
+            EquippedTo = None
         }
 
         { state with

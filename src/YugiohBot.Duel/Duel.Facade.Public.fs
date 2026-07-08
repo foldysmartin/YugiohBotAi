@@ -23,3 +23,6 @@ module GameQueries =
     let allSpellTrapZonesEmpty = GameQueriesImpl.allSpellTrapZonesEmpty
     let isFieldZoneEmpty = GameQueriesImpl.isFieldZoneEmpty
     let monsterStats = GameQueriesImpl.monsterStats
+    let findFieldMonsterByCardId = GameQueriesImpl.findFieldMonsterByCardId
+    let equippedTo = GameQueriesImpl.equippedTo
+    let equipsOnMonster = GameQueriesImpl.equipsOnMonster

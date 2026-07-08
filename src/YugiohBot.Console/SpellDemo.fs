@@ -23,10 +23,10 @@ module SpellDemo =
           Graveyard = []
           NormalSummonOnTurn = None }
 
-    let private makeFieldMonster (card: Card) (position: Position) (turn: int) : FieldMonster =
+    let private makeFieldMonster (card: Card) (position: Position) (summonedOnTurn: int) : FieldMonster =
         { Card = card
           Position = position
-          SummonedOnTurn = turn
+          SummonedOnTurn = summonedOnTurn
           PositionChangedOnTurn = None
           AttackedOnTurn = None
           AttackModifier = 0
@@ -39,22 +39,30 @@ module SpellDemo =
 
         { zones with MonsterZones = updated }
 
-    /// Main Phase 1, Player 1's turn — hand has Blue Medicine and Forest; field has eligible and ineligible monsters.
+    /// Main Phase 1, Player 1's turn — hand has all practice spells; field has Forest- and Machine-type targets.
     let buildInitialState () : GameState =
         let blueMedicine = catalogCard "BlueMedicine"
         let forest = catalogCard "Forest"
+        let mooyanCurry = catalogCard "MooyanCurry"
+        let machineConversionFactory = catalogCard "MachineConversionFactory"
         let beaverWarrior = catalogCard "BeaverWarrior"
+        let pendulumMachineOwn = catalogCard "PendulumMachine"
+        let pendulumMachineOpponent = catalogCard "PendulumMachine"
         let judgeMan = catalogCard "JudgeMan"
         let killerNeedle = catalogCard "KillerNeedle"
 
         let player1Zones =
-            emptyPlayerZones (fillerDeck 37) [ blueMedicine; forest ]
-            |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 1)
+            emptyPlayerZones
+                (fillerDeck 36)
+                [ blueMedicine; forest; mooyanCurry; machineConversionFactory ]
+            |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 1 (makeFieldMonster pendulumMachineOwn FaceUpAttack 0)
 
         let player2Zones =
             emptyPlayerZones (fillerDeck 40) []
-            |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 1)
-            |> fun zones -> placeMonster zones 1 (makeFieldMonster killerNeedle FaceUpAttack 1)
+            |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
+            |> fun zones -> placeMonster zones 1 (makeFieldMonster killerNeedle FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 2 (makeFieldMonster pendulumMachineOpponent FaceUpAttack 0)
 
         {
             PlayerTurn = Player1
@@ -69,18 +77,30 @@ module SpellDemo =
         }
 
     let private printIntro (io: ConsoleIO) =
-        io.WriteLine "=== Spell card practice (Blue Medicine & Forest) ==="
+        io.WriteLine "=== Spell card practice ==="
         io.WriteLine ""
         io.WriteLine "You are Player 1 in Main Phase 1."
         io.WriteLine ""
-        io.WriteLine "Hand: Blue Medicine (Normal Spell), Forest (Field Spell)"
-        io.WriteLine "Your field: Beaver Warrior zone 0 (Beast-Warrior — Forest eligible)"
-        io.WriteLine "Opponent: Judge Man zone 0 (Warrior — not eligible), Killer Needle zone 1 (Insect — eligible)"
+        io.WriteLine "Hand:"
+        io.WriteLine "  • Blue Medicine (Normal) — gain 400 LP"
+        io.WriteLine "  • Mooyan Curry (Normal) — choose a player to gain 200 LP"
+        io.WriteLine "  • Forest (Field) — +200 ATK/DEF on Insect / Beast / Plant / Beast-Warrior"
+        io.WriteLine "  • Machine Conversion Factory (Equip) — +300 ATK/DEF on a face-up Machine"
+        io.WriteLine ""
+        io.WriteLine "Your field:"
+        io.WriteLine "  • Zone 0: Beaver Warrior (Beast-Warrior — Forest eligible)"
+        io.WriteLine "  • Zone 1: Pendulum Machine (Machine — equip target)"
+        io.WriteLine ""
+        io.WriteLine "Opponent field:"
+        io.WriteLine "  • Zone 0: Judge Man (Warrior — not eligible for Forest or Factory)"
+        io.WriteLine "  • Zone 1: Killer Needle (Insect — Forest eligible)"
+        io.WriteLine "  • Zone 2: Pendulum Machine (Machine — equip target on either side)"
         io.WriteLine ""
         io.WriteLine "Try:"
-        io.WriteLine "  • Activate Blue Medicine — gain 400 LP, card goes to graveyard"
-        io.WriteLine "  • Set / Activate Forest — +200 ATK/DEF on eligible monsters (watch effective stats)"
-        io.WriteLine "  • Enter Battle Phase after Forest to see buffed damage"
+        io.WriteLine "  • Activate Blue Medicine or Mooyan Curry (Mooyan prompts for player 1 or 2)"
+        io.WriteLine "  • Set / Activate Forest — watch eligible monsters gain +200 ATK/DEF"
+        io.WriteLine "  • Activate Machine Conversion Factory — pick a Machine, then check buffed stats"
+        io.WriteLine "  • Enter Battle Phase after buffs to see damage use effective ATK"
         io.WriteLine ""
         io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."
         io.WriteLine ""

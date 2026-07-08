@@ -33,6 +33,8 @@
     <EmbeddedResource Include="Features\Forest.feature" />
     <EmbeddedResource Include="Features\BlueMedicine.feature" />
     <EmbeddedResource Include="Features\SpellTiming.feature" />
+    <EmbeddedResource Include="Features\MooyanCurry.feature" />
+    <EmbeddedResource Include="Features\MachineConversionFactory.feature" />
   </ItemGroup>
 
   <ItemGroup>

@@ -109,6 +109,14 @@ module internal ActionLabels =
         | SelectSpellTrapZone zoneIndex ->
             $"Select spell/trap zone {zoneIndex}"
 
+        | SelectPlayer player ->
+            match player with
+            | Player1 -> "Heal player 1 (+200 LP)"
+            | Player2 -> "Heal player 2 (+200 LP)"
+
+        | SelectEquipTarget cardId ->
+            $"Equip to card {shortCardId cardId}"
+
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
         match action with
         | NormalSummon handCardId ->
@@ -153,3 +161,20 @@ module internal ActionLabels =
 
         | SelectSpellTrapZone zoneIndex ->
             $"Select spell/trap zone {zoneIndex}"
+
+        | SelectPlayer player ->
+            if player = humanPlayer then
+                "Heal yourself (+200 LP)"
+            else
+                "Heal opponent (+200 LP)"
+
+        | SelectEquipTarget cardId ->
+            match GameQueries.findFieldMonsterByCardId state cardId with
+            | Some (owner, zoneIndex, fieldMonster) ->
+                match fieldMonster.Card.info with
+                | CardInfo.Monster (name, _, _, _, _) ->
+                    $"Equip to {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
+                | CardInfo.Spell (name, _) ->
+                    $"Equip to {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
+            | None ->
+                $"Equip to card {shortCardId cardId}"

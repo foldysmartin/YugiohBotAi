@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 22 definitions
+Scenario: Card pool contains exactly 24 definitions
 
-    Then the card pool contains 22 definitions
+    Then the card pool contains 24 definitions
 
 
 
@@ -23,6 +23,18 @@ Scenario: Skull Servant has Zombie monster type
 Scenario: Blue Medicine is a normal spell in the pool
 
     Then card definition "BlueMedicine" is a normal spell named "Blue Medicine"
+
+
+
+Scenario: Mooyan Curry is a normal spell in the pool
+
+    Then card definition "MooyanCurry" is a normal spell named "Mooyan Curry"
+
+
+
+Scenario: Machine Conversion Factory is an equip spell in the pool
+
+    Then card definition "MachineConversionFactory" is an equip spell named "Machine Conversion Factory"
 
 
 
@@ -89,6 +101,22 @@ Scenario: Instantiated Blue Medicine is a normal spell
     When Blue Medicine is instantiated from the catalog
 
     Then the instantiated card is a normal spell named "Blue Medicine"
+
+
+
+Scenario: Instantiated Mooyan Curry is a normal spell
+
+    When Mooyan Curry is instantiated from the catalog
+
+    Then the instantiated card is a normal spell named "Mooyan Curry"
+
+
+
+Scenario: Instantiated Machine Conversion Factory is an equip spell
+
+    When Machine Conversion Factory is instantiated from the catalog
+
+    Then the instantiated card is an equip spell named "Machine Conversion Factory"
 
 
 

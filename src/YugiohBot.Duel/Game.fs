@@ -153,12 +153,14 @@ module internal Game =
         Card = card
         Position = FaceDown
         SetOnTurn = Some turnNumber
+        EquippedTo = None
     }
 
-    let private fieldSpellTrapFaceUp (card: Card) (setOnTurn: int option) = {
+    let private fieldSpellTrapFaceUp (card: Card) (setOnTurn: int option) (equippedTo: CardId option) = {
         Card = card
         Position = FaceUp
         SetOnTurn = setOnTurn
+        EquippedTo = equippedTo
     }
 
     let private removeCardFromHand (zones: PlayerZones) (cardId: CardId) =
@@ -178,6 +180,7 @@ module internal Game =
             Card = card
             Position = position
             SetOnTurn = setOnTurn
+            EquippedTo = None
         }
 
         let updatedSpellTrapZones =
@@ -204,6 +207,7 @@ module internal Game =
             Card = card
             Position = position
             SetOnTurn = setOnTurn
+            EquippedTo = None
         }
 
         let updatedZones = {
@@ -448,6 +452,33 @@ module internal Game =
             updateMonsterModifier state cardId (fun monster ->
                 { monster with DefenseModifier = monster.DefenseModifier - amount })
 
+        | Equipped (equipCardId, monsterCardId) ->
+            state.Zones
+            |> Map.toList
+            |> List.tryPick (fun (player, zones) ->
+                zones.SpellTrapZones
+                |> List.mapi (fun index spellTrap ->
+                    match spellTrap with
+                    | Some fieldSpellTrap when fieldSpellTrap.Card.id = equipCardId ->
+                        Some (player, index, fieldSpellTrap)
+                    | _ -> None)
+                |> List.tryPick id)
+            |> function
+            | None -> state
+            | Some (player, zoneIndex, fieldSpellTrap) ->
+                let zones = state.Zones.[player]
+
+                let updatedSpellTrap = { fieldSpellTrap with EquippedTo = Some monsterCardId }
+
+                let updatedSpellTrapZones =
+                    zones.SpellTrapZones
+                    |> List.mapi (fun index existing -> if index = zoneIndex then Some updatedSpellTrap else existing)
+
+                { state with
+                    Zones =
+                        state.Zones
+                        |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
         | SpellTrapSet (cardId, zoneIndex) ->
             let player = state.ActivePlayer
             let zones = state.Zones.[player]
@@ -492,7 +523,7 @@ module internal Game =
                 | Some spellTrap ->
                     let zones = state.Zones.[player]
 
-                    let updatedSpellTrap = fieldSpellTrapFaceUp spellTrap.Card None
+                    let updatedSpellTrap = fieldSpellTrapFaceUp spellTrap.Card None spellTrap.EquippedTo
 
                     let updatedSpellTrapZones =
                         zones.SpellTrapZones
@@ -507,7 +538,7 @@ module internal Game =
                 | None -> state
                 | Some fieldSpell ->
                     let zones = state.Zones.[player]
-                    let updatedFieldSpell = fieldSpellTrapFaceUp fieldSpell.Card None
+                    let updatedFieldSpell = fieldSpellTrapFaceUp fieldSpell.Card None fieldSpell.EquippedTo
 
                     { state with
                         Zones =
@@ -589,7 +620,7 @@ module internal Game =
     let private prepareActivateFromHand (state: GameState) (card: Card) : Result<GameState, GameError> =
         match spellTypeOf card with
         | None -> Error (NotASpell card.id)
-        | Some Normal ->
+        | Some Normal | Some Equip ->
             let zones = getPlayerTurnZones state
             let emptyZones = emptySpellTrapZoneIndices zones
 
@@ -1068,6 +1099,8 @@ module internal Game =
             if not (List.contains action pending.choices) then
                 match action with
                 | PlaceDeckCard cardId -> Error (InvalidPlacedOnDeckTop cardId)
+                | SelectEquipTarget cardId -> Error (InvalidEquipTarget cardId)
+                | SelectPlayer _ -> Error (ActionNotAvailable action)
                 | _ -> Error (ActionNotAvailable action)
             else
                 pending.continueWith action
@@ -1154,6 +1187,10 @@ module internal Game =
                 | _ -> Error (ActionNotAvailable action)
             | PlaceDeckCard cardId ->
                 Error (ActionNotAvailable (PlaceDeckCard cardId))
+            | SelectPlayer player ->
+                Error (ActionNotAvailable (SelectPlayer player))
+            | SelectEquipTarget cardId ->
+                Error (ActionNotAvailable (SelectEquipTarget cardId))
             | Attack (attackerZone, target) ->
                 resolveAttack state attackerZone target
             | SetSpellTrap handCardId ->
@@ -1170,7 +1207,7 @@ module internal Game =
                         else
                             match spellTypeOf handCard with
                             | None -> Error (NotASpell handCardId)
-                            | Some Normal ->
+                            | Some Normal | Some Equip ->
                                 let emptyZones = emptySpellTrapZoneIndices zones
                                 resolveSetNormalSpellTrap handCard.id emptyZones
                                 |> handleCardApplyResult state

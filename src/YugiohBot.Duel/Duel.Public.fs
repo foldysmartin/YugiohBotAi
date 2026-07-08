@@ -27,6 +27,7 @@ type MonsterType =
 type SpellType =
     | Normal
     | Field
+    | Equip
 
 type SpellTrapPosition =
     | FaceDown
@@ -88,6 +89,8 @@ type GameAction =
     | SetSpellTrap of handCardId: CardId
     | Activate of cardId: CardId
     | SelectSpellTrapZone of zoneIndex: int
+    | SelectPlayer of player: PlayerId
+    | SelectEquipTarget of cardId: CardId
 
 type GameEvent =
     | Tributed of cardId: CardId
@@ -109,6 +112,7 @@ type GameEvent =
     | AttackDecreased of cardId: CardId * amount: int
     | DefenseIncreased of cardId: CardId * amount: int
     | DefenseDecreased of cardId: CardId * amount: int
+    | Equipped of equipCardId: CardId * monsterCardId: CardId
 
 type Events = GameEvent list
 
@@ -143,6 +147,7 @@ type GameError =
     | SpellTrapZoneEmpty of zoneIndex: int
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
+    | InvalidEquipTarget of cardId: CardId
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int
@@ -216,6 +221,7 @@ and [<NoEquality; NoComparison>] FieldSpellTrap = {
     Card: Card
     Position: SpellTrapPosition
     SetOnTurn: int option
+    EquippedTo: CardId option
 }
 
 and [<NoEquality; NoComparison>] FieldMonster = {

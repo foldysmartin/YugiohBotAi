@@ -64,6 +64,8 @@ module internal CardsData =
           monster "SkullServant" "Skull Servant" 300 200 1 Zombie
           monster "Swordstalker" "Swordstalker" 2000 1600 6 Warrior
           spell "BlueMedicine" "Blue Medicine" Normal
+          spell "MooyanCurry" "Mooyan Curry" Normal
+          spell "MachineConversionFactory" "Machine Conversion Factory" Equip
           spell "Forest" "Forest" Field ]
 
 module internal CardsLogic =
@@ -88,6 +90,8 @@ module internal CardsLogic =
         | Spell spell ->
             match spell.Key with
             | "BlueMedicine" -> CardEffects.blueMedicineCard ()
+            | "MooyanCurry" -> CardEffects.mooyanCurryCard ()
+            | "MachineConversionFactory" -> CardEffects.machineConversionFactoryCard ()
             | "Forest" -> CardEffects.forestCard ()
             | _ -> failwith $"Unknown spell definition key: {spell.Key}"
 

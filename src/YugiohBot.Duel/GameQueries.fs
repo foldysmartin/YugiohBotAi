@@ -113,3 +113,50 @@ module internal GameQueriesImpl =
                 |> Option.bind (fun fieldMonster ->
                     if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
             |> List.tryPick id)
+
+    let equippedTo (state: GameState) (equipCardId: CardId) : CardId option =
+        let fromSpellTrapZones =
+            state.Zones
+            |> Map.toList
+            |> List.tryPick (fun (_, zones) ->
+                zones.SpellTrapZones
+                |> List.choose id
+                |> List.tryFind (fun spellTrap ->
+                    spellTrap.Card.id = equipCardId && spellTrap.EquippedTo.IsSome)
+                |> Option.bind (fun spellTrap -> spellTrap.EquippedTo))
+
+        match fromSpellTrapZones with
+        | Some monsterCardId -> Some monsterCardId
+        | None ->
+            state.Zones
+            |> Map.toList
+            |> List.tryPick (fun (_, zones) ->
+                match zones.FieldZone with
+                | Some fieldSpell when fieldSpell.Card.id = equipCardId && fieldSpell.EquippedTo.IsSome ->
+                    fieldSpell.EquippedTo
+                | _ -> None)
+
+    let equipsOnMonster (state: GameState) (monsterCardId: CardId) : CardId list =
+        let fromSpellTrapZones =
+            state.Zones
+            |> Map.toList
+            |> List.collect (fun (_, zones) ->
+                zones.SpellTrapZones
+                |> List.choose (fun spellTrap ->
+                    spellTrap
+                    |> Option.bind (fun fieldSpellTrap ->
+                        match fieldSpellTrap.EquippedTo with
+                        | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                            Some fieldSpellTrap.Card.id
+                        | _ -> None)))
+
+        let fromFieldZone =
+            state.Zones
+            |> Map.toList
+            |> List.choose (fun (_, zones) ->
+                match zones.FieldZone with
+                | Some fieldSpell when fieldSpell.EquippedTo = Some monsterCardId ->
+                    Some fieldSpell.Card.id
+                | _ -> None)
+
+        fromSpellTrapZones @ fromFieldZone
