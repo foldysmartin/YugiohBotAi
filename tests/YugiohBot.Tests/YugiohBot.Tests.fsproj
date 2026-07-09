@@ -35,6 +35,11 @@
     <EmbeddedResource Include="Features\SpellTiming.feature" />
     <EmbeddedResource Include="Features\MooyanCurry.feature" />
     <EmbeddedResource Include="Features\MachineConversionFactory.feature" />
+    <EmbeddedResource Include="Features\Wasteland.feature" />
+    <EmbeddedResource Include="Features\PowerOfKaishin.feature" />
+    <EmbeddedResource Include="Features\RaiseBodyHeat.feature" />
+    <EmbeddedResource Include="Features\SilverBowAndArrow.feature" />
+    <EmbeddedResource Include="Features\SwordOfDarkDestruction.feature" />
   </ItemGroup>
 
   <ItemGroup>

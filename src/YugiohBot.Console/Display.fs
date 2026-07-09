@@ -35,7 +35,7 @@ module internal Display =
                 match GameQueries.findFieldMonsterByCardId state monsterCardId with
                 | Some (_, monsterZoneIndex, fieldMonster) ->
                     match fieldMonster.Card.info with
-                    | CardInfo.Monster (name, _, _, _, _) -> $" → \"{name}\" (zone {monsterZoneIndex})"
+                    | CardInfo.Monster (name, _, _, _, _, _) -> $" → \"{name}\" (zone {monsterZoneIndex})"
                     | _ -> ""
                 | None -> ""
 
@@ -48,14 +48,14 @@ module internal Display =
                 | Equip -> "Equip Spell"
 
             $"  [{zoneIndex}] \"{name}\" ({spellTypeLabel}, {spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
-        | CardInfo.Monster (name, _, _, _, _) ->
+        | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
 
     let private formatFieldZoneLine (spellTrap: FieldSpellTrap) : string =
         match spellTrap.Card.info with
         | CardInfo.Spell (name, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
-        | CardInfo.Monster (name, _, _, _, _) ->
+        | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
 
     let private formatSpellTrapZones (state: GameState) (zones: PlayerZones) : string list =
@@ -77,7 +77,7 @@ module internal Display =
         let effectiveAttack, effectiveDefense = monsterStats fieldMonster
 
         match fieldMonster.Card.info with
-        | CardInfo.Monster (name, baseAttack, baseDefense, _, _) ->
+        | CardInfo.Monster (name, baseAttack, baseDefense, _, _, _) ->
             let modifierSuffix =
                 if fieldMonster.AttackModifier <> 0 || fieldMonster.DefenseModifier <> 0 then
                     $" (base {baseAttack}/{baseDefense}, mod {formatSigned fieldMonster.AttackModifier}/{formatSigned fieldMonster.DefenseModifier})"
@@ -99,7 +99,7 @@ module internal Display =
         zones.Hand
         |> List.map (fun card ->
             match card.info with
-            | CardInfo.Monster (name, attack, defense, level, _) ->
+            | CardInfo.Monster (name, attack, defense, level, _, _) ->
                 $"  - \"{name}\" L{level} ATK {attack} / DEF {defense}"
             | CardInfo.Spell (name, spellType) ->
                 let spellTypeLabel =
@@ -117,13 +117,13 @@ module internal Display =
             cards
             |> List.map (fun card ->
                 match card.info with
-                | CardInfo.Monster (name, _, _, _, _) -> $"\"{name}\""
+                | CardInfo.Monster (name, _, _, _, _, _) -> $"\"{name}\""
                 | CardInfo.Spell (name, _) -> $"\"{name}\"")
             |> String.concat ", "
 
     let private cardDisplayName (card: Card) : string =
         match card.info with
-        | CardInfo.Monster (name, _, _, _, _) -> name
+        | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) -> name
 
     let private formatLookedCards (humanPlayer: PlayerId) (state: GameState) : string list =

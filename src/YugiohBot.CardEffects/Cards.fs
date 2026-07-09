@@ -4,7 +4,7 @@ module internal Cards =
 
     open YugiohBot.Duel
 
-    let monsterCard name attack defense level (monsterType: MonsterType) : Card =
+    let monsterCard name attack defense level (monsterType: MonsterType) (attribute: Attribute) : Card =
         let resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
 
         let cardRef = ref Unchecked.defaultof<Card>
@@ -12,7 +12,7 @@ module internal Cards =
         cardRef :=
             {
                 id = System.Guid.NewGuid()
-                info = CardInfo.Monster (name, attack, defense, level, monsterType)
+                info = CardInfo.Monster (name, attack, defense, level, monsterType, attribute)
                 canNormalSummon = fun state -> Summon.canNormalSummon state !cardRef
                 canNormalSet = fun state -> Summon.canNormalSet state !cardRef
                 canFlipSummon = fun state -> Position.canFlipSummon state !cardRef
@@ -27,7 +27,7 @@ module internal Cards =
                 resolveFlip = resolveFlip
                 activate = fun _ -> Error (NotASpell (!cardRef).id)
                 destroy = fun _ -> ActionResolution.Resolved [ SentToGraveyard (!cardRef).id ]
-                continuousEffect = fun _ -> ActionResolution.Resolved []
+                continuousEffect = fun _ _ -> ActionResolution.Resolved []
             }
 
         !cardRef

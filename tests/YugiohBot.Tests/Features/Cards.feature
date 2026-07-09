@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 24 definitions
+Scenario: Card pool contains exactly 31 definitions
 
-    Then the card pool contains 24 definitions
+    Then the card pool contains 31 definitions
 
 
 
@@ -17,6 +17,24 @@ Scenario: Skull Servant has official stats
 Scenario: Skull Servant has Zombie monster type
 
     Then card definition "SkullServant" has monster type Zombie
+
+
+
+Scenario: Skull Servant has Dark attribute
+
+    Then card definition "SkullServant" has attribute Dark
+
+
+
+Scenario: Mystical Elf has Light attribute
+
+    Then card definition "MysticalElf" has attribute Light
+
+
+
+Scenario: Killer Needle has Wind attribute
+
+    Then card definition "KillerNeedle" has attribute Wind
 
 
 
@@ -41,6 +59,72 @@ Scenario: Machine Conversion Factory is an equip spell in the pool
 Scenario: Forest is a field spell in the pool
 
     Then card definition "Forest" is a field spell named "Forest"
+
+
+
+Scenario: Wasteland is a field spell in the pool
+
+    Then card definition "Wasteland" is a field spell named "Wasteland"
+
+
+
+Scenario: Seven Colored Fish has official stats
+
+    Then card definition "SevenColoredFish" has level 4 attack 1800 defense 800
+
+
+
+Scenario: Seven Colored Fish has Aqua monster type
+
+    Then card definition "SevenColoredFish" has monster type Aqua
+
+
+
+Scenario: Seven Colored Fish has Water attribute
+
+    Then card definition "SevenColoredFish" has attribute Water
+
+
+
+Scenario: Dark Elf has official stats
+
+    Then card definition "DarkElf" has level 5 attack 2000 defense 1500
+
+
+
+Scenario: Dark Elf has Fairy monster type
+
+    Then card definition "DarkElf" has monster type Fairy
+
+
+
+Scenario: Dark Elf has Light attribute
+
+    Then card definition "DarkElf" has attribute Light
+
+
+
+Scenario: Power of Kaishin is an equip spell in the pool
+
+    Then card definition "PowerOfKaishin" is an equip spell named "Power of Kaishin"
+
+
+
+Scenario: Raise Body Heat is an equip spell in the pool
+
+    Then card definition "RaiseBodyHeat" is an equip spell named "Raise Body Heat"
+
+
+
+Scenario: Silver Bow and Arrow is an equip spell in the pool
+
+    Then card definition "SilverBowAndArrow" is an equip spell named "Silver Bow and Arrow"
+
+
+
+Scenario: Sword of Dark Destruction is an equip spell in the pool
+
+    Then card definition "SwordOfDarkDestruction" is an equip spell named "Sword of Dark Destruction"
 
 
 
@@ -125,6 +209,62 @@ Scenario: Instantiated Forest is a field spell
     When Forest is instantiated from the catalog
 
     Then the instantiated card is a field spell named "Forest"
+
+
+
+Scenario: Instantiated Wasteland is a field spell
+
+    When Wasteland is instantiated from the catalog
+
+    Then the instantiated card is a field spell named "Wasteland"
+
+
+
+Scenario: Instantiated Seven Colored Fish is an Aqua monster
+
+    When Seven Colored Fish is instantiated from the catalog
+
+    Then the instantiated card is a monster named "7 Colored Fish" with type Aqua and attribute Water
+
+
+
+Scenario: Instantiated Dark Elf is a Fairy monster
+
+    When Dark Elf is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Dark Elf" with type Fairy and attribute Light
+
+
+
+Scenario: Instantiated Power of Kaishin is an equip spell
+
+    When Power of Kaishin is instantiated from the catalog
+
+    Then the instantiated card is an equip spell named "Power of Kaishin"
+
+
+
+Scenario: Instantiated Raise Body Heat is an equip spell
+
+    When Raise Body Heat is instantiated from the catalog
+
+    Then the instantiated card is an equip spell named "Raise Body Heat"
+
+
+
+Scenario: Instantiated Silver Bow and Arrow is an equip spell
+
+    When Silver Bow and Arrow is instantiated from the catalog
+
+    Then the instantiated card is an equip spell named "Silver Bow and Arrow"
+
+
+
+Scenario: Instantiated Sword of Dark Destruction is an equip spell
+
+    When Sword of Dark Destruction is instantiated from the catalog
+
+    Then the instantiated card is an equip spell named "Sword of Dark Destruction"
 
 
 

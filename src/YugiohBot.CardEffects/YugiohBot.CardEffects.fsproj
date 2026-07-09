@@ -1,27 +1,59 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+
+
   <PropertyGroup>
+
     <TargetFramework>net10.0</TargetFramework>
+
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="FieldLookup.fs" />
-    <Compile Include="Summon.fs" />
-    <Compile Include="Position.fs" />
-    <Compile Include="AttackEligibility.fs" />
-    <Compile Include="FlipLookReorder.fs" />
-    <Compile Include="Cards.fs" />
-    <Compile Include="SpellCards.fs" />
-    <Compile Include="BlueMedicine.fs" />
-    <Compile Include="MooyanCurry.fs" />
-    <Compile Include="MachineConversionFactory.fs" />
-    <Compile Include="Forest.fs" />
-    <Compile Include="CardEffects.Public.fs" />
-  </ItemGroup>
+
 
   <ItemGroup>
-    <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+
+    <Compile Include="FieldLookup.fs" />
+
+    <Compile Include="Summon.fs" />
+
+    <Compile Include="Position.fs" />
+
+    <Compile Include="AttackEligibility.fs" />
+
+    <Compile Include="FlipLookReorder.fs" />
+
+    <Compile Include="Cards.fs" />
+
+    <Compile Include="SpellCards.fs" />
+
+    <Compile Include="Filters.fs" />
+
+    <Compile Include="SpellBuilder.Public.fs" />
+
+    <Compile Include="SpellBuilder.fs" />
+
+    <Compile Include="SpellBuilder.Facade.Public.fs" />
+
+    <Compile Include="BlueMedicine.fs" />
+
+    <Compile Include="MooyanCurry.fs" />
+
+    <Compile Include="CardEffects.Public.fs" />
+
   </ItemGroup>
+
+
+
+  <ItemGroup>
+
+    <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+
+  </ItemGroup>
+
+
 
 </Project>
+
+

@@ -554,7 +554,7 @@ module internal Game =
             if not (shouldInvokeContinuousEffect currentState card) then
                 currentState
             else
-                match card.continuousEffect triggerEvent with
+                match card.continuousEffect currentState triggerEvent with
                 | ActionResolution.Resolved [] -> currentState
                 | ActionResolution.Resolved events ->
                     List.fold (fun eventState event -> applyEventWithContinuousEffects eventState event) currentState events

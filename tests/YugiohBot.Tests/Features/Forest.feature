@@ -133,3 +133,13 @@ Scenario: Face-down eligible monsters are buffed on Forest activation
     And player 1 field zone has face-down field spell "Forest"
     When the active player activates "Forest" from set zone
     Then zone 0 has effective attack 1200 and defense 1000
+
+Scenario: An ineligible monster summoned while Forest is active does not gain buff
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 field zone has face-up field spell "Forest"
+    And zone 0 is empty
+    And the active player has zombie monster "Ghoul" with 1000 atk and 800 def in hand
+    When the active player normal summons "Ghoul" to zone 0
+    Then zone 0 has effective attack 1000 and defense 800

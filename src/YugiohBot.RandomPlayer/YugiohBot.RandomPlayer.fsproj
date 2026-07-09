@@ -1,16 +1,18 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Include="RandomPlayer.Public.fs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
-  </ItemGroup>
-
-</Project>
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="RandomPlayer.Public.fs" />
+    <Compile Include="RandomPlayer.fs" />
+    <Compile Include="RandomPlayer.Facade.Public.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
+  </ItemGroup>
+
+</Project>

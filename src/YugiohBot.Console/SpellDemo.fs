@@ -39,30 +39,51 @@ module SpellDemo =
 
         { zones with MonsterZones = updated }
 
-    /// Main Phase 1, Player 1's turn — hand has all practice spells; field has Forest- and Machine-type targets.
+    /// Main Phase 1, Player 1's turn — hand has all practice spells; field has targets for each effect.
     let buildInitialState () : GameState =
         let blueMedicine = catalogCard "BlueMedicine"
         let forest = catalogCard "Forest"
         let mooyanCurry = catalogCard "MooyanCurry"
         let machineConversionFactory = catalogCard "MachineConversionFactory"
+        let wasteland = catalogCard "Wasteland"
+        let powerOfKaishin = catalogCard "PowerOfKaishin"
+        let raiseBodyHeat = catalogCard "RaiseBodyHeat"
+        let silverBowAndArrow = catalogCard "SilverBowAndArrow"
+        let swordOfDarkDestruction = catalogCard "SwordOfDarkDestruction"
         let beaverWarrior = catalogCard "BeaverWarrior"
         let pendulumMachineOwn = catalogCard "PendulumMachine"
-        let pendulumMachineOpponent = catalogCard "PendulumMachine"
+        let sevenColoredFish = catalogCard "SevenColoredFish"
+        let megazowlerOwn = catalogCard "Megazowler"
         let judgeMan = catalogCard "JudgeMan"
         let killerNeedle = catalogCard "KillerNeedle"
+        let pendulumMachineOpponent = catalogCard "PendulumMachine"
+        let darkElf = catalogCard "DarkElf"
+        let skullServant = catalogCard "SkullServant"
 
         let player1Zones =
             emptyPlayerZones
-                (fillerDeck 36)
-                [ blueMedicine; forest; mooyanCurry; machineConversionFactory ]
+                (fillerDeck 31)
+                [ blueMedicine
+                  forest
+                  mooyanCurry
+                  machineConversionFactory
+                  wasteland
+                  powerOfKaishin
+                  raiseBodyHeat
+                  silverBowAndArrow
+                  swordOfDarkDestruction ]
             |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster pendulumMachineOwn FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 2 (makeFieldMonster sevenColoredFish FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 3 (makeFieldMonster megazowlerOwn FaceUpAttack 0)
 
         let player2Zones =
             emptyPlayerZones (fillerDeck 40) []
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster killerNeedle FaceUpAttack 0)
             |> fun zones -> placeMonster zones 2 (makeFieldMonster pendulumMachineOpponent FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 3 (makeFieldMonster darkElf FaceUpAttack 0)
+            |> fun zones -> placeMonster zones 4 (makeFieldMonster skullServant FaceUpAttack 0)
 
         {
             PlayerTurn = Player1
@@ -85,21 +106,30 @@ module SpellDemo =
         io.WriteLine "  • Blue Medicine (Normal) — gain 400 LP"
         io.WriteLine "  • Mooyan Curry (Normal) — choose a player to gain 200 LP"
         io.WriteLine "  • Forest (Field) — +200 ATK/DEF on Insect / Beast / Plant / Beast-Warrior"
+        io.WriteLine "  • Wasteland (Field) — +200 ATK/DEF on Dinosaur / Zombie / Rock"
         io.WriteLine "  • Machine Conversion Factory (Equip) — +300 ATK/DEF on a face-up Machine"
+        io.WriteLine "  • Power of Kaishin (Equip) — +300 ATK/DEF on a face-up Aqua"
+        io.WriteLine "  • Raise Body Heat (Equip) — +300 ATK/DEF on a face-up Dinosaur"
+        io.WriteLine "  • Silver Bow and Arrow (Equip) — +300 ATK/DEF on a face-up Fairy"
+        io.WriteLine "  • Sword of Dark Destruction (Equip) — +400 ATK, −200 DEF on a face-up DARK monster"
         io.WriteLine ""
         io.WriteLine "Your field:"
         io.WriteLine "  • Zone 0: Beaver Warrior (Beast-Warrior — Forest eligible)"
-        io.WriteLine "  • Zone 1: Pendulum Machine (Machine — equip target)"
+        io.WriteLine "  • Zone 1: Pendulum Machine (Machine — Factory target)"
+        io.WriteLine "  • Zone 2: 7 Colored Fish (Aqua — Power of Kaishin target)"
+        io.WriteLine "  • Zone 3: Megazowler (Dinosaur — Wasteland and Raise Body Heat target)"
         io.WriteLine ""
         io.WriteLine "Opponent field:"
-        io.WriteLine "  • Zone 0: Judge Man (Warrior — not eligible for Forest or Factory)"
+        io.WriteLine "  • Zone 0: Judge Man (Warrior — not eligible for Forest, Wasteland, or equips)"
         io.WriteLine "  • Zone 1: Killer Needle (Insect — Forest eligible)"
-        io.WriteLine "  • Zone 2: Pendulum Machine (Machine — equip target on either side)"
+        io.WriteLine "  • Zone 2: Pendulum Machine (Machine — Factory target on either side)"
+        io.WriteLine "  • Zone 3: Dark Elf (Fairy — Silver Bow and Arrow target)"
+        io.WriteLine "  • Zone 4: Skull Servant (Zombie/DARK — Wasteland and Sword targets)"
         io.WriteLine ""
         io.WriteLine "Try:"
         io.WriteLine "  • Activate Blue Medicine or Mooyan Curry (Mooyan prompts for player 1 or 2)"
-        io.WriteLine "  • Set / Activate Forest — watch eligible monsters gain +200 ATK/DEF"
-        io.WriteLine "  • Activate Machine Conversion Factory — pick a Machine, then check buffed stats"
+        io.WriteLine "  • Set / Activate Forest or Wasteland — watch eligible monsters gain +200 ATK/DEF"
+        io.WriteLine "  • Activate equip spells — pick a valid target, then check buffed stats"
         io.WriteLine "  • Enter Battle Phase after buffs to see damage use effective ATK"
         io.WriteLine ""
         io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."

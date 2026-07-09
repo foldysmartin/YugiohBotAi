@@ -38,7 +38,7 @@ module internal SpellCards =
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
         (destroy: GameState -> Card -> ActionResolution)
-        (continuousEffect: GameEvent -> Card -> ActionResolution)
+        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
         let cardRef = ref Unchecked.defaultof<Card>
 
@@ -60,7 +60,7 @@ module internal SpellCards =
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
                 destroy = fun state -> destroy state !cardRef
-                continuousEffect = fun event -> continuousEffect event !cardRef
+                continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 
         !cardRef
@@ -69,7 +69,7 @@ module internal SpellCards =
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
         (destroy: GameState -> Card -> ActionResolution)
-        (continuousEffect: GameEvent -> Card -> ActionResolution)
+        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
         let cardRef = ref Unchecked.defaultof<Card>
 
@@ -91,7 +91,7 @@ module internal SpellCards =
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
                 destroy = fun state -> destroy state !cardRef
-                continuousEffect = fun event -> continuousEffect event !cardRef
+                continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 
         !cardRef
@@ -99,5 +99,5 @@ module internal SpellCards =
     let defaultDestroy (_state: GameState) (card: Card) : ActionResolution =
         ActionResolution.Resolved [ SentToGraveyard card.id ]
 
-    let noContinuousEffect (_event: GameEvent) (_card: Card) : ActionResolution =
+    let noContinuousEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []

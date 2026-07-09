@@ -77,7 +77,7 @@ module internal GameQueriesImpl =
 
     let monsterStats (monster: FieldMonster) =
         match monster.Card.info with
-        | CardInfo.Monster (_, attack, defense, _, _) ->
+        | CardInfo.Monster (_, attack, defense, _, _, _) ->
             max 0 (attack + monster.AttackModifier), max 0 (defense + monster.DefenseModifier)
         | _ -> 0, 0
 

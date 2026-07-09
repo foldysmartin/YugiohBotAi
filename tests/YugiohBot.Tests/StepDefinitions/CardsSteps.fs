@@ -24,7 +24,7 @@ type CardsSteps() =
 
     let cardName (card: Card) : string =
         match card.info with
-        | CardInfo.Monster (name, _, _, _, _) -> name
+        | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) -> name
 
     let nameToKey (name: string) : string option =
@@ -58,7 +58,7 @@ type CardsSteps() =
 
         let cardName =
             match featuredCard.info with
-            | CardInfo.Monster (name, _, _, _, _) -> name
+            | CardInfo.Monster (name, _, _, _, _, _) -> name
             | CardInfo.Spell (name, _) -> name
 
         registerCard cardName featuredCard.id
@@ -99,6 +99,34 @@ type CardsSteps() =
     member _.``Forest is instantiated from the catalog`` () =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "Forest"))
 
+    [<When>]
+    member _.``Wasteland is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "Wasteland"))
+
+    [<When>]
+    member _.``Seven Colored Fish is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "SevenColoredFish"))
+
+    [<When>]
+    member _.``Dark Elf is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "DarkElf"))
+
+    [<When>]
+    member _.``Power of Kaishin is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "PowerOfKaishin"))
+
+    [<When>]
+    member _.``Raise Body Heat is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "RaiseBodyHeat"))
+
+    [<When>]
+    member _.``Silver Bow and Arrow is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "SilverBowAndArrow"))
+
+    [<When>]
+    member _.``Sword of Dark Destruction is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "SwordOfDarkDestruction"))
+
     [<Then>]
     member _.``the card pool contains (.*) definitions`` (count) =
         Assert.Equal(int count, Cards.all.Length)
@@ -131,9 +159,28 @@ type CardsSteps() =
                 | "Fiend" -> Fiend
                 | "Rock" -> Rock
                 | "Spellcaster" -> Spellcaster
+                | "Aqua" -> Aqua
+                | "Fairy" -> Fairy
                 | other -> failwith $"Unknown monster type: {other}"
 
             Assert.Equal(expected, monster.MonsterType)
+        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+
+    [<Then>]
+    member _.``card definition "(.*)" has attribute (.*)`` (key, attributeName) =
+        match findDefinition key with
+        | CardDefinition.Monster monster ->
+            let expected =
+                match attributeName with
+                | "Dark" -> Dark
+                | "Light" -> Light
+                | "Earth" -> Earth
+                | "Water" -> Water
+                | "Fire" -> Fire
+                | "Wind" -> Wind
+                | other -> failwith $"Unknown attribute: {other}"
+
+            Assert.Equal(expected, monster.Attribute)
         | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
 
     [<Then>]
@@ -185,6 +232,31 @@ type CardsSteps() =
             match card.info with
             | CardInfo.Spell (name, Equip) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated equip spell"
+        | None -> failwith "No instantiated card in context"
+
+    [<Then>]
+    member _.``the instantiated card is a monster named "(.*)" with type (.*) and attribute (.*)`` (expectedName, monsterTypeName, attributeName) =
+        match instantiatedCard with
+        | Some card ->
+            match card.info with
+            | CardInfo.Monster (name, _, _, _, monsterType, attribute) ->
+                Assert.Equal(expectedName, name)
+
+                let expectedType =
+                    match monsterTypeName with
+                    | "Aqua" -> Aqua
+                    | "Fairy" -> Fairy
+                    | other -> failwith $"Unknown monster type: {other}"
+
+                let expectedAttribute =
+                    match attributeName with
+                    | "Water" -> Water
+                    | "Light" -> Light
+                    | other -> failwith $"Unknown attribute: {other}"
+
+                Assert.Equal(expectedType, monsterType)
+                Assert.Equal(expectedAttribute, attribute)
+            | _ -> failwith "Expected instantiated monster"
         | None -> failwith "No instantiated card in context"
 
     [<Then>]

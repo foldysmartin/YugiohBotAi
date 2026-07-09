@@ -42,7 +42,7 @@ module internal ActionLabels =
         match findCard state cardId with
         | Some card ->
             match card.info with
-            | CardInfo.Monster (name, _, _, _, _) -> name
+            | CardInfo.Monster (name, _, _, _, _, _) -> name
             | CardInfo.Spell (name, _) -> name
         | None -> "?"
 
@@ -56,7 +56,7 @@ module internal ActionLabels =
             match findFieldMonster state defenderCardId with
             | Some (owner, zoneIndex, fieldMonster) ->
                 match fieldMonster.Card.info with
-                | CardInfo.Monster (name, _, _, _, _) ->
+                | CardInfo.Monster (name, _, _, _, _, _) ->
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
                 | CardInfo.Spell (name, _) ->
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
@@ -172,7 +172,7 @@ module internal ActionLabels =
             match GameQueries.findFieldMonsterByCardId state cardId with
             | Some (owner, zoneIndex, fieldMonster) ->
                 match fieldMonster.Card.info with
-                | CardInfo.Monster (name, _, _, _, _) ->
+                | CardInfo.Monster (name, _, _, _, _, _) ->
                     $"Equip to {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
                 | CardInfo.Spell (name, _) ->
                     $"Equip to {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"

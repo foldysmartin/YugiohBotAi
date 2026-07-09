@@ -1,0 +1,51 @@
+namespace YugiohBot.Cards
+
+open YugiohBot.Duel
+
+module internal CardsData =
+
+    let private monster key name attack defense level monsterType attribute =
+        CardDefinition.Monster
+            {| Key = key
+               Name = name
+               Attack = attack
+               Defense = defense
+               Level = level
+               MonsterType = monsterType
+               Attribute = attribute |}
+
+    let private spell key name spellType =
+        CardDefinition.Spell {| Key = key; Name = name; SpellType = spellType |}
+
+    let all =
+        [ monster "BasicInsect" "Basic Insect" 500 700 2 Insect Earth
+          monster "BeaverWarrior" "Beaver Warrior" 1200 1500 4 BeastWarrior Earth
+          monster "BigEye" "Big Eye" 1200 1000 4 Fiend Dark
+          monster "BigInsect" "Big Insect" 1200 1500 4 Insect Earth
+          monster "DragonZombie" "Dragon Zombie" 1600 0 3 Zombie Dark
+          monster "Gokibore" "Gokibore" 1200 1400 4 Insect Earth
+          monster "GreatWhite" "Great White" 1600 800 4 Fish Water
+          monster "HerculesBeetle" "Hercules Beetle" 1500 2000 5 Insect Earth
+          monster "HitotsuMeGiant" "Hitotsu-Me Giant" 1200 1000 4 Beast Earth
+          monster "JudgeMan" "Judge Man" 2200 1500 6 Warrior Earth
+          monster "KillerNeedle" "Killer Needle" 1200 1000 4 Insect Wind
+          monster "MammothGraveyard" "Mammoth Graveyard" 1200 800 3 Zombie Earth
+          monster "Megazowler" "Megazowler" 1800 2000 6 Dinosaur Earth
+          monster "MysticalElf" "Mystical Elf" 800 2000 4 Spellcaster Light
+          monster "OscilloHero2" "Oscillo Hero #2" 1000 500 3 Warrior Earth
+          monster "PendulumMachine" "Pendulum Machine" 1750 2000 6 Machine Dark
+          monster "PetitMoth" "Petit Moth" 300 200 1 Insect Earth
+          monster "RockOgreGrotto1" "Rock Ogre Grotto #1" 800 1200 3 Rock Earth
+          monster "SkullServant" "Skull Servant" 300 200 1 Zombie Dark
+          monster "Swordstalker" "Swordstalker" 2000 1600 6 Warrior Dark
+          monster "SevenColoredFish" "7 Colored Fish" 1800 800 4 Aqua Water
+          monster "DarkElf" "Dark Elf" 2000 1500 5 Fairy Light
+          spell "BlueMedicine" "Blue Medicine" Normal
+          spell "MooyanCurry" "Mooyan Curry" Normal
+          spell "MachineConversionFactory" "Machine Conversion Factory" Equip
+          spell "Forest" "Forest" Field
+          spell "Wasteland" "Wasteland" Field
+          spell "PowerOfKaishin" "Power of Kaishin" Equip
+          spell "RaiseBodyHeat" "Raise Body Heat" Equip
+          spell "SilverBowAndArrow" "Silver Bow and Arrow" Equip
+          spell "SwordOfDarkDestruction" "Sword of Dark Destruction" Equip ]

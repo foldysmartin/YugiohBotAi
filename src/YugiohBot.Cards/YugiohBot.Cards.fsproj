@@ -6,7 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="SpellDefinitions.fs" />
     <Compile Include="Cards.Public.fs" />
+    <Compile Include="CardsData.fs" />
+    <Compile Include="CardsLogic.fs" />
+    <Compile Include="Cards.Facade.Public.fs" />
   </ItemGroup>
 
   <ItemGroup>

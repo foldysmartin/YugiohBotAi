@@ -79,3 +79,23 @@ let ``Mooyan Curry`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MachineConversionFactory.feature")>]
 let ``Machine Conversion Factory`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Wasteland.feature")>]
+let ``Wasteland`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.PowerOfKaishin.feature")>]
+let ``Power of Kaishin`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.RaiseBodyHeat.feature")>]
+let ``Raise Body Heat`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SilverBowAndArrow.feature")>]
+let ``Silver Bow and Arrow`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SwordOfDarkDestruction.feature")>]
+let ``Sword of Dark Destruction`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

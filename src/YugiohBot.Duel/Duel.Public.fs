@@ -9,6 +9,14 @@ type Position =
     | FaceUpDefense
     | FaceDownDefense
 
+type Attribute =
+    | Dark
+    | Light
+    | Earth
+    | Water
+    | Fire
+    | Wind
+
 type MonsterType =
     | Insect
     | Beast
@@ -23,6 +31,8 @@ type MonsterType =
     | Fiend
     | Rock
     | Spellcaster
+    | Aqua
+    | Fairy
 
 type SpellType =
     | Normal
@@ -41,7 +51,8 @@ type FieldZone =
 type CardId = System.Guid
 
 type CardInfo =
-    | Monster of name: string * attack: int * defense: int * level: int * monsterType: MonsterType
+    | Monster of
+        name: string * attack: int * defense: int * level: int * monsterType: MonsterType * attribute: Attribute
     | Spell of name: string * spellType: SpellType
 
 type AttackTarget =
@@ -208,7 +219,7 @@ type Card = {
     /// returned events are folded immediately and may trigger further continuous effects.
     /// </summary>
     /// <returns>The action resolution of the effects that are ongoing.</returns>
-    continuousEffect: GameEvent -> ActionResolution
+    continuousEffect: GameState -> GameEvent -> ActionResolution
 }
 
 

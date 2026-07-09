@@ -70,7 +70,7 @@ module private Helpers =
             | Error error -> failwith $"actions listed {action} but apply returned {error}"
 
     let buildMonsterWithModifiers attack defense attackModifier defenseModifier : FieldMonster =
-        let card = monsterCard "PropertyMonster" attack defense 4 Warrior
+        let card = monsterCard "PropertyMonster" attack defense 4 Warrior Earth
 
         {
             Card = card
