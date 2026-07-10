@@ -9,6 +9,7 @@
     <Project Path="src/YugiohBot.Console/YugiohBot.Console.fsproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/YugiohBot.ArchitectureTests/YugiohBot.ArchitectureTests.fsproj" />
     <Project Path="tests/YugiohBot.Tests/YugiohBot.Tests.fsproj" />
   </Folder>
 </Solution>
