@@ -22,33 +22,28 @@ module internal SpellBuilderImpl =
         |> List.collect (fun (_, zones) ->
             zones.MonsterZones |> List.choose id |> List.filter eligible)
 
-    let private statIncreaseEvents
+    let private statModificationEvents
+        (sourceCard: CardId)
         (attackIncrease, defenseIncrease, attackDecrease, defenseDecrease)
         (monsters: FieldMonster list)
         =
         monsters
         |> List.collect (fun fieldMonster ->
             let monsterId = fieldMonster.Card.id
-            let events = ResizeArray<GameEvent>()
 
-            if attackIncrease > 0 then
-                events.Add(AttackIncreased (monsterId, attackIncrease))
+            [
+                if attackIncrease > 0 then
+                    ModificationApplied (monsterId, AttackIncrease (attackIncrease, sourceCard))
+                if attackDecrease > 0 then
+                    ModificationApplied (monsterId, AttackDecrease (attackDecrease, sourceCard))
+                if defenseIncrease > 0 then
+                    ModificationApplied (monsterId, DefenseIncrease (defenseIncrease, sourceCard))
+                if defenseDecrease > 0 then
+                    ModificationApplied (monsterId, DefenseDecrease (defenseDecrease, sourceCard))
+            ])
 
-            if attackDecrease > 0 then
-                events.Add(AttackDecreased (monsterId, attackDecrease))
-
-            if defenseIncrease > 0 then
-                events.Add(DefenseIncreased (monsterId, defenseIncrease))
-
-            if defenseDecrease > 0 then
-                events.Add(DefenseDecreased (monsterId, defenseDecrease))
-
-            events |> Seq.toList)
-
-    let private statDecreaseEvents modifiers monsters =
-        let attackIncrease, defenseIncrease, attackDecrease, defenseDecrease = modifiers
-
-        statIncreaseEvents (attackDecrease, defenseDecrease, attackIncrease, defenseIncrease) monsters
+    let private statRemovalEvents (sourceCard: CardId) (monsters: FieldMonster list) =
+        monsters |> List.map (fun fieldMonster -> ModificationRemoved (fieldMonster.Card.id, sourceCard))
 
     let private wasActivatedOnField (state: GameState) (cardId: CardId) =
         match GameQueries.findCardLocation state cardId with
@@ -81,22 +76,24 @@ module internal SpellBuilderImpl =
         let modifiers = statModifiers draft
 
         let activate (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-            let statEvents = statIncreaseEvents modifiers (eligibleMonstersOnField state draft.eligible)
+            let statEvents =
+                statModificationEvents card.id modifiers (eligibleMonstersOnField state draft.eligible)
+
             Ok (ActionResolution.Resolved (Activated card.id :: statEvents))
 
         let destroy (state: GameState) (card: Card) : ActionResolution =
             let statEvents =
                 if wasActivatedOnField state card.id then
-                    statDecreaseEvents modifiers (eligibleMonstersOnField state draft.eligible)
+                    statRemovalEvents card.id (eligibleMonstersOnField state draft.eligible)
                 else
                     []
 
             ActionResolution.Resolved (SentToGraveyard card.id :: statEvents)
 
-        let continuousEffect (state: GameState) (event: GameEvent) (_card: Card) : ActionResolution =
+        let continuousEffect (state: GameState) (event: GameEvent) (card: Card) : ActionResolution =
             match fieldMonsterFromEvent state event with
             | Some fieldMonster when draft.eligible fieldMonster ->
-                ActionResolution.Resolved (statIncreaseEvents modifiers [ fieldMonster ])
+                ActionResolution.Resolved (statModificationEvents card.id modifiers [ fieldMonster ])
             | _ -> ActionResolution.Resolved []
 
         SpellCards.fieldSpellCard draft.name activate destroy continuousEffect
@@ -154,7 +151,7 @@ module internal SpellBuilderImpl =
                     ActionResolution.Resolved (
                         Activated card.id
                         :: Equipped (card.id, monsterCardId)
-                        :: statIncreaseEvents modifiers [ equippedMonster ]
+                        :: statModificationEvents card.id modifiers [ equippedMonster ]
                     )
                 )
             | SelectEquipTarget monsterCardId -> Error (InvalidEquipTarget monsterCardId)
@@ -179,7 +176,7 @@ module internal SpellBuilderImpl =
                 match GameQueries.findFieldMonsterByCardId state monsterCardId with
                 | Some (_, _, fieldMonster) ->
                     ActionResolution.Resolved (
-                        statDecreaseEvents modifiers [ fieldMonster ] @ [ SentToGraveyard card.id ]
+                        statRemovalEvents card.id [ fieldMonster ] @ [ SentToGraveyard card.id ]
                     )
                 | None -> SpellCards.defaultDestroy state card
             | _ -> SpellCards.defaultDestroy state card
@@ -189,7 +186,10 @@ module internal SpellBuilderImpl =
             | SentToGraveyard monsterCardId ->
                 match GameQueries.equippedTo state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                    ActionResolution.Resolved [ SentToGraveyard card.id ]
+                    ActionResolution.Resolved [
+                        ModificationRemoved (monsterCardId, card.id)
+                        SentToGraveyard card.id
+                    ]
                 | _ -> ActionResolution.Resolved []
             | _ -> ActionResolution.Resolved []
 

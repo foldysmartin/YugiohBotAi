@@ -92,6 +92,10 @@ type CardsSteps() =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "MooyanCurry"))
 
     [<When>]
+    member _.``Shield & Sword is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "ShieldAndSword"))
+
+    [<When>]
     member _.``Machine Conversion Factory is instantiated from the catalog`` () =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "MachineConversionFactory"))
 

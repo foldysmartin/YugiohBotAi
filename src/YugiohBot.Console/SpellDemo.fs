@@ -29,8 +29,7 @@ module SpellDemo =
           SummonedOnTurn = summonedOnTurn
           PositionChangedOnTurn = None
           AttackedOnTurn = None
-          AttackModifier = 0
-          DefenseModifier = 0 }
+          Modifications = [] }
 
     let private placeMonster (zones: PlayerZones) (zoneIndex: int) (monster: FieldMonster) : PlayerZones =
         let updated =
@@ -42,6 +41,7 @@ module SpellDemo =
     /// Main Phase 1, Player 1's turn — hand has all practice spells; field has targets for each effect.
     let buildInitialState () : GameState =
         let blueMedicine = catalogCard "BlueMedicine"
+        let shieldAndSword = catalogCard "ShieldAndSword"
         let forest = catalogCard "Forest"
         let mooyanCurry = catalogCard "MooyanCurry"
         let machineConversionFactory = catalogCard "MachineConversionFactory"
@@ -64,6 +64,7 @@ module SpellDemo =
             emptyPlayerZones
                 (fillerDeck 31)
                 [ blueMedicine
+                  shieldAndSword
                   forest
                   mooyanCurry
                   machineConversionFactory
@@ -104,6 +105,7 @@ module SpellDemo =
         io.WriteLine ""
         io.WriteLine "Hand:"
         io.WriteLine "  • Blue Medicine (Normal) — gain 400 LP"
+        io.WriteLine "  • Shield & Sword (Normal) — swaps printed ATK/DEF on all face-up monsters until end of turn"
         io.WriteLine "  • Mooyan Curry (Normal) — choose a player to gain 200 LP"
         io.WriteLine "  • Forest (Field) — +200 ATK/DEF on Insect / Beast / Plant / Beast-Warrior"
         io.WriteLine "  • Wasteland (Field) — +200 ATK/DEF on Dinosaur / Zombie / Rock"

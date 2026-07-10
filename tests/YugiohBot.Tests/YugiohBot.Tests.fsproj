@@ -40,6 +40,7 @@
     <EmbeddedResource Include="Features\RaiseBodyHeat.feature" />
     <EmbeddedResource Include="Features\SilverBowAndArrow.feature" />
     <EmbeddedResource Include="Features\SwordOfDarkDestruction.feature" />
+    <EmbeddedResource Include="Features\ShieldAndSword.feature" />
   </ItemGroup>
 
   <ItemGroup>

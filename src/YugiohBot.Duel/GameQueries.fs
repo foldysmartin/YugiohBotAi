@@ -75,10 +75,38 @@ module internal GameQueriesImpl =
         |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
         |> List.choose id
 
+    let private modificationSource = function
+        | AttackIncrease (_, source) | AttackDecrease (_, source)
+        | DefenseIncrease (_, source) | DefenseDecrease (_, source)
+        | SwapAttackAndDefense source -> source
+
     let monsterStats (monster: FieldMonster) =
         match monster.Card.info with
-        | CardInfo.Monster (_, attack, defense, _, _, _) ->
-            max 0 (attack + monster.AttackModifier), max 0 (defense + monster.DefenseModifier)
+        | CardInfo.Monster (_, printedAtk, printedDef, _, _, _) ->
+            let swapCount =
+                monster.Modifications
+                |> List.filter (function SwapAttackAndDefense _ -> true | _ -> false)
+                |> List.length
+
+            let baseAtk, baseDef =
+                if swapCount % 2 = 1 then (printedDef, printedAtk)
+                else (printedAtk, printedDef)
+
+            let atkBonus =
+                monster.Modifications
+                |> List.sumBy (function
+                    | AttackIncrease (amount, _) -> amount
+                    | AttackDecrease (amount, _) -> -amount
+                    | _ -> 0)
+
+            let defBonus =
+                monster.Modifications
+                |> List.sumBy (function
+                    | DefenseIncrease (amount, _) -> amount
+                    | DefenseDecrease (amount, _) -> -amount
+                    | _ -> 0)
+
+            max 0 (baseAtk + atkBonus), max 0 (baseDef + defBonus)
         | _ -> 0, 0
 
     let canNormalSummonOrSet (state: GameState) =

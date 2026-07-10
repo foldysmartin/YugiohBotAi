@@ -23,6 +23,20 @@ let opponentOf = function
     | Player1 -> Player2
     | Player2 -> Player1
 
+let testModificationSource = System.Guid "00000000-0000-0000-0000-000000000001"
+
+let modificationsFromShorthand attackModifier defenseModifier : Modification list =
+    [
+        if attackModifier > 0 then
+            yield AttackIncrease (attackModifier, testModificationSource)
+        elif attackModifier < 0 then
+            yield AttackDecrease (-attackModifier, testModificationSource)
+        if defenseModifier > 0 then
+            yield DefenseIncrease (defenseModifier, testModificationSource)
+        elif defenseModifier < 0 then
+            yield DefenseDecrease (-defenseModifier, testModificationSource)
+    ]
+
 let parsePlayer (name: string) : PlayerId =
     match name.Trim().ToLowerInvariant() with
     | "1" | "player 1" | "player1" -> Player1
@@ -146,8 +160,7 @@ let placeMonsterInZoneWithStatsAndFlags
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = positionChangedOnTurn
         AttackedOnTurn = None
-        AttackModifier = 0
-        DefenseModifier = 0
+        Modifications = []
     }
 
     let zones = state.Zones.[player]
@@ -204,8 +217,7 @@ let placeMonsterWithModifiers
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
         AttackedOnTurn = None
-        AttackModifier = attackModifier
-        DefenseModifier = defenseModifier
+        Modifications = modificationsFromShorthand attackModifier defenseModifier
     }
 
     let zones = state.Zones.[player]
@@ -375,8 +387,7 @@ let placeTypedMonsterInZoneWithStats
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
         AttackedOnTurn = None
-        AttackModifier = 0
-        DefenseModifier = 0
+        Modifications = []
     }
 
     let zones = state.Zones.[player]
@@ -436,6 +447,42 @@ let isEquippedTo (state: GameState) (equipName: string) (monsterName: string) =
     | Some equippedMonsterId -> equippedMonsterId = monsterCardId
     | None -> false
 
+let remapModificationSource (newSource: CardId) modification =
+    match modification with
+    | AttackIncrease (amount, source) when source = testModificationSource ->
+        AttackIncrease (amount, newSource)
+    | AttackDecrease (amount, source) when source = testModificationSource ->
+        AttackDecrease (amount, newSource)
+    | DefenseIncrease (amount, source) when source = testModificationSource ->
+        DefenseIncrease (amount, newSource)
+    | DefenseDecrease (amount, source) when source = testModificationSource ->
+        DefenseDecrease (amount, newSource)
+    | SwapAttackAndDefense source when source = testModificationSource ->
+        SwapAttackAndDefense newSource
+    | other -> other
+
+let remapMonsterTestSourceTo (state: GameState) (monsterCardId: CardId) (newSource: CardId) : GameState =
+    match GameQueries.findFieldMonsterByCardId state monsterCardId with
+    | None -> state
+    | Some (player, zoneIndex, monster) ->
+        let zones = state.Zones.[player]
+
+        let updatedMonster = {
+            monster with
+                Modifications =
+                    monster.Modifications |> List.map (remapModificationSource newSource)
+        }
+
+        let updatedMonsterZones =
+            zones.MonsterZones
+            |> List.mapi (fun index existing ->
+                if index = zoneIndex then Some updatedMonster else existing)
+
+        { state with
+            Zones =
+                state.Zones
+                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
 let placeFaceUpEquipInFieldZoneEquippedTo
     (state: GameState)
     (player: PlayerId)
@@ -454,8 +501,12 @@ let placeFaceUpEquipInFieldZoneEquippedTo
 
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+    let stateWithEquip = {
+        state with
+            Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
+    }
+
+    remapMonsterTestSourceTo stateWithEquip monsterCardId card.id
 
 let hasNoSummonOrSetStartersForCard (state: GameState) (card: Card) =
     actions state
@@ -548,8 +599,7 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
         AttackedOnTurn = None
-        AttackModifier = 0
-        DefenseModifier = 0
+        Modifications = []
     }
 
     let zones = state.Zones.[player]
@@ -752,8 +802,7 @@ let private placeBigEyeMonsterInZoneWithCard
         SummonedOnTurn = summonedOnTurn
         PositionChangedOnTurn = None
         AttackedOnTurn = None
-        AttackModifier = 0
-        DefenseModifier = 0
+        Modifications = []
     }
 
     let zones = state.Zones.[player]

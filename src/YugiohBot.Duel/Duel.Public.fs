@@ -50,6 +50,13 @@ type FieldZone =
 
 type CardId = System.Guid
 
+type Modification =
+    | AttackIncrease of amount: int * sourceCard: CardId
+    | AttackDecrease of amount: int * sourceCard: CardId
+    | DefenseIncrease of amount: int * sourceCard: CardId
+    | DefenseDecrease of amount: int * sourceCard: CardId
+    | SwapAttackAndDefense of sourceCard: CardId
+
 type CardInfo =
     | Monster of
         name: string * attack: int * defense: int * level: int * monsterType: MonsterType * attribute: Attribute
@@ -119,10 +126,9 @@ type GameEvent =
     | FieldSpellSet of cardId: CardId
     | LifePointsGained of player: PlayerId * amount: int
     | SentToGraveyard of cardId: CardId
-    | AttackIncreased of cardId: CardId * amount: int
-    | AttackDecreased of cardId: CardId * amount: int
-    | DefenseIncreased of cardId: CardId * amount: int
-    | DefenseDecreased of cardId: CardId * amount: int
+    | ModificationApplied of monsterCardId: CardId * modification: Modification
+    | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
+    | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
 
 type Events = GameEvent list
@@ -241,8 +247,7 @@ and [<NoEquality; NoComparison>] FieldMonster = {
     SummonedOnTurn: int
     PositionChangedOnTurn: int option
     AttackedOnTurn: int option
-    AttackModifier: int
-    DefenseModifier: int
+    Modifications: Modification list
 }
 
 and [<NoEquality; NoComparison>] PlayerZones = {

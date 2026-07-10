@@ -42,6 +42,7 @@ module internal CardsData =
           monster "DarkElf" "Dark Elf" 2000 1500 5 Fairy Light
           spell "BlueMedicine" "Blue Medicine" Normal
           spell "MooyanCurry" "Mooyan Curry" Normal
+          spell "ShieldAndSword" "Shield & Sword" Normal
           spell "MachineConversionFactory" "Machine Conversion Factory" Equip
           spell "Forest" "Forest" Field
           spell "Wasteland" "Wasteland" Field

@@ -137,6 +137,11 @@ module internal Game =
                 | None -> ()
             ])
 
+    let private collectAllGraveyardCards (state: GameState) : Card list =
+        state.Zones
+        |> Map.toList
+        |> List.collect (fun (_, zones) -> zones.Graveyard)
+
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
         match GameQueriesImpl.findCardLocation state card.id with
         | OnField (player, SpellTrapZone zoneIndex) ->
@@ -217,6 +222,11 @@ module internal Game =
 
         { state with Zones = state.Zones |> Map.add player updatedZones }
 
+    let private modificationSource = function
+        | AttackIncrease (_, source) | AttackDecrease (_, source)
+        | DefenseIncrease (_, source) | DefenseDecrease (_, source)
+        | SwapAttackAndDefense source -> source
+
     let rec private applyEvent (state: GameState) (event: GameEvent) : GameState =
         match event with
         | Summoned (cardId, zoneIndex) ->
@@ -232,8 +242,7 @@ module internal Game =
                     SummonedOnTurn = state.TurnNumber
                     PositionChangedOnTurn = None
                     AttackedOnTurn = None
-                    AttackModifier = 0
-                    DefenseModifier = 0
+                    Modifications = []
                 }
 
                 let updatedMonsterZones =
@@ -262,8 +271,7 @@ module internal Game =
                     SummonedOnTurn = state.TurnNumber
                     PositionChangedOnTurn = None
                     AttackedOnTurn = None
-                    AttackModifier = 0
-                    DefenseModifier = 0
+                    Modifications = []
                 }
 
                 let updatedMonsterZones =
@@ -436,21 +444,18 @@ module internal Game =
             let current = state.LifePoints.[player]
             { state with LifePoints = state.LifePoints |> Map.add player (current + amount) }
 
-        | AttackIncreased (cardId, amount) ->
-            updateMonsterModifier state cardId (fun monster ->
-                { monster with AttackModifier = monster.AttackModifier + amount })
+        | ModificationApplied (monsterCardId, modification) ->
+            updateMonsterModifier state monsterCardId (fun monster ->
+                { monster with Modifications = monster.Modifications @ [ modification ] })
 
-        | AttackDecreased (cardId, amount) ->
-            updateMonsterModifier state cardId (fun monster ->
-                { monster with AttackModifier = monster.AttackModifier - amount })
+        | ModificationRemoved (monsterCardId, sourceCard) ->
+            updateMonsterModifier state monsterCardId (fun monster ->
+                { monster with
+                    Modifications =
+                        monster.Modifications
+                        |> List.filter (fun modification -> modificationSource modification <> sourceCard) })
 
-        | DefenseIncreased (cardId, amount) ->
-            updateMonsterModifier state cardId (fun monster ->
-                { monster with DefenseModifier = monster.DefenseModifier + amount })
-
-        | DefenseDecreased (cardId, amount) ->
-            updateMonsterModifier state cardId (fun monster ->
-                { monster with DefenseModifier = monster.DefenseModifier - amount })
+        | TurnEnded -> state
 
         | Equipped (equipCardId, monsterCardId) ->
             state.Zones
@@ -547,9 +552,9 @@ module internal Game =
             | _ -> state
 
     and private runContinuousEffectsForEvent (state: GameState) (triggerEvent: GameEvent) : GameState =
-        let fieldCards = collectAllFieldCards state
+        let allCards = collectAllFieldCards state @ collectAllGraveyardCards state
 
-        fieldCards
+        allCards
         |> List.fold (fun currentState card ->
             if not (shouldInvokeContinuousEffect currentState card) then
                 currentState
@@ -1118,7 +1123,7 @@ module internal Game =
                             ActivePlayer = nextPlayer
                             TurnNumber = state.TurnNumber + 1 }
 
-                    Ok (advanceToMainPhase1 nextState)
+                    Ok (advanceToMainPhase1 (applyEventWithContinuousEffects nextState TurnEnded))
                 | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                     Error (ActionNotAvailable action)
                 | _ -> Error (ActionNotAvailable action)

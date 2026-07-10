@@ -382,8 +382,7 @@ type GameSteps() =
             SummonedOnTurn = current.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = int attackModifier
-            DefenseModifier = int defenseModifier
+            Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
         let zones = current.Zones.[current.ActivePlayer]
@@ -413,8 +412,7 @@ type GameSteps() =
             SummonedOnTurn = current.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = int attackModifier
-            DefenseModifier = int defenseModifier
+            Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
         let zones = current.Zones.[current.ActivePlayer]
@@ -444,8 +442,7 @@ type GameSteps() =
             SummonedOnTurn = current.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = int attackModifier
-            DefenseModifier = int defenseModifier
+            Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
         let zones = current.Zones.[current.ActivePlayer]
@@ -475,8 +472,7 @@ type GameSteps() =
             SummonedOnTurn = current.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = int attackModifier
-            DefenseModifier = int defenseModifier
+            Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
         let zones = current.Zones.[current.ActivePlayer]
@@ -506,8 +502,7 @@ type GameSteps() =
             SummonedOnTurn = current.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = int attackModifier
-            DefenseModifier = int defenseModifier
+            Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
         let zones = current.Zones.[current.ActivePlayer]
@@ -848,6 +843,24 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceUpDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
                     name
                     (int atk)
                     (int def)
@@ -1454,6 +1467,21 @@ type GameSteps() =
         let attack, defense = effectiveMonsterStats current opponent (int zoneIndex)
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
+
+    [<Given>]
+    [<When>]
+    member _.``Wasteland is active`` () =
+        let current = requireState ()
+        state <- Some (placeFieldSpell current current.ActivePlayer "Wasteland" FaceDown)
+
+        let afterSet = requireState ()
+        let card = findCardByName afterSet "Wasteland"
+
+        match apply afterSet (Activate card.id) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from activating Wasteland, got Error {e}"
 
     [<Given>]
     [<When>]

@@ -73,18 +73,40 @@ module internal Display =
     let private formatSigned (value: int) =
         if value >= 0 then $"+{value}" else $"{value}"
 
+    let private formatModifications (modifications: Modification list) (baseAttack: int) (baseDefense: int) =
+        if List.isEmpty modifications then
+            ""
+        else
+            let hasSwap =
+                modifications
+                |> List.exists (function SwapAttackAndDefense _ -> true | _ -> false)
+
+            let netAttack =
+                modifications
+                |> List.sumBy (function
+                    | AttackIncrease (amount, _) -> amount
+                    | AttackDecrease (amount, _) -> -amount
+                    | _ -> 0)
+
+            let netDefense =
+                modifications
+                |> List.sumBy (function
+                    | DefenseIncrease (amount, _) -> amount
+                    | DefenseDecrease (amount, _) -> -amount
+                    | _ -> 0)
+
+            let swapLabel = if hasSwap then " swapped" else ""
+            $" (base {baseAttack}/{baseDefense}{swapLabel}, net {formatSigned netAttack}/{formatSigned netDefense})"
+
     let private formatMonsterLine (zoneIndex: int) (fieldMonster: FieldMonster) : string =
         let effectiveAttack, effectiveDefense = monsterStats fieldMonster
 
         match fieldMonster.Card.info with
-        | CardInfo.Monster (name, baseAttack, baseDefense, _, _, _) ->
-            let modifierSuffix =
-                if fieldMonster.AttackModifier <> 0 || fieldMonster.DefenseModifier <> 0 then
-                    $" (base {baseAttack}/{baseDefense}, mod {formatSigned fieldMonster.AttackModifier}/{formatSigned fieldMonster.DefenseModifier})"
-                else
-                    ""
+        | CardInfo.Monster (name, printedAttack, printedDefense, _, _, _) ->
+            let modificationSuffix =
+                formatModifications fieldMonster.Modifications printedAttack printedDefense
 
-            $"  [{zoneIndex}] \"{name}\" ATK {effectiveAttack} / DEF {effectiveDefense}{modifierSuffix} ({positionLabel fieldMonster.Position})"
+            $"  [{zoneIndex}] \"{name}\" ATK {effectiveAttack} / DEF {effectiveDefense}{modificationSuffix} ({positionLabel fieldMonster.Position})"
         | CardInfo.Spell (name, _) ->
             $"  [{zoneIndex}] \"{name}\" ({positionLabel fieldMonster.Position})"
 

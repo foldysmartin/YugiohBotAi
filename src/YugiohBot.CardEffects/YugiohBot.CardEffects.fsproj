@@ -40,6 +40,8 @@
 
     <Compile Include="MooyanCurry.fs" />
 
+    <Compile Include="ShieldAndSword.fs" />
+
     <Compile Include="CardEffects.Public.fs" />
 
   </ItemGroup>

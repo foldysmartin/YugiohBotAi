@@ -69,7 +69,21 @@ module private Helpers =
             | Ok _ -> ()
             | Error error -> failwith $"actions listed {action} but apply returned {error}"
 
-    let buildMonsterWithModifiers attack defense attackModifier defenseModifier : FieldMonster =
+    let testModificationSource = System.Guid "00000000-0000-0000-0000-000000000001"
+
+    let modificationsFromShorthand attackModifier defenseModifier : Modification list =
+        [
+            if attackModifier > 0 then
+                yield AttackIncrease (attackModifier, testModificationSource)
+            elif attackModifier < 0 then
+                yield AttackDecrease (-attackModifier, testModificationSource)
+            if defenseModifier > 0 then
+                yield DefenseIncrease (defenseModifier, testModificationSource)
+            elif defenseModifier < 0 then
+                yield DefenseDecrease (-defenseModifier, testModificationSource)
+        ]
+
+    let buildMonsterWithModifications attack defense modifications : FieldMonster =
         let card = monsterCard "PropertyMonster" attack defense 4 Warrior Earth
 
         {
@@ -78,8 +92,7 @@ module private Helpers =
             SummonedOnTurn = 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
-            AttackModifier = attackModifier
-            DefenseModifier = defenseModifier
+            Modifications = modifications
         }
 
     let forestDefinition =
@@ -201,7 +214,10 @@ let ``monsterStats never returns negative values`` (attack, defense, attackModif
     let defenseModifier = defenseModifier % 4000 - 2000
 
     let monster =
-        Helpers.buildMonsterWithModifiers attack defense attackModifier defenseModifier
+        Helpers.buildMonsterWithModifications
+            attack
+            defense
+            (Helpers.modificationsFromShorthand attackModifier defenseModifier)
 
     let effectiveAttack, effectiveDefense = GameQueries.monsterStats monster
 

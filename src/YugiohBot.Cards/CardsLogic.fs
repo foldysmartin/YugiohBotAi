@@ -28,6 +28,7 @@ module internal CardsLogic =
             match spell.Key with
             | "BlueMedicine" -> CardEffects.blueMedicineCard ()
             | "MooyanCurry" -> CardEffects.mooyanCurryCard ()
+            | "ShieldAndSword" -> CardEffects.shieldAndSwordCard ()
             | "MachineConversionFactory" -> SpellDefinitions.machineConversionFactory ()
             | "Forest" -> SpellDefinitions.forest ()
             | "Wasteland" -> SpellDefinitions.wasteland ()

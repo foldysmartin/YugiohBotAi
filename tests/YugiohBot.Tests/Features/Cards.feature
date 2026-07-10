@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 31 definitions
+Scenario: Card pool contains exactly 32 definitions
 
-    Then the card pool contains 31 definitions
+    Then the card pool contains 32 definitions
 
 
 
@@ -47,6 +47,12 @@ Scenario: Blue Medicine is a normal spell in the pool
 Scenario: Mooyan Curry is a normal spell in the pool
 
     Then card definition "MooyanCurry" is a normal spell named "Mooyan Curry"
+
+
+
+Scenario: Shield & Sword is a normal spell in the pool
+
+    Then card definition "ShieldAndSword" is a normal spell named "Shield & Sword"
 
 
 
@@ -193,6 +199,14 @@ Scenario: Instantiated Mooyan Curry is a normal spell
     When Mooyan Curry is instantiated from the catalog
 
     Then the instantiated card is a normal spell named "Mooyan Curry"
+
+
+
+Scenario: Instantiated Shield & Sword is a normal spell
+
+    When Shield & Sword is instantiated from the catalog
+
+    Then the instantiated card is a normal spell named "Shield & Sword"
 
 
 
