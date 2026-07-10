@@ -1,0 +1,35 @@
+---
+description: XML documentation conventions for public .fsi signature files
+alwaysApply: true
+---
+
+# XML documentation (`.fsi` only)
+
+All public types and `val` members in `.fsi` files under `src/` library projects must have `///` documentation.
+
+## Tags
+
+| Situation | Tag |
+|-----------|-----|
+| Summary | `<summary>` |
+| Public type/member reference | `<see cref="T:Full.Namespace.Type"/>` or `<see cref="M:Full.Namespace.Module.fn(args)"/>` |
+| Related public API | `<seealso cref="..."/>` |
+| Internal delegation | `<remarks>Delegates to internal …</remarks>` |
+| Parameters / returns | `<param>`, `<returns>` |
+
+Use **full XML signatures** in `cref` (F# format). Validate with `WarnOn 3390` (solution-wide).
+
+## Record types
+
+- Document every public `type`.
+- For `Card` in `GameStateType.fsi`, document **each** of the 14 function fields with `<summary>`, `<returns>` where applicable, and `<seealso>` for public type dependencies.
+
+## Module functions
+
+Every public `val` in facade modules (`Duel`, `GameQueries`, `Shuffle`, `Cards`, …) requires full XML including cross-references to types in signatures and `<remarks>` when delegating to internal modules.
+
+## Do not
+
+- Document public members in `.fs` implementation files (move docs to `.fsi`).
+- Use short C#-style `cref` names.
+- Reference internal module names in `cref`.

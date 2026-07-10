@@ -70,7 +70,7 @@ let private runStandardDuel (io: ConsoleIO) =
     | Ok p1Deck, Ok p2Deck ->
         let firstPlayer = randomFirstPlayer rng
 
-        match createGame rng firstPlayer p1Deck p2Deck with
+        match Duel.createGame rng firstPlayer p1Deck p2Deck with
         | Error error ->
             eprintfn "%s" (formatSetupError error)
             1

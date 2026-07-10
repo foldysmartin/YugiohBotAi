@@ -2,12 +2,12 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="ShuffleImpl.fs" />
+    <Compile Include="Shuffle.fsi" />
     <Compile Include="Shuffle.fs" />
-    <Compile Include="Shuffle.Public.fs" />
   </ItemGroup>
 
 </Project>

@@ -1,8 +1,8 @@
 module YugiohBot.Tests.Property.EngineInvariants
 
-open FsCheck
-open FsCheck.Xunit
-open Xunit
+open global.FsCheck
+open global.FsCheck.Xunit
+open global.Xunit
 open YugiohBot.CardEffects
 open YugiohBot.Cards
 open YugiohBot.Duel
@@ -25,7 +25,7 @@ module private Helpers =
         let rng = System.Random(positiveSeed seed)
         let deck = makeDeck 10
 
-        match createGame rng (firstPlayer seed) deck deck with
+        match Duel.createGame rng (firstPlayer seed) deck deck with
         | Ok state -> state
         | Error error -> failwith $"createGame failed: {error}"
 
@@ -41,7 +41,7 @@ module private Helpers =
         state.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
 
     let pickFirstListedAction (state: GameState) : GameAction option =
-        let listed = actions state
+        let listed = Duel.actions state
 
         if List.isEmpty listed then
             None
@@ -49,7 +49,7 @@ module private Helpers =
             Some listed.[0]
 
     let applyListedAction (state: GameState) (action: GameAction) : GameState =
-        match apply state action with
+        match Duel.apply state action with
         | Ok next -> next
         | Error error -> failwith $"Listed action {action} failed: {error}"
 
@@ -64,8 +64,8 @@ module private Helpers =
                 walkFirstLegal next (stepsRemaining - 1)
 
     let assertListedActionsSucceed (state: GameState) =
-        for action in actions state do
-            match apply state action with
+        for action in Duel.actions state do
+            match Duel.apply state action with
             | Ok _ -> ()
             | Error error -> failwith $"actions listed {action} but apply returned {error}"
 
@@ -84,7 +84,7 @@ module private Helpers =
         ]
 
     let buildMonsterWithModifications attack defense modifications : FieldMonster =
-        let card = monsterCard "PropertyMonster" attack defense 4 Warrior Earth
+        let card = CardEffects.monsterCard "PropertyMonster" attack defense 4 Warrior Earth
 
         {
             Card = card
@@ -138,9 +138,9 @@ module private Helpers =
 [<Property(MaxTest = 100)>]
 let ``SentToGraveyard removes exactly one field occupant`` (seed: int) =
     let state =
-        Helpers.createSeededGame seed
-        |> Helpers.setForestInFieldZone "OldField" FaceUp
-        |> Helpers.addForestToHand "NewField"
+        let gameState = Helpers.createSeededGame seed
+        let withField = Helpers.setForestInFieldZone gameState "OldField" SpellTrapPosition.FaceUp
+        Helpers.addForestToHand withField "NewField"
 
     let player = state.ActivePlayer
     let zones = state.Zones.[player]

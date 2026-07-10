@@ -56,7 +56,7 @@ type GameSteps() =
     let applyActionExpectOk (action: GameAction) =
         let current = requireState ()
 
-        match apply current action with
+        match Duel.apply current action with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -65,7 +65,7 @@ type GameSteps() =
     let applyActionExpectError (action: GameAction) =
         let current = requireState ()
 
-        match apply current action with
+        match Duel.apply current action with
         | Ok _ -> failwith $"Expected Error from {action}, got Ok"
         | Error e -> applyError <- Some e
 
@@ -73,17 +73,17 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.id) with
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
         | Ok afterDeclare ->
             let mutable currentState = afterDeclare
 
             for tributeId in tributeCardIds do
-                match apply currentState (Tribute tributeId) with
+                match Duel.apply currentState (Tribute tributeId) with
                 | Error e -> failwith $"Expected Ok from Tribute, got Error {e}"
                 | Ok next -> currentState <- next
 
-            match apply currentState (SelectZone zoneIndex) with
+            match Duel.apply currentState (SelectZone zoneIndex) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
@@ -93,17 +93,17 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (SetMonster card.id) with
+        match Duel.apply current (SetMonster card.id) with
         | Error e -> failwith $"Expected Ok from SetMonster, got Error {e}"
         | Ok afterDeclare ->
             let mutable currentState = afterDeclare
 
             for tributeId in tributeCardIds do
-                match apply currentState (Tribute tributeId) with
+                match Duel.apply currentState (Tribute tributeId) with
                 | Error e -> failwith $"Expected Ok from Tribute, got Error {e}"
                 | Ok next -> currentState <- next
 
-            match apply currentState (SelectZone zoneIndex) with
+            match Duel.apply currentState (SelectZone zoneIndex) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
@@ -112,10 +112,10 @@ type GameSteps() =
     let applyDeclareAndSelectZone (declare: GameAction) (zoneIndex: int) =
         let current = requireState ()
 
-        match apply current declare with
+        match Duel.apply current declare with
         | Error e -> failwith $"Expected Ok from {declare}, got Error {e}"
         | Ok afterDeclare ->
-            match apply afterDeclare (SelectZone zoneIndex) with
+            match Duel.apply afterDeclare (SelectZone zoneIndex) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
@@ -150,7 +150,7 @@ type GameSteps() =
 
     [<When>]
     member _.``a game is created with player (.*) going first`` (player) =
-        match createGame testRng (parsePlayer player) player1Deck player2Deck with
+        match Duel.createGame testRng (parsePlayer player) player1Deck player2Deck with
         | Ok gameState ->
             state <- Some gameState
             setupError <- None
@@ -919,7 +919,7 @@ type GameSteps() =
         let attackerZone = attackerZoneFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -930,7 +930,7 @@ type GameSteps() =
         let current = requireState ()
         let attackerZone = attackerZoneFromName current attackerName
 
-        match apply current (Attack (attackerZone, Direct)) with
+        match Duel.apply current (Attack (attackerZone, Direct)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -942,7 +942,7 @@ type GameSteps() =
         let attackerZone = attackerZoneFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -951,7 +951,7 @@ type GameSteps() =
         let current = requireState ()
         let attackerZone = attackerZoneFromName current attackerName
 
-        match apply current (Attack (attackerZone, Direct)) with
+        match Duel.apply current (Attack (attackerZone, Direct)) with
         | Ok _ -> failwith "Expected Error from Direct Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -961,7 +961,7 @@ type GameSteps() =
         let attackerZone = attackerZoneFromName current attackerName
         let ownCardId = lookupCardId ownMonsterName
 
-        match apply current (Attack (attackerZone, AttackTarget.Monster ownCardId)) with
+        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster ownCardId)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -969,7 +969,7 @@ type GameSteps() =
     member _.``the active player attempts to attack from zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (Attack (int zoneIndex, Direct)) with
+        match Duel.apply current (Attack (int zoneIndex, Direct)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -977,7 +977,7 @@ type GameSteps() =
     member _.``the active player attempts to attack from invalid zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (Attack (int zoneIndex, Direct)) with
+        match Duel.apply current (Attack (int zoneIndex, Direct)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -985,7 +985,7 @@ type GameSteps() =
     member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (FlipMonster (int zoneIndex)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -995,7 +995,7 @@ type GameSteps() =
     member _.``the active player attempts to flip monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (FlipMonster (int zoneIndex)) with
         | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1003,7 +1003,7 @@ type GameSteps() =
     member _.``the active player attempts to flip monster in invalid zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (FlipMonster (int zoneIndex)) with
         | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1011,7 +1011,7 @@ type GameSteps() =
     member _.``the active player changes position of monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (ChangePosition (int zoneIndex)) with
+        match Duel.apply current (ChangePosition (int zoneIndex)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1021,7 +1021,7 @@ type GameSteps() =
     member _.``the active player attempts to change position of monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match apply current (ChangePosition (int zoneIndex)) with
+        match Duel.apply current (ChangePosition (int zoneIndex)) with
         | Ok _ -> failwith "Expected Error from ChangePosition, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1108,10 +1108,10 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.id) with
         | Error e -> applyError <- Some e
         | Ok afterDeclare ->
-            match apply afterDeclare (SelectZone (int zoneIndex)) with
+            match Duel.apply afterDeclare (SelectZone (int zoneIndex)) with
             | Ok _ -> failwith "Expected Error from SelectZone, got Ok"
             | Error e -> applyError <- Some e
 
@@ -1125,7 +1125,7 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player enters Battle Phase`` () =
-        match apply (requireState ()) EnterBattlePhase with
+        match Duel.apply (requireState ()) EnterBattlePhase with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1133,13 +1133,13 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player attempts to enter Battle Phase`` () =
-        match apply (requireState ()) EnterBattlePhase with
+        match Duel.apply (requireState ()) EnterBattlePhase with
         | Ok _ -> failwith "Expected Error from EnterBattlePhase, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player enters Main Phase 2`` () =
-        match apply (requireState ()) EnterMainPhase2 with
+        match Duel.apply (requireState ()) EnterMainPhase2 with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1147,13 +1147,13 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player attempts to enter Main Phase 2`` () =
-        match apply (requireState ()) EnterMainPhase2 with
+        match Duel.apply (requireState ()) EnterMainPhase2 with
         | Ok _ -> failwith "Expected Error from EnterMainPhase2, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player attempts to place deck card "(.*)"`` (cardName) =
-        match apply (requireState ()) (PlaceDeckCard (lookupCardId cardName)) with
+        match Duel.apply (requireState ()) (PlaceDeckCard (lookupCardId cardName)) with
         | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1176,7 +1176,7 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player ends their turn`` () =
-        match apply (requireState ()) EnterEndPhase with
+        match Duel.apply (requireState ()) EnterEndPhase with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1184,7 +1184,7 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player attempts to end their turn`` () =
-        match apply (requireState ()) EnterEndPhase with
+        match Duel.apply (requireState ()) EnterEndPhase with
         | Ok _ -> failwith "Expected Error from EnterEndPhase, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1231,31 +1231,31 @@ type GameSteps() =
 
     [<Then>]
     member _.``available actions include EnterEndPhase`` () =
-        Assert.Contains(EnterEndPhase, actions (requireState ()))
+        Assert.Contains(EnterEndPhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``available actions include EnterBattlePhase`` () =
-        Assert.Contains(EnterBattlePhase, actions (requireState ()))
+        Assert.Contains(EnterBattlePhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``available actions include EnterMainPhase2`` () =
-        Assert.Contains(EnterMainPhase2, actions (requireState ()))
+        Assert.Contains(EnterMainPhase2, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``EnterBattlePhase is not available`` () =
-        Assert.DoesNotContain(EnterBattlePhase, actions (requireState ()))
+        Assert.DoesNotContain(EnterBattlePhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``EnterEndPhase is not available`` () =
-        Assert.DoesNotContain(EnterEndPhase, actions (requireState ()))
+        Assert.DoesNotContain(EnterEndPhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``only EnterEndPhase is available`` () =
-        Assert.Equal<list<GameAction>>([ EnterEndPhase ], actions (requireState ()))
+        Assert.Equal<list<GameAction>>([ EnterEndPhase ], Duel.actions (requireState ()))
 
     [<Then>]
     member _.``no actions are available`` () =
-        Assert.Empty(actions (requireState ()))
+        Assert.Empty(Duel.actions (requireState ()))
 
     [<Then>]
     member _.``the game is not over`` () =
@@ -1405,10 +1405,10 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match apply current (SetSpellTrap card.id) with
+        match Duel.apply current (SetSpellTrap card.id) with
         | Error e -> failwith $"Expected Ok from SetSpellTrap, got Error {e}"
         | Ok afterDeclare ->
-            match apply afterDeclare (SelectSpellTrapZone (int zoneIndex)) with
+            match Duel.apply afterDeclare (SelectSpellTrapZone (int zoneIndex)) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
@@ -1477,7 +1477,7 @@ type GameSteps() =
         let afterSet = requireState ()
         let card = findCardByName afterSet "Wasteland"
 
-        match apply afterSet (Activate card.id) with
+        match Duel.apply afterSet (Activate card.id) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1729,7 +1729,7 @@ type GameSteps() =
         let card = findHandCardByName current current.ActivePlayer name
         Assert.True(hasNormalSummonStarter current card.id)
 
-        match apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
 
@@ -1740,7 +1740,7 @@ type GameSteps() =
         let card = findHandCardByName current current.ActivePlayer name
         Assert.True(hasSetMonsterStarter current card.id)
 
-        match apply current (SetMonster card.id) with
+        match Duel.apply current (SetMonster card.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from SetMonster, got Error {e}"
 
@@ -1790,7 +1790,7 @@ type GameSteps() =
     [<Then>]
     member _.``unknown tribute is not available`` () =
         let unknownId = System.Guid.NewGuid()
-        Assert.False(actions (requireState ()) |> List.contains (Tribute unknownId))
+        Assert.False(Duel.actions (requireState ()) |> List.contains (Tribute unknownId))
 
     [<Then>]
     member _.``tribute of "(.*)" is not available`` (name) =
@@ -1966,7 +1966,7 @@ type GameSteps() =
 
     [<Then>]
     member _.``attempting to end turn fails with GameIsOver`` () =
-        match apply (requireState ()) EnterEndPhase with
+        match Duel.apply (requireState ()) EnterEndPhase with
         | Ok _ -> failwith "Expected Error GameIsOver"
         | Error GameIsOver -> ()
         | Error e -> failwith $"Expected GameIsOver, got {e}"
@@ -2165,7 +2165,7 @@ type GameSteps() =
     member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let card = monsterCard cardName 100 100 1 Warrior Earth
+        let card = CardEffects.monsterCard cardName 100 100 1 Warrior Earth
         registerCard cardName card.id
         let zones = current.Zones.[player]
 
@@ -2178,7 +2178,7 @@ type GameSteps() =
         let attackerZone = attackerZoneFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -2188,7 +2188,7 @@ type GameSteps() =
     member _.``player (.*) flips monster in zone (.*)`` (playerName, zoneIndex) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (FlipMonster (int zoneIndex)) with
         | Ok next ->
             if next.PendingResolution.IsSome then
                 match monsterZoneAt next (parsePlayer playerName) (int zoneIndex) with
@@ -2206,7 +2206,7 @@ type GameSteps() =
         let mutable currentState = current
 
         for cardName in pickOrder do
-            match apply currentState (PlaceDeckCard (lookupCardId cardName)) with
+            match Duel.apply currentState (PlaceDeckCard (lookupCardId cardName)) with
             | Ok next -> currentState <- next
             | Error e -> failwith $"Expected Ok from PlaceDeckCard {cardName}, got Error {e}"
 
@@ -2220,7 +2220,7 @@ type GameSteps() =
     member _.``player (.*) attempts to place deck card "(.*)"`` (playerName, cardName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match apply current (PlaceDeckCard (lookupCardId cardName)) with
+        match Duel.apply current (PlaceDeckCard (lookupCardId cardName)) with
         | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
         | Error e -> applyError <- Some e
 
@@ -2228,7 +2228,7 @@ type GameSteps() =
     member _.``player (.*) places deck card "(.*)"`` (playerName, cardName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match apply current (PlaceDeckCard (lookupCardId cardName)) with
+        match Duel.apply current (PlaceDeckCard (lookupCardId cardName)) with
         | Ok next ->
             if next.PendingResolution.IsNone then
                 clearResolvingCard ()

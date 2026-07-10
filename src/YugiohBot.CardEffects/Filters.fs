@@ -2,25 +2,9 @@ namespace YugiohBot.CardEffects
 
 open YugiohBot.Duel
 
-module internal FiltersImpl =
-
-    let hasType (monsterType: MonsterType) (fieldMonster: FieldMonster) =
-        match fieldMonster.Card.info with
-        | CardInfo.Monster (_, _, _, _, cardMonsterType, _) -> cardMonsterType = monsterType
-        | _ -> false
-
-    let hasAttribute (attribute: Attribute) (fieldMonster: FieldMonster) =
-        match fieldMonster.Card.info with
-        | CardInfo.Monster (_, _, _, _, _, cardAttribute) -> cardAttribute = attribute
-        | _ -> false
-
-    let anyOf (predicates: (FieldMonster -> bool) list) (fieldMonster: FieldMonster) =
-        predicates |> List.exists (fun predicate -> predicate fieldMonster)
-
-    let allOf (predicates: (FieldMonster -> bool) list) (fieldMonster: FieldMonster) =
-        predicates |> List.forall (fun predicate -> predicate fieldMonster)
-
-    let faceUp (fieldMonster: FieldMonster) =
-        match fieldMonster.Position with
-        | FaceUpAttack | FaceUpDefense -> true
-        | FaceDownDefense -> false
+module Filters =
+    let hasType monsterType fieldMonster = FiltersImpl.hasType monsterType fieldMonster
+    let hasAttribute attribute fieldMonster = FiltersImpl.hasAttribute attribute fieldMonster
+    let anyOf predicates fieldMonster = FiltersImpl.anyOf predicates fieldMonster
+    let allOf predicates fieldMonster = FiltersImpl.allOf predicates fieldMonster
+    let faceUp fieldMonster = FiltersImpl.faceUp fieldMonster

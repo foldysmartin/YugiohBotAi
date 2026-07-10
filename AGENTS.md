@@ -7,7 +7,8 @@
 
 ## Module boundaries
 
-- Each project has one concern; its published contract lives in `*.Public.fs` files (see `.cursor/rules/public-surface.mdc`; enforced by `YugiohBot.ArchitectureTests`)
+- Each library project exposes its cross-project contract through **`.fsi` signature files** paired with **`.fs` implementations** (see `.cursor/rules/signature-files.mdc`; enforced by `YugiohBot.ArchitectureTests`)
+- Related rules: `xml-documentation.mdc`, `compiler-settings.mdc`
 - Dependency direction (each project may only reference projects above it in this list):
 
 ```text
@@ -22,6 +23,12 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
 - Do not add project references that violate this graph
+
+### Architecture tests (`YugiohBot.ArchitectureTests`)
+
+- **Signature files** — `SignatureFilesExist`, `FsiImplementationPairs`.
+- **Internal-only files** — `NonPublicFilesAreInternal` (exempts paired `.fs`, `Program.fs`).
+- **Legacy forbidden** — `NoLegacyPublicApiFiles`.
 
 ## Parse, don't validate
 
@@ -46,11 +53,11 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 
 ## Debugging
 
-- When TickSpec tests fail, use **`*.fsx` scripts** to interactively probe the public API — load state, call `createGame` / `actions` / `apply`, inspect results
+- When TickSpec tests fail, use **`*.fsx` scripts** to interactively probe the public API — load state, call `Duel.createGame` / `Duel.actions` / `Duel.apply`, inspect results
 - Place scripts under `temp/`; they are not compiled into any project
 - Keep scripts focused: one scenario per file, no stale experiments
 
 ## Do not
 
 - Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; `Property/*.fs` uses FsCheck property tests for cross-cutting invariants only; `YugiohBot.ArchitectureTests` enforces module-boundary structure)
-- Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, public `Types.fs`) — use `*.Public.fs` instead
+- Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, public `Types.fs`) or convention files (`*.Public.fs`, `PublicApi.fs`) — use `.fsi`/`.fs` pairs instead

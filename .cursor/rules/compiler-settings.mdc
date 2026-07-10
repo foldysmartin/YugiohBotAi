@@ -1,0 +1,36 @@
+---
+description: Compiler warning and documentation settings for YugiohBot
+alwaysApply: true
+---
+
+# Compiler settings
+
+## Solution-wide
+
+Root `Directory.Build.props`:
+
+- `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
+- F# `<WarnOn>1182;3180;3181;3182;3390;3391;3559;3560;3577</WarnOn>`
+
+All warnings fail the build, including invalid XML documentation (3390).
+
+## src/ libraries only
+
+`src/Directory.Build.props`:
+
+```xml
+<GenerateDocumentationFile>true</GenerateDocumentationFile>
+```
+
+Remove duplicate `GenerateDocumentationFile` from individual library `.fsproj` files.
+
+## Out of scope
+
+- Console and test projects are not required to emit XML doc files.
+- Console is not required to have `.fsi` files.
+
+## Do not
+
+- Disable `TreatWarningsAsErrors` per project without approval.
+- Suppress 3390 without fixing XML.
+- Add `#nowarn` for public API doc gaps in `src/` libraries.

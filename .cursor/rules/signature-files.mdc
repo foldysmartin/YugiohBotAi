@@ -1,0 +1,65 @@
+---
+description: Published contract via F# signature files (.fsi) paired with implementation files
+alwaysApply: true
+---
+
+# Published contract (`.fsi` signature files)
+
+Each library project under `src/` exposes its cross-project surface through **`.fsi` signature files** paired with **`.fs` implementation files**. The compiler enforces accessibility; undeclared members in a paired `.fs` file are private to that file.
+
+## Scope
+
+Applies to the six library projects: `YugiohBot.Shuffle`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`.
+
+Console and test projects do not use `.fsi` files.
+
+## File layout
+
+- **`{Name}Type.fsi` / `{Name}Type.fs`** — namespace-level types for a logical cluster.
+- **`{Module}.fsi` / `{Module}.fs`** — public function modules (`val` in `.fsi`, `let` in `.fs`).
+- **Internal `*.fs` files** — `module internal` or `type internal`; no `.fsi`.
+- **`Program.fs`** — exempt from pairing and internal-module requirement.
+
+## Duel type clusters
+
+- `DuelType.fsi` — standalone domain types (`PlayerId`, `Phase`, `GameAction`, …).
+- `GameStateType.fsi` — mutually recursive cluster (`CardLocation` through `GameState`); do not split `and`-linked types.
+
+## Compile order
+
+Each `.fsi` must appear **immediately before** its paired `.fs` in the `.fsproj`.
+
+## Surface size
+
+- Export only what at least one downstream project actually uses.
+- Add to `.fsi` on demand; remove unused exports.
+- Do not expose helpers unless a consumer needs them.
+
+## AutoOpen
+
+- **Do not** add `[<AutoOpen>]` to new public modules.
+- `Duel` and `CardEffects` facade modules are **not** AutoOpen; consumers use `Duel.createGame`, `CardEffects.monsterCard`, etc.
+
+## Internal layout
+
+Implementor may either:
+- Keep internal modules in separate `{Name}.fs` files, or
+- Co-locate `module internal` with public forwards in a paired `{Module}.fs`.
+
+Unpaired `.fs` files (no matching `.fsi`) must declare `module internal` or `type internal`.
+
+## Consumers
+
+- Downstream projects and TickSpec step bindings use **`.fsi` surface only** — never call `internal` modules.
+- Test helpers live in `tests/YugiohBot.Tests/StepDefinitions/` — not in production `.fsi`.
+
+## Architecture tests
+
+`SignatureFilesExist`, `FsiImplementationPairs`, `NonPublicFilesAreInternal`, `NoLegacyPublicApiFiles`.
+
+## Do not
+
+- Add public API outside paired `.fsi`/`.fs`.
+- Add or keep `*.Public.fs` or `PublicApi.fs`.
+- Add test query helpers to production `.fsi` files.
+- Call `internal` modules from TickSpec step bindings.

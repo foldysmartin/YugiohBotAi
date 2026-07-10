@@ -1,0 +1,203 @@
+namespace YugiohBot.Duel
+
+/// <summary>Identifies which duelist is acting or owns a zone.</summary>
+type PlayerId =
+    | Player1
+    | Player2
+
+/// <summary>Battle position of a monster on the field.</summary>
+type Position =
+    | FaceUpAttack
+    | FaceUpDefense
+    | FaceDownDefense
+
+/// <summary>Monster attribute used by card definitions and effects.</summary>
+type Attribute =
+    | Dark
+    | Light
+    | Earth
+    | Water
+    | Fire
+    | Wind
+
+/// <summary>Monster type used by card definitions and effect filters.</summary>
+type MonsterType =
+    | Insect
+    | Beast
+    | Plant
+    | BeastWarrior
+    | Warrior
+    | Zombie
+    | Dragon
+    | Dinosaur
+    | Fish
+    | Machine
+    | Fiend
+    | Rock
+    | Spellcaster
+    | Aqua
+    | Fairy
+
+/// <summary>Spell card category.</summary>
+type SpellType =
+    | Normal
+    | Field
+    | Equip
+
+/// <summary>Face-up or face-down state of a spell or trap on the field.</summary>
+type SpellTrapPosition =
+    | FaceDown
+    | FaceUp
+
+/// <summary>Location on the field identified by zone kind and index.</summary>
+type FieldZone =
+    | MonsterZone of index: int
+    | SpellTrapZone of index: int
+    | FieldSpellZone
+
+/// <summary>Unique identifier for a card instance in a duel.</summary>
+type CardId = System.Guid
+
+/// <summary>Stat modification applied to a field monster, tagged with its source card.</summary>
+type Modification =
+    | AttackIncrease of amount: int * sourceCard: CardId
+    | AttackDecrease of amount: int * sourceCard: CardId
+    | DefenseIncrease of amount: int * sourceCard: CardId
+    | DefenseDecrease of amount: int * sourceCard: CardId
+    | SwapAttackAndDefense of sourceCard: CardId
+
+/// <summary>Printed card data for monsters and spells.</summary>
+type CardInfo =
+    | Monster of
+        name: string * attack: int * defense: int * level: int * monsterType: MonsterType * attribute: Attribute
+    | Spell of name: string * spellType: SpellType
+
+/// <summary>Attack declaration target: a defending monster or a direct attack.</summary>
+type AttackTarget =
+    | Monster of defenderCardId: CardId
+    | Direct
+
+/// <summary>Sub-step within battle damage resolution.</summary>
+type DamageTiming =
+    | Start
+    | BeforeDamageCalculation
+    | DamageCalculation of flipped: CardId option
+    | AfterDamageCalculation of flipped: CardId option * destroyed: CardId[]
+    | End of destroyed: CardId[]
+
+/// <summary>Context for an in-progress attack declaration or damage step.</summary>
+type AttackContext = {
+    attackerId: CardId
+    target: AttackTarget
+}
+
+/// <summary>Sub-step within the battle phase.</summary>
+type BattleStep =
+    | Start
+    | Battle
+    | Damage of context: AttackContext * timing: DamageTiming
+    | End
+
+/// <summary>Current turn phase of the duel.</summary>
+type Phase =
+    | DrawPhase
+    | StandbyPhase
+    | MainPhase1
+    | BattlePhase of BattleStep
+    | MainPhase2
+    | EndPhase
+
+/// <summary>Player-chosen action the engine may apply to the current <see cref="T:YugiohBot.Duel.GameState"/>.</summary>
+/// <remarks>
+/// Covers summoning, battle, spell/trap placement and activation, zone selection,
+/// and phase advancement. Invalid combinations are rejected with <see cref="T:YugiohBot.Duel.GameError"/>.
+/// </remarks>
+type GameAction =
+    | NormalSummon of handCardId: CardId
+    | SetMonster of handCardId: CardId
+    | Tribute of cardId: CardId
+    | SelectZone of zoneIndex: int
+    | FlipMonster of zoneIndex: int
+    | ChangePosition of zoneIndex: int
+    | EnterBattlePhase
+    | EnterMainPhase2
+    | EnterEndPhase
+    | Attack of attackerZoneIndex: int * target: AttackTarget
+    | PlaceDeckCard of cardId: CardId
+    | SetSpellTrap of handCardId: CardId
+    | Activate of cardId: CardId
+    | SelectSpellTrapZone of zoneIndex: int
+    | SelectPlayer of player: PlayerId
+    | SelectEquipTarget of cardId: CardId
+
+/// <summary>Observable outcome emitted when an action or effect resolves.</summary>
+/// <remarks>
+/// Events are accumulated into <see cref="T:YugiohBot.Duel.Events"/> lists and folded into
+/// <see cref="T:YugiohBot.Duel.GameState"/> updates.
+/// </remarks>
+type GameEvent =
+    | Tributed of cardId: CardId
+    | Summoned of cardId: CardId * zoneIndex: int
+    | Set of cardId: CardId * zoneIndex: int
+    | FlipSummoned of cardId: CardId
+    | Flipped of cardId: CardId
+    | ChangedPosition of cardId: CardId
+    | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
+    | LifePointsLost of player: PlayerId * amount: int
+    | LookedAtDeck of player: PlayerId * cardIds: CardId list
+    | PlacedOnDeckTop of cardId: CardId
+    | Activated of cardId: CardId
+    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
+    | FieldSpellSet of cardId: CardId
+    | LifePointsGained of player: PlayerId * amount: int
+    | SentToGraveyard of cardId: CardId
+    | ModificationApplied of monsterCardId: CardId * modification: Modification
+    | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
+    | TurnEnded
+    | Equipped of equipCardId: CardId * monsterCardId: CardId
+
+/// <summary>Ordered list of resolved <see cref="T:YugiohBot.Duel.GameEvent"/> values.</summary>
+type Events = GameEvent list
+
+/// <summary>Reason the duel ended.</summary>
+type GameEndReason =
+    | DeckOut of Loser: PlayerId
+    | LifePointsDepleted of Loser: PlayerId
+
+/// <summary>Validation failure when applying a <see cref="T:YugiohBot.Duel.GameAction"/>.</summary>
+/// <remarks>
+/// Each case names a specific rule violation, such as illegal zone state,
+/// exhausted once-per-turn limits, or invalid battle declarations.
+/// </remarks>
+type GameError =
+    | GameIsOver
+    | ActionNotAvailable of GameAction
+    | CardNotInHand of CardId
+    | ZoneOccupied of zoneIndex: int
+    | ZoneEmpty of zoneIndex: int
+    | NotAMonster of CardId
+    | NormalSummonAlreadyUsed
+    | MonsterSummonedThisTurn of zoneIndex: int
+    | PositionAlreadyChanged of zoneIndex: int
+    | InvalidPositionForFlip of zoneIndex: int
+    | InvalidPositionForChange of zoneIndex: int
+    | BattlePhaseNotAllowedOnTurnOne
+    | InvalidZoneIndex of zoneIndex: int
+    | MonsterAlreadyAttacked of zoneIndex: int
+    | AttackerNotInAttackPosition of zoneIndex: int
+    | DirectAttackNotAllowed
+    | DefenderNotFound of cardId: CardId
+    | CannotAttackOwnMonster of cardId: CardId
+    | CardNotOnField of cardId: CardId
+    | InvalidPlacedOnDeckTop of cardId: CardId
+    | NotASpell of cardId: CardId
+    | NoEmptySpellTrapZone
+    | SpellTrapZoneOccupied of zoneIndex: int
+    | SpellTrapZoneEmpty of zoneIndex: int
+    | CardNotFaceDown of cardId: CardId
+    | CardAlreadyFaceUp of cardId: CardId
+    | InvalidEquipTarget of cardId: CardId
+
+/// <summary>Setup failure when creating a new duel.</summary>
+type SetupError =
+    | DeckTooSmall of PlayerId * required: int * actual: int

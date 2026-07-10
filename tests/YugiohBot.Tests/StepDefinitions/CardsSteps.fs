@@ -326,6 +326,6 @@ type CardsSteps() =
         let card = findHandCardByName current current.ActivePlayer "Skull Servant"
         Assert.True(hasNormalSummonStarter current card.id)
 
-        match apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"

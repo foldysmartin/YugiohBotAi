@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="PublicSurfaceAnalysis.fs" />
     <Compile Include="ArchitectureTests.fs" />
   </ItemGroup>
 

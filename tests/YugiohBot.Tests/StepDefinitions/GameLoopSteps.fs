@@ -60,13 +60,13 @@ type GameLoopSteps() =
 
         let firstPlayer = randomFirstPlayer rng
 
-        match createGame rng firstPlayer player1Deck player2Deck with
+        match Duel.createGame rng firstPlayer player1Deck player2Deck with
         | Ok state -> gameState <- Some state
         | Error error -> failwith $"createGame failed: {error}"
 
     [<When>]
     member _.``a game loop duel starts with player (.*) going first`` (player) =
-        match createGame testRng (parsePlayer player) player1Deck player2Deck with
+        match Duel.createGame testRng (parsePlayer player) player1Deck player2Deck with
         | Ok state -> gameState <- Some state
         | Error error -> failwith $"createGame failed: {error}"
 
