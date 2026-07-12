@@ -3,7 +3,7 @@ namespace YugiohBot.Tests.StepDefinitions
 open TickSpec
 open global.Xunit
 open YugiohBot.Duel
-open YugiohBot.CardEffects
+open YugiohBot.CardEffects.MonsterDraft
 open StepHelpers
 
 module private BigEyeGameStepHelpers =
@@ -813,6 +813,246 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``zone (.*) already has a face-up attack wind insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeWindInsectMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack wind insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeWindInsectMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense wind insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeWindInsectMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (int atk)
+                    (int def)
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack earth monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeEarthMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    4
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack earth monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeEarthMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    4
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense earth monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeEarthMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (int atk)
+                    (int def)
+                    4
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack fish monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStatsAndAttribute
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    4
+                    Fish
+                    Water
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack fish monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeTypedMonsterInZoneWithStatsAndAttribute
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (int atk)
+                    (int def)
+                    4
+                    Fish
+                    Water
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeBladeflyMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-up attack bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeBladeflyMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceUpAttack
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeBladeflyMonsterInZoneWithStats
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeBladeflyMonsterInZoneWithStats
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has bladefly monster "(.*)" with (.*) atk and (.*) def in hand`` (name, _attack, _defense) =
+        let current = requireState ()
+        state <- Some (addBladeflyToHand current current.ActivePlayer name)
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has wind insect monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
+        let current = requireState ()
+        state <- Some (addWindInsectMonsterToHand current current.ActivePlayer name (int attack) (int defense))
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has earth monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
+        let current = requireState ()
+        state <- Some (addEarthMonsterToHand current current.ActivePlayer name (int attack) (int defense) 4)
+
+    [<Given>]
+    [<When>]
     member _.``opponent zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
         let opponent = opponentOf current.ActivePlayer
@@ -1174,6 +1414,7 @@ type GameSteps() =
 
         applyError <- None
 
+    [<Given>]
     [<When>]
     member _.``the active player ends their turn`` () =
         match Duel.apply (requireState ()) EnterEndPhase with
@@ -2165,7 +2406,7 @@ type GameSteps() =
     member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let card = CardEffects.monsterCard cardName 100 100 1 Warrior Earth
+        let card = monster cardName 100 100 1 Warrior Earth |> build
         registerCard cardName card.id
         let zones = current.Zones.[player]
 

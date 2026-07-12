@@ -2,67 +2,147 @@
 
 
 
+
+
+
+
   <PropertyGroup>
 
+
+
     <TargetFramework>net10.0</TargetFramework>
+
+
 
   </PropertyGroup>
 
 
 
+
+
+
+
   <ItemGroup>
+
+
 
     <Compile Include="FieldLookup.fs" />
 
+
+
     <Compile Include="Summon.fs" />
+
+
 
     <Compile Include="Position.fs" />
 
+
+
     <Compile Include="AttackEligibility.fs" />
 
-    <Compile Include="FlipLookReorder.fs" />
+
+
+    <Compile Include="LookReorder.fs" />
+
+
 
     <Compile Include="Cards.fs" />
 
+
+
     <Compile Include="SpellCards.fs" />
+
+
 
     <Compile Include="FiltersImpl.fs" />
 
-    <Compile Include="SpellBuilderType.fsi" />
 
-    <Compile Include="SpellBuilderType.fs" />
 
-    <Compile Include="SpellBuilderImpl.fs" />
+    <Compile Include="CardEffectsType.fsi" />
 
-    <Compile Include="SpellBuilder.fsi" />
 
-    <Compile Include="SpellBuilder.fs" />
 
-    <Compile Include="BlueMedicine.fs" />
+    <Compile Include="CardEffectsType.fs" />
 
-    <Compile Include="MooyanCurry.fs" />
 
-    <Compile Include="ShieldAndSword.fs" />
 
-    <Compile Include="CardEffects.fsi" />
+    <Compile Include="EquipBaseImpl.fs" />
 
-    <Compile Include="CardEffects.fs" />
+
+
+    <Compile Include="DraftBuildImpl.fs" />
+
+
+
+    <Compile Include="BuffBehaviourCore.fs" />
+
+
+
+    <Compile Include="SpellDraftBuffImpl.fs" />
+
+
+
+    <Compile Include="SpellDraftNormalImpl.fs" />
+
+
+
+    <Compile Include="MonsterDraftBuffImpl.fs" />
+
+
+
+    <Compile Include="MonsterDraftFlipImpl.fs" />
+
+
+
+    <Compile Include="SpellDraft.fsi" />
+
+
+
+    <Compile Include="SpellDraft.fs" />
+
+
+
+    <Compile Include="MonsterDraft.fsi" />
+
+
+
+    <Compile Include="MonsterDraft.fs" />
+
+
 
     <Compile Include="Filters.fsi" />
 
+
+
     <Compile Include="Filters.fs" />
 
+
+
   </ItemGroup>
+
+
+
+
 
 
 
   <ItemGroup>
 
+
+
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
 
+
+
   </ItemGroup>
+
+
+
+
 
 
 
 </Project>
+
+
 

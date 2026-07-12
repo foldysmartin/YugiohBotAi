@@ -2,7 +2,7 @@ module internal StepHelpers
 
 open YugiohBot.Cards
 open YugiohBot.Duel
-open YugiohBot.CardEffects
+open YugiohBot.CardEffects.MonsterDraft
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
 
@@ -49,12 +49,15 @@ let parsePlayerOrRole (name: string) (state: GameState) : PlayerId =
     | "opponent" -> opponentOf state.ActivePlayer
     | other -> parsePlayer other
 
+let vanillaMonster name attack defense level monsterType attribute : Card =
+    let card = monster name level attack defense monsterType attribute |> build
+    registerCard name card.id
+    card
+
 let makeDeck (prefix: string) (count: int) : Card list =
     List.init count (fun i ->
         let name = $"{prefix}{i}"
-        let card = CardEffects.monsterCard name 100 100 1 Warrior Earth
-        registerCard name card.id
-        card)
+        vanillaMonster name 100 100 1 Warrior Earth)
 
 let deckCount (state: GameState) (player: PlayerId) : int =
     state.Zones.[player].Deck.Length
@@ -133,7 +136,7 @@ let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Ca
         | CardInfo.Spell (cardName, _) -> cardName = name)
 
 let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
-    let card = CardEffects.monsterCard name 100 100 1 Warrior Earth
+    let card = vanillaMonster name 100 100 1 Warrior Earth
     registerCard name card.id
     let zones = state.Zones.[player]
 
@@ -151,7 +154,7 @@ let placeMonsterInZoneWithStatsAndFlags
     (summonedOnTurn: int)
     (positionChangedOnTurn: int option)
     : GameState =
-    let card = CardEffects.monsterCard name atk def 1 Warrior Earth
+    let card = vanillaMonster name atk def 1 Warrior Earth
     registerCard name card.id
 
     let fieldMonster = {
@@ -208,7 +211,7 @@ let placeMonsterWithModifiers
     (defenseModifier: int)
     (summonedOnTurn: int)
     : GameState =
-    let card = CardEffects.monsterCard name atk def 1 Warrior Earth
+    let card = vanillaMonster name atk def 1 Warrior Earth
     registerCard name card.id
 
     let fieldMonster = {
@@ -272,19 +275,13 @@ let monsterZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) :
     monsterZoneAt state player zoneIndex |> Option.map (fun m -> m.Position)
 
 let monsterCardWithLevel name attack defense level : Card =
-    let card = CardEffects.monsterCard name attack defense level Warrior Earth
-    registerCard name card.id
-    card
+    vanillaMonster name attack defense level Warrior Earth
 
 let monsterCardWithType name attack defense level monsterType : Card =
-    let card = CardEffects.monsterCard name attack defense level monsterType Earth
-    registerCard name card.id
-    card
+    vanillaMonster name attack defense level monsterType Earth
 
 let monsterCardWithTypeAndAttribute name attack defense level monsterType attribute : Card =
-    let card = CardEffects.monsterCard name attack defense level monsterType attribute
-    registerCard name card.id
-    card
+    vanillaMonster name attack defense level monsterType attribute
 
 let private catalogDefinition (key: string) : CardDefinition =
     Cards.all |> List.find (fun definition -> CardDefinition.key definition = key)
@@ -300,6 +297,9 @@ let private withDisplayName (displayName: string) (card: Card) : Card =
 
 let catalogCard (key: string) (displayName: string) : Card =
     catalogDefinition key |> Cards.instantiate |> withDisplayName displayName
+
+let bladeflyCard (name: string) : Card =
+    catalogCard "Bladefly" name
 
 let blueMedicineCard (name: string) : Card =
     catalogCard "BlueMedicine" name
@@ -577,6 +577,27 @@ let addTypedMonsterToHand
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
+let addWindInsectMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) : GameState =
+    let card = monsterCardWithTypeAndAttribute name attack defense 4 Insect Wind
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let addEarthMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) (level: int) : GameState =
+    let card = monsterCardWithTypeAndAttribute name attack defense level Beast Earth
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let addBladeflyToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    let card = bladeflyCard name
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
 let placeTypedMonsterInZoneWithStatsAndAttribute
     (state: GameState)
     (player: PlayerId)
@@ -592,6 +613,61 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
     : GameState =
     let card = monsterCardWithTypeAndAttribute name atk def level monsterType attribute
     registerCard name card.id
+
+    let fieldMonster = {
+        Card = card
+        Position = position
+        SummonedOnTurn = summonedOnTurn
+        PositionChangedOnTurn = None
+        AttackedOnTurn = None
+        Modifications = []
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedMonsterZones =
+        zones.MonsterZones
+        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let placeWindInsectMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (summonedOnTurn: int)
+    : GameState =
+    placeTypedMonsterInZoneWithStatsAndAttribute state player zoneIndex position name atk def 4 Insect Wind summonedOnTurn
+
+let placeEarthMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (atk: int)
+    (def: int)
+    (level: int)
+    (summonedOnTurn: int)
+    : GameState =
+    placeTypedMonsterInZoneWithStatsAndAttribute state player zoneIndex position name atk def level Beast Earth summonedOnTurn
+
+let placeBladeflyMonsterInZoneWithStats
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : GameState =
+    let card = bladeflyCard name
 
     let fieldMonster = {
         Card = card
@@ -729,10 +805,7 @@ let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameSt
     let zones = state.Zones.[player]
     let cards =
         names
-        |> List.map (fun name ->
-            let card = CardEffects.monsterCard name 100 100 1 Warrior Earth
-            registerCard name card.id
-            card)
+        |> List.map (fun name -> vanillaMonster name 100 100 1 Warrior Earth)
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = cards } }
@@ -774,10 +847,7 @@ let parseQuotedCardNames (spec: string) : string list =
 
 let buildOrderedDeck (names: string list) : Card list =
     names
-    |> List.map (fun name ->
-        let card = CardEffects.monsterCard name 100 100 1 Warrior Earth
-        registerCard name card.id
-        card)
+    |> List.map (fun name -> vanillaMonster name 100 100 1 Warrior Earth)
 
 let bigEyeDefinition () : CardDefinition =
     catalogDefinition "BigEye"

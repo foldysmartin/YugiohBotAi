@@ -29,6 +29,7 @@ module internal CardsData =
           monster "HitotsuMeGiant" "Hitotsu-Me Giant" 1200 1000 4 Beast Earth
           monster "JudgeMan" "Judge Man" 2200 1500 6 Warrior Earth
           monster "KillerNeedle" "Killer Needle" 1200 1000 4 Insect Wind
+          monster "Bladefly" "Bladefly" 600 350 2 Insect Wind
           monster "MammothGraveyard" "Mammoth Graveyard" 1200 800 3 Zombie Earth
           monster "Megazowler" "Megazowler" 1800 2000 6 Dinosaur Earth
           monster "MysticalElf" "Mystical Elf" 800 2000 4 Spellcaster Light

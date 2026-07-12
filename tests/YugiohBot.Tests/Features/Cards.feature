@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 32 definitions
+Scenario: Card pool contains exactly 33 definitions
 
-    Then the card pool contains 32 definitions
+    Then the card pool contains 33 definitions
 
 
 
@@ -35,6 +35,24 @@ Scenario: Mystical Elf has Light attribute
 Scenario: Killer Needle has Wind attribute
 
     Then card definition "KillerNeedle" has attribute Wind
+
+
+
+Scenario: Bladefly has official stats
+
+    Then card definition "Bladefly" has level 2 attack 600 defense 350
+
+
+
+Scenario: Bladefly has Insect monster type
+
+    Then card definition "Bladefly" has monster type Insect
+
+
+
+Scenario: Bladefly has Wind attribute
+
+    Then card definition "Bladefly" has attribute Wind
 
 
 
@@ -247,6 +265,14 @@ Scenario: Instantiated Dark Elf is a Fairy monster
     When Dark Elf is instantiated from the catalog
 
     Then the instantiated card is a monster named "Dark Elf" with type Fairy and attribute Light
+
+
+
+Scenario: Instantiated Bladefly is an Insect monster
+
+    When Bladefly is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Bladefly" with type Insect and attribute Wind
 
 
 

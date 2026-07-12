@@ -1,6 +1,6 @@
 namespace YugiohBot.CardEffects
 
-module internal FlipLookReorder =
+module internal LookReorder =
 
     open YugiohBot.Duel
 
@@ -29,7 +29,7 @@ module internal FlipLookReorder =
                         )
             | other -> Error (ActionNotAvailable other)
 
-    let lookReorderResolveFlip (lookCount: int) (state: GameState) : Result<ActionResolution, GameError> =
+    let resolve (lookCount: int) (state: GameState) : Result<ActionResolution, GameError> =
         let player = state.ActivePlayer
         let deck = state.Zones.[player].Deck
         let count = min lookCount (List.length deck)

@@ -22,7 +22,7 @@ YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
 YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
-- Do not add project references that violate this graph
+- Card construction and effects live in `YugiohBot.CardEffects` via `SpellDraft`, `MonsterDraft`, and `Filters`; card catalog wiring is in `YugiohBot.Cards` (`SpellDefinitions`, `MonsterDefinitions`, `CardsLogic`).
 
 ### Architecture tests (`YugiohBot.ArchitectureTests`)
 
@@ -60,4 +60,4 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ## Do not
 
 - Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; `Property/*.fs` uses FsCheck property tests for cross-cutting invariants only; `YugiohBot.ArchitectureTests` enforces module-boundary structure)
-- Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, public `Types.fs`) or convention files (`*.Public.fs`, `PublicApi.fs`) — use `.fsi`/`.fs` pairs instead
+- Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, `CardEffects.fs`, public `Types.fs`) or convention files (`*.Public.fs`, `PublicApi.fs`) — use `.fsi`/`.fs` pairs instead

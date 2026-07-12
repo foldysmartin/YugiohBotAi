@@ -27,6 +27,7 @@ module internal Cards =
                 resolveFlip = resolveFlip
                 activate = fun _ -> Error (NotASpell (!cardRef).id)
                 destroy = fun _ -> ActionResolution.Resolved [ SentToGraveyard (!cardRef).id ]
+                tribute = fun _ -> ActionResolution.Resolved [ SentToGraveyard (!cardRef).id ]
                 continuousEffect = fun _ _ -> ActionResolution.Resolved []
             }
 

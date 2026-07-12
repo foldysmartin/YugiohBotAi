@@ -103,3 +103,7 @@ let ``Sword of Dark Destruction`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ShieldAndSword.feature")>]
 let ``Shield & Sword`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Bladefly.feature")>]
+let ``Bladefly`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

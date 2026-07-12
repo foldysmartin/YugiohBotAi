@@ -34,6 +34,12 @@ module internal SpellCards =
             | CardInfo.Spell (_, Field) -> true
             | _ -> false
 
+    let defaultDestroy (_state: GameState) (card: Card) : ActionResolution =
+        ActionResolution.Resolved [ SentToGraveyard card.id ]
+
+    let defaultTribute (_state: GameState) (card: Card) : ActionResolution =
+        ActionResolution.Resolved [ SentToGraveyard card.id ]
+
     let normalSpellCard
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
@@ -60,6 +66,7 @@ module internal SpellCards =
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
                 destroy = fun state -> destroy state !cardRef
+                tribute = fun state -> defaultTribute state !cardRef
                 continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 
@@ -91,13 +98,11 @@ module internal SpellCards =
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
                 destroy = fun state -> destroy state !cardRef
+                tribute = fun state -> defaultTribute state !cardRef
                 continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 
         !cardRef
-
-    let defaultDestroy (_state: GameState) (card: Card) : ActionResolution =
-        ActionResolution.Resolved [ SentToGraveyard card.id ]
 
     let noContinuousEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []

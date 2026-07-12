@@ -128,6 +128,12 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     destroy: GameState -> ActionResolution
 
+    /// <summary>Resolves tribute of this card from a monster zone and emits resulting events.</summary>
+    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing tribute outcomes.</returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    tribute: GameState -> ActionResolution
+
     /// <summary>
     /// Resolves ongoing effects triggered by a single game event.
     /// Called after each applied event for every card on the field;

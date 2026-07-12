@@ -40,6 +40,7 @@ type Card = {
 
     activate: GameState -> Result<ActionResolution, GameError>
     destroy: GameState -> ActionResolution
+    tribute: GameState -> ActionResolution
     continuousEffect: GameState -> GameEvent -> ActionResolution
 }
 

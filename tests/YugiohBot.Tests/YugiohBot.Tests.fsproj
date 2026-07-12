@@ -42,6 +42,7 @@
     <EmbeddedResource Include="Features\SilverBowAndArrow.feature" />
     <EmbeddedResource Include="Features\SwordOfDarkDestruction.feature" />
     <EmbeddedResource Include="Features\ShieldAndSword.feature" />
+    <EmbeddedResource Include="Features\Bladefly.feature" />
   </ItemGroup>
 
   <ItemGroup>

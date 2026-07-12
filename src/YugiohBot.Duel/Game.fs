@@ -144,6 +144,10 @@ module internal Game =
 
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
         match GameQueriesImpl.findCardLocation state card.id with
+        | OnField (player, MonsterZone zoneIndex) ->
+            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            | Some { Position = FaceUpAttack | FaceUpDefense } -> true
+            | _ -> false
         | OnField (player, SpellTrapZone zoneIndex) ->
             match state.Zones.[player].SpellTrapZones.[zoneIndex] with
             | Some { Position = FaceUp } -> true
@@ -339,7 +343,17 @@ module internal Game =
                 let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
                 updateMonsterInZone state player zones zoneIndex updated
 
-        | Tributed cardId -> applyEventWithContinuousEffects state (SentToGraveyard cardId)
+        | Tributed cardId ->
+            match GameQueriesImpl.findCardLocation state cardId with
+            | OnField (_, MonsterZone _) ->
+                match findCardOnField state cardId with
+                | None -> state
+                | Some card ->
+                    match card.tribute state with
+                    | ActionResolution.Resolved events ->
+                        events |> List.fold applyEventWithContinuousEffects state
+                    | ActionResolution.AwaitingInput _ -> state
+            | _ -> applyEvent state (SentToGraveyard cardId)
 
         | LifePointsLost (player, amount) ->
             applyLifePointDamage state player amount

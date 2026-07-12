@@ -116,6 +116,10 @@ type CardsSteps() =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "DarkElf"))
 
     [<When>]
+    member _.``Bladefly is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "Bladefly"))
+
+    [<When>]
     member _.``Power of Kaishin is instantiated from the catalog`` () =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "PowerOfKaishin"))
 
@@ -248,12 +252,14 @@ type CardsSteps() =
 
                 let expectedType =
                     match monsterTypeName with
+                    | "Insect" -> Insect
                     | "Aqua" -> Aqua
                     | "Fairy" -> Fairy
                     | other -> failwith $"Unknown monster type: {other}"
 
                 let expectedAttribute =
                     match attributeName with
+                    | "Wind" -> Wind
                     | "Water" -> Water
                     | "Light" -> Light
                     | other -> failwith $"Unknown attribute: {other}"

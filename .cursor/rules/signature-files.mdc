@@ -38,7 +38,7 @@ Each `.fsi` must appear **immediately before** its paired `.fs` in the `.fsproj`
 ## AutoOpen
 
 - **Do not** add `[<AutoOpen>]` to new public modules.
-- `Duel` and `CardEffects` facade modules are **not** AutoOpen; consumers use `Duel.createGame`, `CardEffects.monsterCard`, etc.
+- Public card construction uses `SpellDraft` and `MonsterDraft` (not AutoOpen); consumers use `SpellDraft.field`, `MonsterDraft.monster`, etc.
 
 ## Internal layout
 

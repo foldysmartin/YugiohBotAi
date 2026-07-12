@@ -12,23 +12,15 @@ module internal CardsLogic =
     let instantiate (definition: CardDefinition) : Card =
         match definition with
         | CardDefinition.Monster monster ->
-            let baseCard =
-                CardEffects.monsterCard
-                    monster.Name
-                    monster.Attack
-                    monster.Defense
-                    monster.Level
-                    monster.MonsterType
-                    monster.Attribute
-
             match monster.Key with
-            | "BigEye" -> { baseCard with resolveFlip = CardEffects.lookReorderResolveFlip 5 }
-            | _ -> baseCard
+            | "BigEye" -> MonsterDefinitions.bigEye ()
+            | "Bladefly" -> MonsterDefinitions.bladefly ()
+            | _ -> MonsterDefinitions.vanilla (CardDefinition.Monster monster)
         | CardDefinition.Spell spell ->
             match spell.Key with
-            | "BlueMedicine" -> CardEffects.blueMedicineCard ()
-            | "MooyanCurry" -> CardEffects.mooyanCurryCard ()
-            | "ShieldAndSword" -> CardEffects.shieldAndSwordCard ()
+            | "BlueMedicine" -> SpellDefinitions.blueMedicine ()
+            | "MooyanCurry" -> SpellDefinitions.mooyanCurry ()
+            | "ShieldAndSword" -> SpellDefinitions.shieldAndSword ()
             | "MachineConversionFactory" -> SpellDefinitions.machineConversionFactory ()
             | "Forest" -> SpellDefinitions.forest ()
             | "Wasteland" -> SpellDefinitions.wasteland ()

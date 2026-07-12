@@ -8,6 +8,7 @@
     <Compile Include="SpellDefinitions.fs" />
     <Compile Include="CardsType.fsi" />
     <Compile Include="CardsType.fs" />
+    <Compile Include="MonsterDefinitions.fs" />
     <Compile Include="CardsData.fs" />
     <Compile Include="CardsLogic.fs" />
     <Compile Include="Cards.fsi" />
