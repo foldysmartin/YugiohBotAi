@@ -3,7 +3,7 @@ namespace YugiohBot.Tests.StepDefinitions
 open TickSpec
 open global.Xunit
 open YugiohBot.Duel
-open YugiohBot.CardEffects.MonsterDraft
+open YugiohBot.CardEffects.Monster
 open StepHelpers
 
 module private BigEyeGameStepHelpers =
@@ -2403,6 +2403,23 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``opponent zone (.*) already has a face-down defense buff-flip monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        state <-
+            Some(
+                placeBuffFlipLookReorderMonsterInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    name
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (playerName, zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
         let player = parsePlayer playerName
@@ -2463,7 +2480,7 @@ type GameSteps() =
     member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let card = monster cardName 100 100 1 Warrior Earth |> build
+        let card = create cardName 100 100 1 Warrior Earth |> build
         registerCard cardName card.id
         let zones = current.Zones.[player]
 

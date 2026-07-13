@@ -4,10 +4,12 @@ module internal BuffBehaviourCore =
 
     open YugiohBot.Duel
 
-    type BuffRule = {
-        eligible: Eligible
-        buff: Buff
-    }
+    let modificationSource = function
+        | AttackIncrease (_, source)
+        | AttackDecrease (_, source)
+        | DefenseIncrease (_, source)
+        | DefenseDecrease (_, source)
+        | SwapAttackAndDefense source -> source
 
     let private modificationForBuff (sourceCardId: CardId) (buff: Buff) (monsterCardId: CardId) =
         match buff with
@@ -27,15 +29,6 @@ module internal BuffBehaviourCore =
         |> List.collect (fun fieldMonster ->
             modificationForBuff sourceCardId buff fieldMonster.Card.id)
 
-    let modificationEventsForRules
-        (sourceCardId: CardId)
-        (rules: BuffRule list)
-        (monsters: FieldMonster list)
-        : GameEvent list =
-        rules
-        |> List.collect (fun rule ->
-            modificationEventsForRule sourceCardId rule.eligible rule.buff monsters)
-
     let removalEventsForSource (sourceCardId: CardId) (monsters: FieldMonster list) : GameEvent list =
         monsters |> List.map (fun fieldMonster -> ModificationRemoved (fieldMonster.Card.id, sourceCardId))
 
@@ -45,23 +38,16 @@ module internal BuffBehaviourCore =
         |> List.collect (fun (_, zones) ->
             zones.MonsterZones |> List.choose id |> List.filter eligible)
 
-    let private eligibleMonstersForRules (state: GameState) (rules: BuffRule list) : FieldMonster list =
-        rules
-        |> List.collect (fun rule -> eligibleMonstersOnField state rule.eligible)
-        |> List.distinctBy (fun fieldMonster -> fieldMonster.Card.id)
+    let faceUpMonstersOnField (state: GameState) : FieldMonster list =
+        state.Zones
+        |> Map.toList
+        |> List.collect (fun (_, zones) ->
+            zones.MonsterZones
+            |> List.choose id
+            |> List.filter FiltersImpl.faceUp)
 
-    let private rulesFromLists (eligibles: Eligible list) (buffs: Buff list) : BuffRule list =
-        List.map2 (fun eligible buff -> { eligible = eligible; buff = buff }) eligibles buffs
-
-    let removeBuffsFromField
-        (state: GameState)
-        (sourceCardId: CardId)
-        (eligibles: Eligible list)
-        (buffs: Buff list)
-        : GameEvent list =
-        rulesFromLists eligibles buffs
-        |> eligibleMonstersForRules state
-        |> removalEventsForSource sourceCardId
-
-    let appendRule (eligible: Eligible) (buff: Buff) (rules: BuffRule list) : BuffRule list =
-        rules @ [ { eligible = eligible; buff = buff } ]
+    let monstersWithModificationsFrom (sourceCardId: CardId) (monsters: FieldMonster list) : FieldMonster list =
+        monsters
+        |> List.filter (fun fieldMonster ->
+            fieldMonster.Modifications
+            |> List.exists (fun modification -> modificationSource modification = sourceCardId))

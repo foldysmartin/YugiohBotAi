@@ -21,6 +21,9 @@
 !.vscode/extensions.json
 .ionide/
 
+# Cursor (keep `.cursor/rules` committed)
+.cursor/plans/
+
 # Test / coverage
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*

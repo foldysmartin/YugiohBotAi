@@ -38,7 +38,7 @@ Each `.fsi` must appear **immediately before** its paired `.fs` in the `.fsproj`
 ## AutoOpen
 
 - **Do not** add `[<AutoOpen>]` to new public modules.
-- Public card construction uses `SpellDraft` and `MonsterDraft` (not AutoOpen); consumers use `SpellDraft.field`, `MonsterDraft.monster`, etc.
+- Public card construction uses `Spell` and `Monster` (not AutoOpen); consumers use `Spell.Field.create`, `Monster.create`, etc.
 
 ## Internal layout
 

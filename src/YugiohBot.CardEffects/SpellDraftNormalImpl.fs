@@ -4,11 +4,6 @@ module internal SpellDraftNormalImpl =
 
     open YugiohBot.Duel
 
-    let private prependResolvedEvents (extraEvents: GameEvent list) (resolution: ActionResolution) =
-        match resolution with
-        | ActionResolution.Resolved events -> ActionResolution.Resolved (extraEvents @ events)
-        | other -> other
-
     let lifeGainActivePlayerLayer (amount: int) (card: Card) : Card =
         { card with
             activate =
@@ -48,21 +43,6 @@ module internal SpellDraftNormalImpl =
                         )
                     ) }
 
-    let private modificationSource = function
-        | AttackIncrease (_, source)
-        | AttackDecrease (_, source)
-        | DefenseIncrease (_, source)
-        | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
-
-    let private faceUpMonstersOnField (state: GameState) =
-        state.Zones
-        |> Map.toList
-        |> List.collect (fun (_, zones) ->
-            zones.MonsterZones
-            |> List.choose id
-            |> List.filter FiltersImpl.faceUp)
-
     let swapAttackDefenseLayer (card: Card) : Card =
         { card with
             activate =
@@ -70,7 +50,7 @@ module internal SpellDraftNormalImpl =
                     match card.activate state with
                     | Ok (ActionResolution.Resolved _) ->
                         let swapEvents =
-                            faceUpMonstersOnField state
+                            BuffBehaviourCore.faceUpMonstersOnField state
                             |> List.map (fun fieldMonster ->
                                 ModificationApplied (fieldMonster.Card.id, SwapAttackAndDefense card.id))
 
@@ -85,20 +65,10 @@ module internal SpellDraftNormalImpl =
                     match event with
                     | TurnEnded ->
                         let removalEvents =
-                            state.Zones
-                            |> Map.toList
-                            |> List.collect (fun (_, zones) ->
-                                zones.MonsterZones
-                                |> List.choose id
-                                |> List.choose (fun fieldMonster ->
-                                    if
-                                        fieldMonster.Modifications
-                                        |> List.exists (fun modification ->
-                                            modificationSource modification = card.id)
-                                    then
-                                        Some (ModificationRemoved (fieldMonster.Card.id, card.id))
-                                    else
-                                        None))
+                            BuffBehaviourCore.eligibleMonstersOnField state (fun _ -> true)
+                            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
+                            |> BuffBehaviourCore.removalEventsForSource card.id
 
-                        card.continuousEffect state event |> prependResolvedEvents removalEvents
+                        card.continuousEffect state event
+                        |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                     | _ -> card.continuousEffect state event }

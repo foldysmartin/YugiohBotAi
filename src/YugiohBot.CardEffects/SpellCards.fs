@@ -40,39 +40,45 @@ module internal SpellCards =
     let defaultOnTributed (_state: GameState) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []
 
+    let private spellCard
+        (spellType: SpellType)
+        (name: string)
+        (activate: GameState -> Card -> Result<ActionResolution, GameError>)
+        (onDestroyed: GameState -> Card -> ActionResolution)
+        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        : Card =
+        CardSelfRef.build (fun self ->
+            {
+                id = System.Guid.NewGuid()
+                info = CardInfo.Spell (name, spellType)
+                canNormalSummon = fun _ -> false
+                canNormalSet = fun _ -> false
+                canFlipSummon = fun _ -> false
+                canChangePosition = fun _ -> false
+                canAttack = fun _ -> false
+                canActivate = fun state -> canActivateSpell (self ()) state
+                canSetSpellTrap = fun state -> canSetSpell (self ()) state
+                normalSummon = fun _ -> notAMonster (self ()).id
+                normalSet = fun _ -> notAMonster (self ()).id
+                flipSummon = fun _ -> notAMonster (self ()).id
+                changePosition = fun _ -> notAMonster (self ()).id
+                resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
+                activate = fun state -> activate state (self ())
+                onDestroyed = fun state -> onDestroyed state (self ())
+                onTributed = fun state -> defaultOnTributed state (self ())
+                continuousEffect = fun state event -> continuousEffect state event (self ())
+            }
+        )
+
     let normalSpellCard
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
         (onDestroyed: GameState -> Card -> ActionResolution)
         (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
-        let cardRef = ref Unchecked.defaultof<Card>
-
-        cardRef :=
-            {
-                id = System.Guid.NewGuid()
-                info = CardInfo.Spell (name, Normal)
-                canNormalSummon = fun _ -> false
-                canNormalSet = fun _ -> false
-                canFlipSummon = fun _ -> false
-                canChangePosition = fun _ -> false
-                canAttack = fun _ -> false
-                canActivate = fun state -> canActivateSpell !cardRef state
-                canSetSpellTrap = fun state -> canSetSpell !cardRef state
-                normalSummon = fun _ -> notAMonster (!cardRef).id
-                normalSet = fun _ -> notAMonster (!cardRef).id
-                flipSummon = fun _ -> notAMonster (!cardRef).id
-                changePosition = fun _ -> notAMonster (!cardRef).id
-                resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
-                activate = fun state -> activate state !cardRef
-                onDestroyed = fun state -> onDestroyed state !cardRef
-                onTributed = fun state -> defaultOnTributed state !cardRef
-                continuousEffect = fun state event -> continuousEffect state event !cardRef
-            }
-
-        !cardRef
+        spellCard Normal name activate onDestroyed continuousEffect
 
     let fieldSpellCard
         (name: string)
@@ -80,33 +86,7 @@ module internal SpellCards =
         (onDestroyed: GameState -> Card -> ActionResolution)
         (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
-        let cardRef = ref Unchecked.defaultof<Card>
-
-        cardRef :=
-            {
-                id = System.Guid.NewGuid()
-                info = CardInfo.Spell (name, Field)
-                canNormalSummon = fun _ -> false
-                canNormalSet = fun _ -> false
-                canFlipSummon = fun _ -> false
-                canChangePosition = fun _ -> false
-                canAttack = fun _ -> false
-                canActivate = fun state -> canActivateSpell !cardRef state
-                canSetSpellTrap = fun state -> canSetSpell !cardRef state
-                normalSummon = fun _ -> notAMonster (!cardRef).id
-                normalSet = fun _ -> notAMonster (!cardRef).id
-                flipSummon = fun _ -> notAMonster (!cardRef).id
-                changePosition = fun _ -> notAMonster (!cardRef).id
-                resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
-                activate = fun state -> activate state !cardRef
-                onDestroyed = fun state -> onDestroyed state !cardRef
-                onTributed = fun state -> defaultOnTributed state !cardRef
-                continuousEffect = fun state event -> continuousEffect state event !cardRef
-            }
-
-        !cardRef
+        spellCard Field name activate onDestroyed continuousEffect
 
     let noContinuousEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []

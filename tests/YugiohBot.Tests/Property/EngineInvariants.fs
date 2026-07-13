@@ -3,7 +3,7 @@ module YugiohBot.Tests.Property.EngineInvariants
 open global.FsCheck
 open global.FsCheck.Xunit
 open global.Xunit
-open YugiohBot.CardEffects.MonsterDraft
+open YugiohBot.CardEffects.Monster
 open YugiohBot.Cards
 open YugiohBot.Duel
 open YugiohBot.GameLoop
@@ -84,7 +84,7 @@ module private Helpers =
         ]
 
     let buildMonsterWithModifications attack defense modifications : FieldMonster =
-        let card = monster "PropertyMonster" attack defense 4 Warrior Earth |> build
+        let card = create "PropertyMonster" attack defense 4 Warrior Earth |> build
 
         {
             Card = card

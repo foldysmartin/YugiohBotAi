@@ -108,6 +108,10 @@ let ``Shield & Sword`` (scenario: XunitSerializableScenario) =
 let ``Bladefly`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.BuffFlipComposition.feature")>]
+let ``Buff and flip composition`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.CrassClown.feature")>]
 let ``Crass Clown`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)

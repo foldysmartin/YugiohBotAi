@@ -2,7 +2,9 @@ module internal StepHelpers
 
 open YugiohBot.Cards
 open YugiohBot.Duel
-open YugiohBot.CardEffects.MonsterDraft
+open YugiohBot.CardEffects
+open YugiohBot.CardEffects.Filters
+open YugiohBot.CardEffects.Monster
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
 
@@ -50,7 +52,7 @@ let parsePlayerOrRole (name: string) (state: GameState) : PlayerId =
     | other -> parsePlayer other
 
 let vanillaMonster name attack defense level monsterType attribute : Card =
-    let card = monster name level attack defense monsterType attribute |> build
+    let card = create name level attack defense monsterType attribute |> build
     registerCard name card.id
     card
 
@@ -325,6 +327,13 @@ let catalogCard (key: string) (displayName: string) : Card =
 
 let bladeflyCard (name: string) : Card =
     catalogCard "Bladefly" name
+
+let buffFlipLookReorderCard (name: string) : Card =
+    create "BuffFlipLookReorder" 2 600 350 Insect Wind
+    |> withBuff (hasAttribute Wind) (IncreaseAttack 500)
+    |> withFlipLookReorder 5
+    |> build
+    |> withDisplayName name
 
 let blueMedicineCard (name: string) : Card =
     catalogCard "BlueMedicine" name
@@ -1016,6 +1025,16 @@ let placeDreamClownInZone
     (summonedOnTurn: int)
     : GameState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (dreamClownCard ())
+
+let placeBuffFlipLookReorderMonsterInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (buffFlipLookReorderCard name)
 
 let playerHasCardInHand (state: GameState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName

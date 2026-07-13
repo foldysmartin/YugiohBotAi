@@ -4,23 +4,10 @@ module internal SpellDraftBuffImpl =
 
     open YugiohBot.Duel
 
-    let private modificationSource = function
-        | AttackIncrease (_, source)
-        | AttackDecrease (_, source)
-        | DefenseIncrease (_, source)
-        | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
-
-    let private monstersWithModificationsFrom (sourceCardId: CardId) (monsters: FieldMonster list) =
-        monsters
-        |> List.filter (fun fieldMonster ->
-            fieldMonster.Modifications
-            |> List.exists (fun modification -> modificationSource modification = sourceCardId))
-
     let private removalEventsForActiveBuffs (state: GameState) (card: Card) (eligible: Eligible) =
         BuffBehaviourCore.removalEventsForSource card.id (
             BuffBehaviourCore.eligibleMonstersOnField state eligible
-            |> monstersWithModificationsFrom card.id
+            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
         )
 
     let private fieldMonsterFromEvent (state: GameState) (event: GameEvent) =
@@ -31,30 +18,28 @@ module internal SpellDraftBuffImpl =
         | _ -> None
 
     let private faceUpEligibleMonsters (state: GameState) (eligible: Eligible) =
-        BuffBehaviourCore.eligibleMonstersOnField state (fun fieldMonster ->
-            FiltersImpl.faceUp fieldMonster && eligible fieldMonster)
+        BuffBehaviourCore.faceUpMonstersOnField state |> List.filter eligible
 
-    let private prependResolvedEvents (extraEvents: GameEvent list) (resolution: ActionResolution) =
+    let private appendFieldBuffEvents (state: GameState) (card: Card) (eligible: Eligible) (buff: Buff) (resolution: ActionResolution) =
         match resolution with
-        | ActionResolution.Resolved events -> ActionResolution.Resolved (extraEvents @ events)
+        | ActionResolution.Resolved events ->
+            let monsters = BuffBehaviourCore.eligibleMonstersOnField state eligible
+
+            ActionResolution.Resolved (
+                events
+                @ BuffBehaviourCore.modificationEventsForRule card.id eligible buff monsters
+            )
         | other -> other
 
     let fieldBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
         { card with
             activate =
                 fun state ->
-                    match card.activate state with
-                    | Ok (ActionResolution.Resolved events) ->
-                        let monsters = BuffBehaviourCore.eligibleMonstersOnField state eligible
-                        let buffEvents =
-                            BuffBehaviourCore.modificationEventsForRule card.id eligible buff monsters
-
-                        Ok (ActionResolution.Resolved (events @ buffEvents))
-                    | other -> other
+                    ResolutionHelpers.wrapEntryHook (appendFieldBuffEvents state card eligible buff) card.activate state
             onDestroyed =
                 fun state ->
                     let removalEvents = removalEventsForActiveBuffs state card eligible
-                    card.onDestroyed state |> prependResolvedEvents removalEvents
+                    card.onDestroyed state |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
             continuousEffect =
                 fun state event ->
                     match fieldMonsterFromEvent state event with
@@ -62,7 +47,8 @@ module internal SpellDraftBuffImpl =
                         let buffEvents =
                             BuffBehaviourCore.modificationEventsForRule card.id eligible buff [ fieldMonster ]
 
-                        card.continuousEffect state event |> prependResolvedEvents buffEvents
+                        card.continuousEffect state event
+                        |> ResolutionHelpers.mergeResolvedEventsAfter buffEvents
                     | _ -> card.continuousEffect state event }
 
     let equipBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
@@ -111,10 +97,10 @@ module internal SpellDraftBuffImpl =
                     let removalEvents =
                         BuffBehaviourCore.removalEventsForSource card.id (
                             faceUpEligibleMonsters state eligible
-                            |> monstersWithModificationsFrom card.id
+                            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
                         )
 
-                    card.onDestroyed state |> prependResolvedEvents removalEvents
+                    card.onDestroyed state |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
             continuousEffect =
                 fun state event ->
                     match event with
@@ -122,6 +108,8 @@ module internal SpellDraftBuffImpl =
                         match GameQueries.equippedTo state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             card.continuousEffect state event
-                            |> prependResolvedEvents [ ModificationRemoved (monsterCardId, card.id) ]
+                            |> ResolutionHelpers.mergeResolvedEventsBefore [
+                                ModificationRemoved (monsterCardId, card.id)
+                            ]
                         | _ -> card.continuousEffect state event
                     | _ -> card.continuousEffect state event }

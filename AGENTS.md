@@ -22,7 +22,7 @@ YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
 YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
-- Card construction and effects live in `YugiohBot.CardEffects` via `SpellDraft`, `MonsterDraft`, and `Filters`; card catalog wiring is in `YugiohBot.Cards` (`SpellDefinitions`, `MonsterDefinitions`, `CardsLogic`).
+- Card construction and effects live in `YugiohBot.CardEffects` via `Spell`, `Monster`, `Targeting`, and `Filters`; card catalog wiring is in `YugiohBot.Cards` (`SpellDefinitions`, `MonsterDefinitions`, `CardsLogic`).
 
 ### Architecture tests (`YugiohBot.ArchitectureTests`)
 
@@ -56,6 +56,36 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 - When TickSpec tests fail, use **`*.fsx` scripts** to interactively probe the public API — load state, call `Duel.createGame` / `Duel.actions` / `Duel.apply`, inspect results
 - Place scripts under `temp/`; they are not compiled into any project
 - Keep scripts focused: one scenario per file, no stale experiments
+
+## Tooling (Windows / PowerShell)
+
+- PowerShell does not reliably support `&&` as a command separator across environments. Prefer:
+  - Separate commands (recommended), or
+  - `;` to run sequential commands in one invocation, or
+  - `cmd /c "a && b && c"` when you explicitly need cmd-style chaining.
+
+Example (PowerShell-friendly git triage):
+
+```powershell
+git status
+git diff --stat
+git diff --cached --stat
+git log -5 --oneline
+```
+
+## Git commits
+
+- Use an imperative, present-tense subject line (≤ 72 chars) that describes the change at a high level.
+- Add a short body describing the behavioural impact and how it was tested.
+
+Template:
+
+```text
+<Imperative subject>
+
+<1–3 sentences explaining why/behaviour changed.>
+<Tests: dotnet test / relevant feature names.>
+```
 
 ## Do not
 

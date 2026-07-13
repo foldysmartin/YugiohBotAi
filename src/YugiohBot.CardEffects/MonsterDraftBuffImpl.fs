@@ -29,25 +29,11 @@ module internal MonsterDraftBuffImpl =
         else
             onField
 
-    let private modificationSource = function
-        | AttackIncrease (_, source)
-        | AttackDecrease (_, source)
-        | DefenseIncrease (_, source)
-        | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
-
     let private removalEventsForActiveBuffs (state: GameState) (card: Card) (eligible: Eligible) =
         BuffBehaviourCore.removalEventsForSource card.id (
             BuffBehaviourCore.eligibleMonstersOnField state eligible
-            |> List.filter (fun fieldMonster ->
-                fieldMonster.Modifications
-                |> List.exists (fun modification -> modificationSource modification = card.id))
+            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
         )
-
-    let private prependResolvedEvents (extraEvents: GameEvent list) (resolution: ActionResolution) =
-        match resolution with
-        | ActionResolution.Resolved events -> ActionResolution.Resolved (events @ extraEvents)
-        | other -> other
 
     let private buffEventsForFullScan (state: GameState) (card: Card) (eligible: Eligible) (buff: Buff) =
         BuffBehaviourCore.modificationEventsForRule card.id eligible buff (monstersForFullScan state card eligible)
@@ -104,6 +90,9 @@ module internal MonsterDraftBuffImpl =
                 fun state -> wrapEntryHookForFullScan state card eligible buff card.flipSummon
             resolveFlip =
                 fun state ->
+                    // Main-phase flips invoke resolveFlip directly without buff full-scan wrapping.
+                    // Battle-phase flips wrap the hook so buff scans run after flip resolution.
+                    // Flip-summon path applies buff via normalSummon/flipSummon wrappers instead.
                     if GameQueries.isMainPhase state then
                         card.resolveFlip state
                     else
@@ -111,11 +100,11 @@ module internal MonsterDraftBuffImpl =
             onDestroyed =
                 fun state ->
                     card.onDestroyed state
-                    |> prependResolvedEvents (removalEventsWhenActive state card eligible)
+                    |> ResolutionHelpers.mergeResolvedEventsBefore (removalEventsWhenActive state card eligible)
             onTributed =
                 fun state ->
                     card.onTributed state
-                    |> prependResolvedEvents (removalEventsWhenActive state card eligible)
+                    |> ResolutionHelpers.mergeResolvedEventsBefore (removalEventsWhenActive state card eligible)
             continuousEffect =
                 fun state event ->
                     match fieldMonsterFromEvent state event with
@@ -123,5 +112,6 @@ module internal MonsterDraftBuffImpl =
                         let buffEvents =
                             BuffBehaviourCore.modificationEventsForRule card.id eligible buff [ fieldMonster ]
 
-                        card.continuousEffect state event |> prependResolvedEvents buffEvents
+                        card.continuousEffect state event
+                        |> ResolutionHelpers.mergeResolvedEventsAfter buffEvents
                     | _ -> card.continuousEffect state event }

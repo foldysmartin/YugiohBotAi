@@ -7,8 +7,9 @@ open YugiohBot.Duel
 type Eligible = FieldMonster -> bool
 
 /// <summary>Stat modification applied by a buff layer to eligible monsters.</summary>
-/// <seealso cref="M:YugiohBot.CardEffects.SpellDraft.buff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.SpellDraft)"/>
-/// <seealso cref="M:YugiohBot.CardEffects.MonsterDraft.buff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.MonsterDraft)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Spell.Field.withBuff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Spell.Field.T)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Spell.Equip.withBuff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Spell.Equip.T)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
 type Buff =
     | IncreaseAttack of amount: int
     | IncreaseDefense of amount: int

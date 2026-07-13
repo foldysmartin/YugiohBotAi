@@ -1,0 +1,26 @@
+namespace YugiohBot.CardEffects
+
+open YugiohBot.Duel
+
+module Monster =
+    type T = private Draft of MonsterBuilderImpl.MonsterDraft
+
+    let create name level atk def monsterType attribute =
+        MonsterBuilderImpl.create name level atk def monsterType attribute |> Draft
+
+    let withBuff eligible buff (Draft draft) =
+        MonsterBuilderImpl.withBuff eligible buff draft |> Draft
+
+    let withFlip resolveFlip (Draft draft) =
+        MonsterBuilderImpl.withFlip resolveFlip draft |> Draft
+
+    let withFlipLookReorder lookCount (Draft draft) =
+        MonsterBuilderImpl.withFlipLookReorder lookCount draft |> Draft
+
+    let withChangeToAttack resolveChangeToAttack (Draft draft) =
+        MonsterBuilderImpl.withChangeToAttack resolveChangeToAttack draft |> Draft
+
+    let withChangeToDefense resolveChangeToDefense (Draft draft) =
+        MonsterBuilderImpl.withChangeToDefense resolveChangeToDefense draft |> Draft
+
+    let build (Draft draft) = MonsterBuilderImpl.build draft

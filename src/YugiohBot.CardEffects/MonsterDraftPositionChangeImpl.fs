@@ -5,7 +5,7 @@ module internal MonsterDraftPositionChangeImpl =
     open YugiohBot.Duel
 
     let onChangeToAttackLayer (resolveChangeToAttack: GameState -> Result<ActionResolution, GameError>) (card: Card) : Card =
-        { card with resolveChangeToAttack = fun state -> resolveChangeToAttack state }
+        HookComposition.wrapResolveChangeToAttack resolveChangeToAttack card
 
     let onChangeToDefenseLayer (resolveChangeToDefense: GameState -> Result<ActionResolution, GameError>) (card: Card) : Card =
-        { card with resolveChangeToDefense = fun state -> resolveChangeToDefense state }
+        HookComposition.wrapResolveChangeToDefense resolveChangeToDefense card

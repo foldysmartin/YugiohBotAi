@@ -26,6 +26,7 @@
 
 
 
+    <Compile Include="CardSelfRef.fs" />
     <Compile Include="FieldLookup.fs" />
 
 
@@ -66,15 +67,19 @@
 
 
 
+    <Compile Include="BuffBehaviourCore.fs" />
+
+
+
+    <Compile Include="ResolutionHelpers.fs" />
+
+
+
     <Compile Include="EquipBaseImpl.fs" />
 
 
 
     <Compile Include="DraftBuildImpl.fs" />
-
-
-
-    <Compile Include="BuffBehaviourCore.fs" />
 
 
 
@@ -90,6 +95,10 @@
 
 
 
+    <Compile Include="HookComposition.fs" />
+
+
+
     <Compile Include="MonsterDraftFlipImpl.fs" />
 
 
@@ -98,31 +107,38 @@
 
 
 
-    <Compile Include="ClownEffects.fs" />
+    <Compile Include="TargetSelectionEffects.fs" />
 
 
 
-    <Compile Include="Effect.fsi" />
+    <Compile Include="Targeting.fsi" />
 
 
 
-    <Compile Include="Effect.fs" />
+    <Compile Include="Targeting.fs" />
 
 
 
-    <Compile Include="SpellDraft.fsi" />
+    <Compile Include="SpellBuilderImpl.fs" />
+
+    <Compile Include="Spell.fsi" />
+
+    <Compile Include="Spell.fs" />
 
 
 
-    <Compile Include="SpellDraft.fs" />
 
 
 
-    <Compile Include="MonsterDraft.fsi" />
+    <Compile Include="MonsterBuilderImpl.fs" />
 
 
 
-    <Compile Include="MonsterDraft.fs" />
+    <Compile Include="Monster.fsi" />
+
+
+
+    <Compile Include="Monster.fs" />
 
 
 

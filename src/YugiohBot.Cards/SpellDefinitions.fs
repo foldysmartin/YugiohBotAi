@@ -4,68 +4,68 @@ module internal SpellDefinitions =
 
     open YugiohBot.CardEffects
     open YugiohBot.CardEffects.Filters
-    open YugiohBot.CardEffects.SpellDraft
+    open YugiohBot.CardEffects.Spell
     open YugiohBot.Duel
 
     let private forestEligible =
         anyOf [ hasType Insect; hasType Beast; hasType Plant; hasType BeastWarrior ]
 
     let forest () =
-        field "Forest"
-        |> buff forestEligible (IncreaseAttack 200)
-        |> buff forestEligible (IncreaseDefense 200)
-        |> build
+        Field.create "Forest"
+        |> Field.withBuff forestEligible (IncreaseAttack 200)
+        |> Field.withBuff forestEligible (IncreaseDefense 200)
+        |> Field.build
 
     let machineConversionFactory () =
-        equip "Machine Conversion Factory"
-        |> buff (hasType Machine) (IncreaseAttack 300)
-        |> buff (hasType Machine) (IncreaseDefense 300)
-        |> build
+        Equip.create "Machine Conversion Factory"
+        |> Equip.withBuff (hasType Machine) (IncreaseAttack 300)
+        |> Equip.withBuff (hasType Machine) (IncreaseDefense 300)
+        |> Equip.build
 
     let private wastelandEligible =
         anyOf [ hasType Dinosaur; hasType Zombie; hasType Rock ]
 
     let wasteland () =
-        field "Wasteland"
-        |> buff wastelandEligible (IncreaseAttack 200)
-        |> buff wastelandEligible (IncreaseDefense 200)
-        |> build
+        Field.create "Wasteland"
+        |> Field.withBuff wastelandEligible (IncreaseAttack 200)
+        |> Field.withBuff wastelandEligible (IncreaseDefense 200)
+        |> Field.build
 
     let powerOfKaishin () =
-        equip "Power of Kaishin"
-        |> buff (hasType Aqua) (IncreaseAttack 300)
-        |> buff (hasType Aqua) (IncreaseDefense 300)
-        |> build
+        Equip.create "Power of Kaishin"
+        |> Equip.withBuff (hasType Aqua) (IncreaseAttack 300)
+        |> Equip.withBuff (hasType Aqua) (IncreaseDefense 300)
+        |> Equip.build
 
     let raiseBodyHeat () =
-        equip "Raise Body Heat"
-        |> buff (hasType Dinosaur) (IncreaseAttack 300)
-        |> buff (hasType Dinosaur) (IncreaseDefense 300)
-        |> build
+        Equip.create "Raise Body Heat"
+        |> Equip.withBuff (hasType Dinosaur) (IncreaseAttack 300)
+        |> Equip.withBuff (hasType Dinosaur) (IncreaseDefense 300)
+        |> Equip.build
 
     let silverBowAndArrow () =
-        equip "Silver Bow and Arrow"
-        |> buff (hasType Fairy) (IncreaseAttack 300)
-        |> buff (hasType Fairy) (IncreaseDefense 300)
-        |> build
+        Equip.create "Silver Bow and Arrow"
+        |> Equip.withBuff (hasType Fairy) (IncreaseAttack 300)
+        |> Equip.withBuff (hasType Fairy) (IncreaseDefense 300)
+        |> Equip.build
 
     let swordOfDarkDestruction () =
-        equip "Sword of Dark Destruction"
-        |> buff (hasAttribute Dark) (IncreaseAttack 400)
-        |> buff (hasAttribute Dark) (DecreaseDefense 200)
-        |> build
+        Equip.create "Sword of Dark Destruction"
+        |> Equip.withBuff (hasAttribute Dark) (IncreaseAttack 400)
+        |> Equip.withBuff (hasAttribute Dark) (DecreaseDefense 200)
+        |> Equip.build
 
     let blueMedicine () =
-        normal "Blue Medicine"
-        |> lifeGainActivePlayer 400
-        |> build
+        Normal.create "Blue Medicine"
+        |> Normal.withLifeGainActivePlayer 400
+        |> Normal.build
 
     let mooyanCurry () =
-        normal "Mooyan Curry"
-        |> lifeGainSelectedPlayer 200
-        |> build
+        Normal.create "Mooyan Curry"
+        |> Normal.withLifeGainSelectedPlayer 200
+        |> Normal.build
 
     let shieldAndSword () =
-        normal "Shield & Sword"
-        |> swapAttackDefense
-        |> build
+        Normal.create "Shield & Sword"
+        |> Normal.withSwapAttackDefense
+        |> Normal.build

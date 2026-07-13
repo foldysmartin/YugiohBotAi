@@ -1,6 +1,6 @@
 namespace YugiohBot.CardEffects
 
-module internal ClownEffects =
+module internal TargetSelectionEffects =
 
     open YugiohBot.Duel
 
@@ -29,9 +29,9 @@ module internal ClownEffects =
         | SelectTarget target -> Error (InvalidSelectTarget target)
         | action -> Error (ActionNotAvailable action)
 
-    let private awaitingOpponentMonsterInput
-        (state: GameState)
+    let selectOpponentMonster
         (resolveTarget: CardId -> ActionResolution)
+        (state: GameState)
         : Result<ActionResolution, GameError> =
         match opponentMonsterTargetActions state with
         | [] -> Ok (ActionResolution.Resolved [])
@@ -45,8 +45,7 @@ module internal ClownEffects =
             )
 
     let returnOpponentMonsterToHand (state: GameState) : Result<ActionResolution, GameError> =
-        awaitingOpponentMonsterInput state (fun targetId ->
-            ActionResolution.Resolved [ ReturnedToHand targetId ])
+        selectOpponentMonster (fun targetId -> ActionResolution.Resolved [ ReturnedToHand targetId ]) state
 
     let destroyOpponentMonster (state: GameState) : Result<ActionResolution, GameError> =
-        awaitingOpponentMonsterInput state (fun targetId -> ActionResolution.Resolved [ Destroyed targetId ])
+        selectOpponentMonster (fun targetId -> ActionResolution.Resolved [ Destroyed targetId ]) state
