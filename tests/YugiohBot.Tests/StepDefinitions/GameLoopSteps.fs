@@ -30,7 +30,7 @@ type GameLoopSteps() =
             attempts := !attempts + 1
 
             if !attempts = 1 then
-                EnterBattlePhase
+                ChangePhase (BattlePhase BattleStep.Battle)
             else
                 legal.Head
 

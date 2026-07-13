@@ -43,18 +43,6 @@ module internal EquipBaseImpl =
             eligibleMonstersOnField state
             |> List.filter FiltersImpl.faceUp
 
-        let wasEquipActivatedOnField (state: GameState) (cardId: CardId) =
-            match GameQueries.findCardLocation state cardId with
-            | OnField (player, SpellTrapZone zoneIndex) ->
-                match state.Zones.[player].SpellTrapZones.[zoneIndex] with
-                | Some { Position = FaceUp; SetOnTurn = None } -> true
-                | _ -> false
-            | OnField (player, FieldSpellZone) ->
-                match state.Zones.[player].FieldZone with
-                | Some { Position = FaceUp; SetOnTurn = None } -> true
-                | _ -> false
-            | _ -> false
-
         let hasEmptySpellTrapZone (state: GameState) =
             GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
             |> List.isEmpty
@@ -67,7 +55,7 @@ module internal EquipBaseImpl =
                 false
             else
                 match GameQueries.findCardLocation state card.id with
-                | OnField (player, (SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state ->
+                | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state ->
                     true
                 | InHand player when player = GameQueries.playerTurn state -> hasEmptySpellTrapZone state
                 | _ -> false
@@ -90,7 +78,7 @@ module internal EquipBaseImpl =
                 | None -> false
 
             match action with
-            | SelectEquipTarget monsterCardId when isValidTarget monsterCardId ->
+            | SelectTarget (Target.Card monsterCardId) when isValidTarget monsterCardId ->
                 let equippedMonster =
                     GameQueries.findFieldMonsterByCardId activationState monsterCardId
                     |> Option.get
@@ -103,13 +91,13 @@ module internal EquipBaseImpl =
                         :: statModificationEvents card.id [ equippedMonster ]
                     )
                 )
-            | SelectEquipTarget monsterCardId -> Error (InvalidEquipTarget monsterCardId)
+            | SelectTarget (Target.Card monsterCardId) -> Error (InvalidSelectTarget (Target.Card monsterCardId))
             | other -> Error (ActionNotAvailable other)
 
         let activate (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
             let choices =
                 faceUpEligibleMonsters state
-                |> List.map (fun fieldMonster -> SelectEquipTarget fieldMonster.Card.id)
+                |> List.map (fun fieldMonster -> SelectTarget (Target.Card fieldMonster.Card.id))
 
             Ok (
                 ActionResolution.AwaitingInput (
@@ -119,25 +107,35 @@ module internal EquipBaseImpl =
                 )
             )
 
-        let destroy (state: GameState) (card: Card) : ActionResolution =
-            match GameQueries.equippedTo state card.id with
-            | Some monsterCardId when wasEquipActivatedOnField state card.id ->
-                match GameQueries.findFieldMonsterByCardId state monsterCardId with
-                | Some (_, _, fieldMonster) ->
-                    ActionResolution.Resolved (
-                        statRemovalEvents card.id [ fieldMonster ] @ [ SentToGraveyard card.id ]
-                    )
-                | None -> SpellCards.defaultDestroy state card
-            | _ -> SpellCards.defaultDestroy state card
+        let modificationSource = function
+            | AttackIncrease (_, source)
+            | AttackDecrease (_, source)
+            | DefenseIncrease (_, source)
+            | DefenseDecrease (_, source)
+            | SwapAttackAndDefense source -> source
+
+        let monstersWithModificationsFrom (state: GameState) (sourceCardId: CardId) (monsters: FieldMonster list) =
+            monsters
+            |> List.filter (fun fieldMonster ->
+                fieldMonster.Modifications
+                |> List.exists (fun modification -> modificationSource modification = sourceCardId))
+
+        let onDestroyed (state: GameState) (card: Card) : ActionResolution =
+            let monstersWithEquipMods = monstersWithModificationsFrom state card.id (eligibleMonstersOnField state)
+
+            if List.isEmpty monstersWithEquipMods then
+                SpellCards.defaultOnDestroyed state card
+            else
+                ActionResolution.Resolved (statRemovalEvents card.id monstersWithEquipMods)
 
         let continuousEffect (state: GameState) (event: GameEvent) (card: Card) : ActionResolution =
             match event with
-            | SentToGraveyard monsterCardId ->
+            | Destroyed monsterCardId ->
                 match GameQueries.equippedTo state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                     ActionResolution.Resolved [
                         ModificationRemoved (monsterCardId, card.id)
-                        SentToGraveyard card.id
+                        Destroyed card.id
                     ]
                 | _ -> ActionResolution.Resolved []
             | _ -> ActionResolution.Resolved []
@@ -158,9 +156,11 @@ module internal EquipBaseImpl =
                 flipSummon = fun _ -> notAMonster (!cardRef).id
                 changePosition = fun _ -> notAMonster (!cardRef).id
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
-                destroy = fun state -> destroy state !cardRef
-                tribute = fun state -> SpellCards.defaultTribute state !cardRef
+                onDestroyed = fun state -> onDestroyed state !cardRef
+                onTributed = fun state -> SpellCards.defaultOnTributed state !cardRef
                 continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 

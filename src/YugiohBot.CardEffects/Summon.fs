@@ -88,14 +88,14 @@ module internal Summon =
         : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
             match action with
-            | SelectZone zoneIndex when List.contains zoneIndex zoneIndices ->
+            | SelectTarget (Target.MonsterZone zoneIndex) when List.contains zoneIndex zoneIndices ->
                 let events =
                     match finalEvent with
                     | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
                     | SetToZone -> [ Set (card.id, zoneIndex) ]
 
                 Ok (ActionResolution.Resolved events)
-            | SelectZone zoneIndex -> Error (ActionNotAvailable (SelectZone zoneIndex))
+            | SelectTarget (Target.MonsterZone zoneIndex) -> Error (InvalidSelectTarget (Target.MonsterZone zoneIndex))
             | other -> Error (ActionNotAvailable other)
 
     let rec private buildTributeContinueWith
@@ -107,13 +107,13 @@ module internal Summon =
         : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
             match action with
-            | Tribute cardId ->
+            | SelectTarget (Target.Card cardId) ->
                 let eligibleTributes =
                     eligibleTributeTargets state
                     |> List.filter (fun id -> not (List.contains id tributedSoFar))
 
                 if not (List.contains cardId eligibleTributes) then
-                    Error (ActionNotAvailable (Tribute cardId))
+                    Error (InvalidSelectTarget (Target.Card cardId))
                 else
                     let tributedAfterStep = tributedSoFar @ [ cardId ]
                     let remainingTributes = requiredTributes - tributedAfterStep.Length
@@ -122,7 +122,7 @@ module internal Summon =
                         let nextTributeChoices =
                             eligibleTributeTargets state
                             |> List.filter (fun id -> not (List.contains id tributedAfterStep))
-                            |> List.map Tribute
+                            |> List.map (fun id -> SelectTarget (Target.Card id))
 
                         Ok (
                             ActionResolution.AwaitingInput (
@@ -133,7 +133,7 @@ module internal Summon =
                         )
                     else
                         let zoneIndices = eligibleDestinationZones state tributedAfterStep
-                        let zoneChoices = zoneIndices |> List.map SelectZone
+                        let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
 
                         Ok (
                             ActionResolution.AwaitingInput (
@@ -163,7 +163,7 @@ module internal Summon =
 
                 if requiredTributes = 0 then
                     let zoneIndices = eligibleDestinationZones state []
-                    let zoneChoices = zoneIndices |> List.map SelectZone
+                    let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
 
                     Ok (
                         ActionResolution.AwaitingInput (
@@ -174,7 +174,7 @@ module internal Summon =
                     )
                 else
                     let tributeChoices =
-                        eligibleTributeTargets state |> List.map Tribute
+                        eligibleTributeTargets state |> List.map (fun id -> SelectTarget (Target.Card id))
 
                     Ok (
                         ActionResolution.AwaitingInput (
@@ -189,7 +189,7 @@ module internal Summon =
         startChain state card SummonToZone (NormalSummon card.id)
 
     let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-        startChain state card SetToZone (SetMonster card.id)
+        startChain state card SetToZone (GameAction.Set card.id)
 
     let canNormalSummon (state: GameState) (card: Card) : bool =
         canDeclare state card

@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 33 definitions
+Scenario: Card pool contains exactly 35 definitions
 
-    Then the card pool contains 33 definitions
+    Then the card pool contains 35 definitions
 
 
 

@@ -11,7 +11,7 @@ module internal SpellCards =
             false
         else
             match GameQueries.findCardLocation state card.id with
-            | OnField (player, (SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
+            | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
             | InHand player when player = GameQueries.playerTurn state ->
                 match card.info with
                 | CardInfo.Spell (_, Normal) | CardInfo.Spell (_, Equip) ->
@@ -34,16 +34,16 @@ module internal SpellCards =
             | CardInfo.Spell (_, Field) -> true
             | _ -> false
 
-    let defaultDestroy (_state: GameState) (card: Card) : ActionResolution =
-        ActionResolution.Resolved [ SentToGraveyard card.id ]
+    let defaultOnDestroyed (_state: GameState) (_card: Card) : ActionResolution =
+        ActionResolution.Resolved []
 
-    let defaultTribute (_state: GameState) (card: Card) : ActionResolution =
-        ActionResolution.Resolved [ SentToGraveyard card.id ]
+    let defaultOnTributed (_state: GameState) (_card: Card) : ActionResolution =
+        ActionResolution.Resolved []
 
     let normalSpellCard
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
-        (destroy: GameState -> Card -> ActionResolution)
+        (onDestroyed: GameState -> Card -> ActionResolution)
         (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
         let cardRef = ref Unchecked.defaultof<Card>
@@ -64,9 +64,11 @@ module internal SpellCards =
                 flipSummon = fun _ -> notAMonster (!cardRef).id
                 changePosition = fun _ -> notAMonster (!cardRef).id
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
-                destroy = fun state -> destroy state !cardRef
-                tribute = fun state -> defaultTribute state !cardRef
+                onDestroyed = fun state -> onDestroyed state !cardRef
+                onTributed = fun state -> defaultOnTributed state !cardRef
                 continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 
@@ -75,7 +77,7 @@ module internal SpellCards =
     let fieldSpellCard
         (name: string)
         (activate: GameState -> Card -> Result<ActionResolution, GameError>)
-        (destroy: GameState -> Card -> ActionResolution)
+        (onDestroyed: GameState -> Card -> ActionResolution)
         (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
         : Card =
         let cardRef = ref Unchecked.defaultof<Card>
@@ -96,9 +98,11 @@ module internal SpellCards =
                 flipSummon = fun _ -> notAMonster (!cardRef).id
                 changePosition = fun _ -> notAMonster (!cardRef).id
                 resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun state -> activate state !cardRef
-                destroy = fun state -> destroy state !cardRef
-                tribute = fun state -> defaultTribute state !cardRef
+                onDestroyed = fun state -> onDestroyed state !cardRef
+                onTributed = fun state -> defaultOnTributed state !cardRef
                 continuousEffect = fun state event -> continuousEffect state event !cardRef
             }
 

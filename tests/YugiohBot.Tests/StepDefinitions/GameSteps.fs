@@ -36,12 +36,8 @@ type GameSteps() =
         let loser = opponentOf winner
         { current with GameOver = Some (winner, DeckOut loser) }
 
-    let attackerZoneFromName (current: GameState) (name: string) : int =
-        let cardId = lookupCardId name
-
-        match GameQueries.findCardLocation current cardId with
-        | OnField (player, MonsterZone zoneIndex) when player = current.ActivePlayer -> zoneIndex
-        | _ -> failwith $"Expected active player monster \"{name}\" on field"
+    let attackerCardIdFromName (_current: GameState) (name: string) : CardId =
+        lookupCardId name
 
     let parseTributeNames (tributeSpec: string) : CardId list =
         if System.String.IsNullOrWhiteSpace tributeSpec then
@@ -79,35 +75,35 @@ type GameSteps() =
             let mutable currentState = afterDeclare
 
             for tributeId in tributeCardIds do
-                match Duel.apply currentState (Tribute tributeId) with
-                | Error e -> failwith $"Expected Ok from Tribute, got Error {e}"
+                match Duel.apply currentState (SelectTarget (Target.Card tributeId)) with
+                | Error e -> failwith $"Expected Ok from SelectTarget tribute, got Error {e}"
                 | Ok next -> currentState <- next
 
-            match Duel.apply currentState (SelectZone zoneIndex) with
+            match Duel.apply currentState (SelectTarget (Target.MonsterZone zoneIndex)) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
-            | Error e -> failwith $"Expected Ok from SelectZone {zoneIndex}, got Error {e}"
+            | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
     let applySetChain (name: string) (zoneIndex: int) (tributeCardIds: CardId list) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match Duel.apply current (SetMonster card.id) with
-        | Error e -> failwith $"Expected Ok from SetMonster, got Error {e}"
+        match Duel.apply current (GameAction.Set card.id) with
+        | Error e -> failwith $"Expected Ok from Set, got Error {e}"
         | Ok afterDeclare ->
             let mutable currentState = afterDeclare
 
             for tributeId in tributeCardIds do
-                match Duel.apply currentState (Tribute tributeId) with
-                | Error e -> failwith $"Expected Ok from Tribute, got Error {e}"
+                match Duel.apply currentState (SelectTarget (Target.Card tributeId)) with
+                | Error e -> failwith $"Expected Ok from SelectTarget tribute, got Error {e}"
                 | Ok next -> currentState <- next
 
-            match Duel.apply currentState (SelectZone zoneIndex) with
+            match Duel.apply currentState (SelectTarget (Target.MonsterZone zoneIndex)) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
-            | Error e -> failwith $"Expected Ok from SelectZone {zoneIndex}, got Error {e}"
+            | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
     let applyDeclareAndSelectZone (declare: GameAction) (zoneIndex: int) =
         let current = requireState ()
@@ -115,11 +111,11 @@ type GameSteps() =
         match Duel.apply current declare with
         | Error e -> failwith $"Expected Ok from {declare}, got Error {e}"
         | Ok afterDeclare ->
-            match Duel.apply afterDeclare (SelectZone zoneIndex) with
+            match Duel.apply afterDeclare (SelectTarget (Target.MonsterZone zoneIndex)) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
-            | Error e -> failwith $"Expected Ok from SelectZone {zoneIndex}, got Error {e}"
+            | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
     [<Given>]
     [<When>]
@@ -724,7 +720,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player equips to "(.*)"`` (monsterName) =
         let monsterCardId = lookupCardId monsterName
-        applyActionExpectOk (SelectEquipTarget monsterCardId)
+        applyActionExpectOk (SelectTarget (Target.Card monsterCardId))
 
     [<Then>]
     member _.``"(.*)" is equipped to "(.*)"`` (equipName, monsterName) =
@@ -1156,10 +1152,10 @@ type GameSteps() =
     [<When>]
     member _.``the active player attacks with "(.*)" targeting opponent "(.*)"`` (attackerName, defenderName) =
         let current = requireState ()
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1168,9 +1164,9 @@ type GameSteps() =
     [<When>]
     member _.``the active player attacks with "(.*)" directly`` (attackerName) =
         let current = requireState ()
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
 
-        match Duel.apply current (Attack (attackerZone, Direct)) with
+        match Duel.apply current (Attack (attackerCardId, Direct)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -1179,29 +1175,29 @@ type GameSteps() =
     [<When>]
     member _.``the active player attempts to attack with "(.*)" targeting opponent "(.*)"`` (attackerName, defenderName) =
         let current = requireState ()
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player attempts to attack with "(.*)" directly`` (attackerName) =
         let current = requireState ()
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
 
-        match Duel.apply current (Attack (attackerZone, Direct)) with
+        match Duel.apply current (Attack (attackerCardId, Direct)) with
         | Ok _ -> failwith "Expected Error from Direct Attack, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player attempts to attack with "(.*)" targeting own "(.*)"`` (attackerName, ownMonsterName) =
         let current = requireState ()
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
         let ownCardId = lookupCardId ownMonsterName
 
-        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster ownCardId)) with
+        match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster ownCardId)) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1209,7 +1205,7 @@ type GameSteps() =
     member _.``the active player attempts to attack from zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (Attack (int zoneIndex, Direct)) with
+        match Duel.apply current (attackFromZone current (int zoneIndex) Direct) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1217,7 +1213,7 @@ type GameSteps() =
     member _.``the active player attempts to attack from invalid zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (Attack (int zoneIndex, Direct)) with
+        match Duel.apply current (attackFromZone current (int zoneIndex) Direct) with
         | Ok _ -> failwith "Expected Error from Attack, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1225,34 +1221,44 @@ type GameSteps() =
     member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
         | Ok next ->
+            if next.PendingResolution.IsSome then
+                match monsterZoneAt next current.ActivePlayer (int zoneIndex) with
+                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
+                | None -> ()
+
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from FlipMonster, got Error {e}"
+        | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
 
     [<When>]
     member _.``the active player attempts to flip monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (FlipMonster (int zoneIndex)) with
-        | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from FlipSummon, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player attempts to flip monster in invalid zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (FlipMonster (int zoneIndex)) with
-        | Ok _ -> failwith "Expected Error from FlipMonster, got Ok"
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
+        | Ok _ -> failwith "Expected Error from FlipSummon, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player changes position of monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (ChangePosition (int zoneIndex)) with
+        match Duel.apply current (changePositionForZone current (int zoneIndex)) with
         | Ok next ->
+            if next.PendingResolution.IsSome then
+                match monsterZoneAt next current.ActivePlayer (int zoneIndex) with
+                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
+                | None -> ()
+
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePosition, got Error {e}"
@@ -1261,7 +1267,7 @@ type GameSteps() =
     member _.``the active player attempts to change position of monster in zone (.*)`` (zoneIndex) =
         let current = requireState ()
 
-        match Duel.apply current (ChangePosition (int zoneIndex)) with
+        match Duel.apply current (changePositionForZone current (int zoneIndex)) with
         | Ok _ -> failwith "Expected Error from ChangePosition, got Ok"
         | Error e -> applyError <- Some e
 
@@ -1275,29 +1281,29 @@ type GameSteps() =
     member _.``the active player sets "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (SetMonster card.id)
+        applyActionExpectOk (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player tributes "(.*)"`` (name) =
-        applyActionExpectOk (Tribute (lookupCardId name))
+        applyActionExpectOk (SelectTarget (Target.Card (lookupCardId name)))
 
     [<When>]
     member _.``the active player selects zone (.*)`` (zoneIndex) =
-        applyActionExpectOk (SelectZone (int zoneIndex))
+        applyActionExpectOk (SelectTarget (Target.MonsterZone (int zoneIndex)))
 
     [<When>]
     member _.``the active player attempts to tribute "(.*)"`` (name) =
-        applyActionExpectError (Tribute (lookupCardId name))
+        applyActionExpectError (SelectTarget (Target.Card (lookupCardId name)))
 
     [<When>]
     member _.``the active player attempts to select zone (.*)`` (zoneIndex) =
-        applyActionExpectError (SelectZone (int zoneIndex))
+        applyActionExpectError (SelectTarget (Target.MonsterZone (int zoneIndex)))
 
     [<When>]
     member _.``the active player attempts to set "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectError (SetMonster card.id)
+        applyActionExpectError (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player normal summons "(.*)" to zone (.*)`` (name, zoneIndex) =
@@ -1309,7 +1315,7 @@ type GameSteps() =
     member _.``the active player sets "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyDeclareAndSelectZone (SetMonster card.id) (int zoneIndex)
+        applyDeclareAndSelectZone (GameAction.Set card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)"`` (name) =
@@ -1327,7 +1333,7 @@ type GameSteps() =
     member _.``the active player attempts to set "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectError (SetMonster card.id)
+        applyActionExpectError (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player attempts to normal summon with an unknown card`` () =
@@ -1351,8 +1357,8 @@ type GameSteps() =
         match Duel.apply current (NormalSummon card.id) with
         | Error e -> applyError <- Some e
         | Ok afterDeclare ->
-            match Duel.apply afterDeclare (SelectZone (int zoneIndex)) with
-            | Ok _ -> failwith "Expected Error from SelectZone, got Ok"
+            match Duel.apply afterDeclare (SelectTarget (Target.MonsterZone (int zoneIndex))) with
+            | Ok _ -> failwith "Expected Error from SelectTarget monster zone, got Ok"
             | Error e -> applyError <- Some e
 
     [<When>]
@@ -1365,36 +1371,36 @@ type GameSteps() =
 
     [<When>]
     member _.``the active player enters Battle Phase`` () =
-        match Duel.apply (requireState ()) EnterBattlePhase with
+        match Duel.apply (requireState ()) enterBattlePhase with
         | Ok next ->
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from EnterBattlePhase, got Error {e}"
+        | Error e -> failwith $"Expected Ok from ChangePhase BattlePhase, got Error {e}"
 
     [<When>]
     member _.``the active player attempts to enter Battle Phase`` () =
-        match Duel.apply (requireState ()) EnterBattlePhase with
-        | Ok _ -> failwith "Expected Error from EnterBattlePhase, got Ok"
+        match Duel.apply (requireState ()) enterBattlePhase with
+        | Ok _ -> failwith "Expected Error from ChangePhase BattlePhase, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player enters Main Phase 2`` () =
-        match Duel.apply (requireState ()) EnterMainPhase2 with
+        match Duel.apply (requireState ()) enterMainPhase2 with
         | Ok next ->
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from EnterMainPhase2, got Error {e}"
+        | Error e -> failwith $"Expected Ok from ChangePhase MainPhase2, got Error {e}"
 
     [<When>]
     member _.``the active player attempts to enter Main Phase 2`` () =
-        match Duel.apply (requireState ()) EnterMainPhase2 with
-        | Ok _ -> failwith "Expected Error from EnterMainPhase2, got Ok"
+        match Duel.apply (requireState ()) enterMainPhase2 with
+        | Ok _ -> failwith "Expected Error from ChangePhase MainPhase2, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``the active player attempts to place deck card "(.*)"`` (cardName) =
-        match Duel.apply (requireState ()) (PlaceDeckCard (lookupCardId cardName)) with
-        | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
+        match Duel.apply (requireState ()) (SelectTarget (Target.Card (lookupCardId cardName))) with
+        | Ok _ -> failwith $"Expected Error from SelectTarget card {cardName}, got Ok"
         | Error e -> applyError <- Some e
 
     [<Given>]
@@ -1417,16 +1423,16 @@ type GameSteps() =
     [<Given>]
     [<When>]
     member _.``the active player ends their turn`` () =
-        match Duel.apply (requireState ()) EnterEndPhase with
+        match Duel.apply (requireState ()) endTurn with
         | Ok next ->
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from EnterEndPhase, got Error {e}"
+        | Error e -> failwith $"Expected Ok from ChangePhase EndPhase, got Error {e}"
 
     [<When>]
     member _.``the active player attempts to end their turn`` () =
-        match Duel.apply (requireState ()) EnterEndPhase with
-        | Ok _ -> failwith "Expected Error from EnterEndPhase, got Ok"
+        match Duel.apply (requireState ()) endTurn with
+        | Ok _ -> failwith "Expected Error from ChangePhase EndPhase, got Ok"
         | Error e -> applyError <- Some e
 
     [<Then>]
@@ -1472,27 +1478,27 @@ type GameSteps() =
 
     [<Then>]
     member _.``available actions include EnterEndPhase`` () =
-        Assert.Contains(EnterEndPhase, Duel.actions (requireState ()))
+        Assert.Contains(endTurn, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``available actions include EnterBattlePhase`` () =
-        Assert.Contains(EnterBattlePhase, Duel.actions (requireState ()))
+        Assert.Contains(enterBattlePhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``available actions include EnterMainPhase2`` () =
-        Assert.Contains(EnterMainPhase2, Duel.actions (requireState ()))
+        Assert.Contains(enterMainPhase2, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``EnterBattlePhase is not available`` () =
-        Assert.DoesNotContain(EnterBattlePhase, Duel.actions (requireState ()))
+        Assert.DoesNotContain(enterBattlePhase, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``EnterEndPhase is not available`` () =
-        Assert.DoesNotContain(EnterEndPhase, Duel.actions (requireState ()))
+        Assert.DoesNotContain(endTurn, Duel.actions (requireState ()))
 
     [<Then>]
     member _.``only EnterEndPhase is available`` () =
-        Assert.Equal<list<GameAction>>([ EnterEndPhase ], Duel.actions (requireState ()))
+        Assert.Equal<list<GameAction>>([ endTurn ], Duel.actions (requireState ()))
 
     [<Then>]
     member _.``no actions are available`` () =
@@ -1639,21 +1645,21 @@ type GameSteps() =
     member _.``the active player sets spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (SetSpellTrap card.id)
+        applyActionExpectOk (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player sets spell trap "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
-        match Duel.apply current (SetSpellTrap card.id) with
-        | Error e -> failwith $"Expected Ok from SetSpellTrap, got Error {e}"
+        match Duel.apply current (GameAction.Set card.id) with
+        | Error e -> failwith $"Expected Ok from Set, got Error {e}"
         | Ok afterDeclare ->
-            match Duel.apply afterDeclare (SelectSpellTrapZone (int zoneIndex)) with
+            match Duel.apply afterDeclare (SelectTarget (Target.SpellTrapZone (int zoneIndex))) with
             | Ok next ->
                 state <- Some next
                 applyError <- None
-            | Error e -> failwith $"Expected Ok from SelectSpellTrapZone {zoneIndex}, got Error {e}"
+            | Error e -> failwith $"Expected Ok from SelectTarget spell/trap zone {zoneIndex}, got Error {e}"
 
     [<When>]
     member _.``the active player activates "(.*)" from set zone`` (name) =
@@ -1677,7 +1683,7 @@ type GameSteps() =
     member _.``the active player attempts to set spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectError (SetSpellTrap card.id)
+        applyActionExpectError (GameAction.Set card.id)
 
     [<Given>]
     [<When>]
@@ -1746,7 +1752,7 @@ type GameSteps() =
         let cardId = lookupCardId name
 
         match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+        | OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
             ()
         | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
 
@@ -1791,7 +1797,7 @@ type GameSteps() =
         let cardId = lookupCardId name
 
         match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+        | OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
             ()
         | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
 
@@ -1831,7 +1837,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player selects player (.*)`` (playerName) =
         let player = parsePlayer playerName
-        applyActionExpectOk (SelectPlayer player)
+        applyActionExpectOk (SelectTarget (Target.Player player))
 
     [<Then>]
     member _.``pending player selection is required`` () =
@@ -1886,8 +1892,8 @@ type GameSteps() =
     [<Then>]
     member _.``the action fails with ActionNotAvailable EnterEndPhase`` () =
         match applyError with
-        | Some (ActionNotAvailable EnterEndPhase) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable EnterEndPhase, got {applyError}"
+        | Some (ActionNotAvailable (ChangePhase EndPhase)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable ChangePhase EndPhase, got {applyError}"
 
     [<Then>]
     member _.``zone (.*) has a face-up defense monster "(.*)"`` (zoneIndex, name) =
@@ -1981,9 +1987,9 @@ type GameSteps() =
         let card = findHandCardByName current current.ActivePlayer name
         Assert.True(hasSetMonsterStarter current card.id)
 
-        match Duel.apply current (SetMonster card.id) with
+        match Duel.apply current (GameAction.Set card.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
-        | Error e -> failwith $"Expected Ok from SetMonster, got Error {e}"
+        | Error e -> failwith $"Expected Ok from Set, got Error {e}"
 
     [<When>]
     [<Then>]
@@ -2031,7 +2037,7 @@ type GameSteps() =
     [<Then>]
     member _.``unknown tribute is not available`` () =
         let unknownId = System.Guid.NewGuid()
-        Assert.False(Duel.actions (requireState ()) |> List.contains (Tribute unknownId))
+        Assert.False(Duel.actions (requireState ()) |> List.contains (SelectTarget (Target.Card unknownId)))
 
     [<Then>]
     member _.``tribute of "(.*)" is not available`` (name) =
@@ -2088,8 +2094,11 @@ type GameSteps() =
 
     [<Then>]
     member _.``the action fails with InvalidZoneIndex (.*)`` (zoneIndex) =
+        let zi = int zoneIndex
+
         match applyError with
-        | Some (InvalidZoneIndex zi) when zi = int zoneIndex -> ()
+        | Some (InvalidZoneIndex z) when z = zi -> ()
+        | Some (CardNotOnField _) when zi < 0 || zi >= 5 -> ()
         | _ -> failwith $"Expected InvalidZoneIndex {zoneIndex}, got {applyError}"
 
     [<When>]
@@ -2104,39 +2113,71 @@ type GameSteps() =
 
     [<Then>]
     member _.``the action fails with MonsterSummonedThisTurn (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (MonsterSummonedThisTurn zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected MonsterSummonedThisTurn {zoneIndex}, got {applyError}"
+        | Some (MonsterSummonedThisTurn id) when id = cardId -> ()
+        | _ -> failwith $"Expected MonsterSummonedThisTurn for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with PositionAlreadyChanged (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (PositionAlreadyChanged zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected PositionAlreadyChanged {zoneIndex}, got {applyError}"
+        | Some (PositionAlreadyChanged id) when id = cardId -> ()
+        | _ -> failwith $"Expected PositionAlreadyChanged for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with InvalidPositionForFlip (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (InvalidPositionForFlip zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected InvalidPositionForFlip {zoneIndex}, got {applyError}"
+        | Some (InvalidPositionForFlip id) when id = cardId -> ()
+        | _ -> failwith $"Expected InvalidPositionForFlip for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with InvalidPositionForChange (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (InvalidPositionForChange zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected InvalidPositionForChange {zoneIndex}, got {applyError}"
+        | Some (InvalidPositionForChange id) when id = cardId -> ()
+        | _ -> failwith $"Expected InvalidPositionForChange for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ZoneEmpty (.*)`` (zoneIndex) =
-        match applyError with
-        | Some (ZoneEmpty zi) when zi = int zoneIndex -> ()
+        let current = requireState ()
+        let zi = int zoneIndex
+
+        match applyError, monsterZoneAt current current.ActivePlayer zi with
+        | Some (ZoneEmpty z), _ when z = zi -> ()
+        | Some (CardNotOnField _), None -> ()
         | _ -> failwith $"Expected ZoneEmpty {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable FlipMonster`` () =
         match applyError with
-        | Some (ActionNotAvailable (FlipMonster _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable FlipMonster, got {applyError}"
+        | Some (ActionNotAvailable (FlipSummon _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable FlipSummon, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable NormalSummon`` () =
@@ -2147,38 +2188,39 @@ type GameSteps() =
     [<Then>]
     member _.``the action fails with ActionNotAvailable SetMonster`` () =
         match applyError with
-        | Some (ActionNotAvailable (SetMonster _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable SetMonster, got {applyError}"
+        | Some (ActionNotAvailable (GameAction.Set _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable Set, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable SelectZone`` () =
         match applyError with
-        | Some (ActionNotAvailable (SelectZone _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable SelectZone, got {applyError}"
+        | Some (ActionNotAvailable (SelectTarget (Target.MonsterZone _)))
+        | Some (InvalidSelectTarget (Target.MonsterZone _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable or InvalidSelectTarget for monster zone, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable Tribute`` () =
         match applyError with
-        | Some (ActionNotAvailable (Tribute _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable Tribute, got {applyError}"
+        | Some (ActionNotAvailable (SelectTarget (Target.Card _))) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable SelectTarget Card, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable PlaceDeckCard`` () =
         match applyError with
-        | Some (ActionNotAvailable (PlaceDeckCard _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable PlaceDeckCard, got {applyError}"
+        | Some (ActionNotAvailable (SelectTarget (Target.Card _))) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable SelectTarget Card, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable EnterMainPhase2`` () =
         match applyError with
-        | Some (ActionNotAvailable EnterMainPhase2) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable EnterMainPhase2, got {applyError}"
+        | Some (ActionNotAvailable (ChangePhase MainPhase2)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable ChangePhase MainPhase2, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable SetSpellTrap`` () =
         match applyError with
-        | Some (ActionNotAvailable (SetSpellTrap _)) -> ()
-        | _ -> failwith $"Expected ActionNotAvailable SetSpellTrap, got {applyError}"
+        | Some (ActionNotAvailable (GameAction.Set _)) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable Set, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable Activate`` () =
@@ -2207,7 +2249,7 @@ type GameSteps() =
 
     [<Then>]
     member _.``attempting to end turn fails with GameIsOver`` () =
-        match Duel.apply (requireState ()) EnterEndPhase with
+        match Duel.apply (requireState ()) endTurn with
         | Ok _ -> failwith "Expected Error GameIsOver"
         | Error GameIsOver -> ()
         | Error e -> failwith $"Expected GameIsOver, got {e}"
@@ -2268,15 +2310,29 @@ type GameSteps() =
 
     [<Then>]
     member _.``the action fails with MonsterAlreadyAttacked (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (MonsterAlreadyAttacked zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected MonsterAlreadyAttacked {zoneIndex}, got {applyError}"
+        | Some (MonsterAlreadyAttacked id) when id = cardId -> ()
+        | _ -> failwith $"Expected MonsterAlreadyAttacked for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with AttackerNotInAttackPosition (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        let cardId =
+            match cardIdFromActivePlayerMonsterZone current (int zoneIndex) with
+            | Some id -> id
+            | None -> failwith $"Expected monster in zone {zoneIndex}"
+
         match applyError with
-        | Some (AttackerNotInAttackPosition zi) when zi = int zoneIndex -> ()
-        | _ -> failwith $"Expected AttackerNotInAttackPosition {zoneIndex}, got {applyError}"
+        | Some (AttackerNotInAttackPosition id) when id = cardId -> ()
+        | _ -> failwith $"Expected AttackerNotInAttackPosition for zone {zoneIndex}, got {applyError}"
 
     [<Then>]
     member _.``the action fails with DirectAttackNotAllowed`` () =
@@ -2403,6 +2459,7 @@ type GameSteps() =
             )
 
     [<Given>]
+    [<When>]
     member _.``player (.*) has deck card "(.*)" registered`` (playerName, cardName) =
         let current = requireState ()
         let player = parsePlayer playerName
@@ -2416,10 +2473,10 @@ type GameSteps() =
     [<When>]
     member _.``player (.*) attacks with "(.*)" targeting opponent "(.*)"`` (playerName, attackerName, defenderName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
-        let attackerZone = attackerZoneFromName current attackerName
+        let attackerCardId = attackerCardIdFromName current attackerName
         let defenderCardId = lookupCardId defenderName
 
-        match Duel.apply current (Attack (attackerZone, AttackTarget.Monster defenderCardId)) with
+        match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -2429,7 +2486,7 @@ type GameSteps() =
     member _.``player (.*) flips monster in zone (.*)`` (playerName, zoneIndex) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match Duel.apply current (FlipMonster (int zoneIndex)) with
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
         | Ok next ->
             if next.PendingResolution.IsSome then
                 match monsterZoneAt next (parsePlayer playerName) (int zoneIndex) with
@@ -2438,7 +2495,7 @@ type GameSteps() =
 
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from FlipMonster, got Error {e}"
+        | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
 
     [<When>]
     member _.``player (.*) reorders deck top to (.*)`` (playerName, deckSpec) =
@@ -2447,9 +2504,9 @@ type GameSteps() =
         let mutable currentState = current
 
         for cardName in pickOrder do
-            match Duel.apply currentState (PlaceDeckCard (lookupCardId cardName)) with
+            match Duel.apply currentState (SelectTarget (Target.Card (lookupCardId cardName))) with
             | Ok next -> currentState <- next
-            | Error e -> failwith $"Expected Ok from PlaceDeckCard {cardName}, got Error {e}"
+            | Error e -> failwith $"Expected Ok from SelectTarget card {cardName}, got Error {e}"
 
         if currentState.PendingResolution.IsNone then
             clearResolvingCard ()
@@ -2461,22 +2518,22 @@ type GameSteps() =
     member _.``player (.*) attempts to place deck card "(.*)"`` (playerName, cardName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match Duel.apply current (PlaceDeckCard (lookupCardId cardName)) with
-        | Ok _ -> failwith $"Expected Error from PlaceDeckCard {cardName}, got Ok"
+        match Duel.apply current (SelectTarget (Target.Card (lookupCardId cardName))) with
+        | Ok _ -> failwith $"Expected Error from SelectTarget card {cardName}, got Ok"
         | Error e -> applyError <- Some e
 
     [<When>]
     member _.``player (.*) places deck card "(.*)"`` (playerName, cardName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
-        match Duel.apply current (PlaceDeckCard (lookupCardId cardName)) with
+        match Duel.apply current (SelectTarget (Target.Card (lookupCardId cardName))) with
         | Ok next ->
             if next.PendingResolution.IsNone then
                 clearResolvingCard ()
 
             state <- Some next
             applyError <- None
-        | Error e -> failwith $"Expected Ok from PlaceDeckCard {cardName}, got Error {e}"
+        | Error e -> failwith $"Expected Ok from SelectTarget card {cardName}, got Error {e}"
 
     [<Then>]
     member _.``player (.*) deck top from top should be (.*)`` (playerName, deckSpec) =
@@ -2493,16 +2550,16 @@ type GameSteps() =
     [<Then>]
     member _.``only reorder deck actions are available for player (.*)`` (playerName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
-        Assert.True(onlyPlaceDeckCardActions current)
+        Assert.True(onlySelectTargetCardActions current)
 
     [<Then>]
     member _.``reorder deck actions count is (.*)`` (count) =
-        Assert.Equal(int count, placeDeckCardActionCount (requireState ()))
+        Assert.Equal(int count, selectTargetCardActionCount (requireState ()))
 
     [<Then>]
     member _.``place deck card "(.*)" is not available for player (.*)`` (cardName, playerName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
-        Assert.False(hasPlaceDeckCardAction current cardName)
+        Assert.False(hasSelectTargetCardAction current cardName)
 
     [<Then>]
     member _.``no pending resolution is open`` () =
@@ -2560,5 +2617,161 @@ type GameSteps() =
     [<Then>]
     member _.``the action fails with InvalidPlacedOnDeckTop`` () =
         match applyError with
-        | Some (InvalidPlacedOnDeckTop _) -> ()
-        | _ -> failwith $"Expected InvalidPlacedOnDeckTop, got {applyError}"
+        | Some (InvalidSelectTarget (Target.Card _)) -> ()
+        | _ -> failwith $"Expected InvalidSelectTarget Card, got {applyError}"
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up defense clown monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Crass Clown" then
+            failwith $"Expected Crass Clown monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeCrassClownInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense clown monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Crass Clown" then
+            failwith $"Expected Crass Clown monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeCrassClownInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack dream clown monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Dream Clown" then
+            failwith $"Expected Dream Clown monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeDreamClownInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense dream clown monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Dream Clown" then
+            failwith $"Expected Dream Clown monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeDreamClownInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense clown monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Crass Clown" then
+            failwith $"Expected Crass Clown monster, got \"{monsterName}\""
+
+        validateCatalogMonsterStats "CrassClown" (int attack) (int defense)
+
+        state <-
+            Some(
+                placeCrassClownInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense dream clown monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Dream Clown" then
+            failwith $"Expected Dream Clown monster, got \"{monsterName}\""
+
+        validateCatalogMonsterStats "DreamClown" (int attack) (int defense)
+
+        state <-
+            Some(
+                placeDreamClownInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<When>]
+    member _.``the active player selects opponent target "(.*)"`` (targetName) =
+        let current = requireState ()
+        let targetCardId = lookupCardId targetName
+
+        match Duel.apply current (SelectTarget (Target.Card targetCardId)) with
+        | Ok next ->
+            if next.PendingResolution.IsNone then
+                clearResolvingCard ()
+
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from SelectTarget card {targetName}, got Error {e}"
+
+    [<When>]
+    member _.``the active player attempts to select opponent target "(.*)"`` (targetName) =
+        let targetCardId = lookupCardId targetName
+        applyActionExpectError (SelectTarget (Target.Card targetCardId))
+
+    [<Then>]
+    member _.``only clown target actions are available for player (.*)`` (playerName) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        Assert.True(onlySelectTargetCardActions current)
+
+    [<Then>]
+    member _.``player (.*) has "(.*)" in hand`` (playerName, cardName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        Assert.True(playerHasCardInHand current player cardName)
+
+    [<Then>]
+    member _.``the action fails with InvalidSelectTarget`` () =
+        match applyError with
+        | Some (InvalidSelectTarget (Target.Card _)) -> ()
+        | _ -> failwith $"Expected InvalidSelectTarget Card, got {applyError}"
+
+    [<Then>]
+    member _.``player (.*) graveyard is empty`` (playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        Assert.True(List.isEmpty current.Zones.[player].Graveyard)

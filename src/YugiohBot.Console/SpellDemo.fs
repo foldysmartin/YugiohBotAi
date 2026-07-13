@@ -142,8 +142,8 @@ module SpellDemo =
         fun _ legal ->
             legal
             |> List.tryPick (function
-                | EnterEndPhase -> Some EnterEndPhase
-                | EnterMainPhase2 -> Some EnterMainPhase2
+                | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
+                | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
                 | _ -> None)
             |> Option.defaultValue legal.[0]
 

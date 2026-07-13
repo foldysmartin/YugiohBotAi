@@ -25,9 +25,11 @@ module internal Cards =
                 flipSummon = fun state -> Position.validateFlipSummon state !cardRef
                 changePosition = fun state -> Position.validateChangePosition state !cardRef
                 resolveFlip = resolveFlip
+                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
+                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
                 activate = fun _ -> Error (NotASpell (!cardRef).id)
-                destroy = fun _ -> ActionResolution.Resolved [ SentToGraveyard (!cardRef).id ]
-                tribute = fun _ -> ActionResolution.Resolved [ SentToGraveyard (!cardRef).id ]
+                onDestroyed = fun _ -> ActionResolution.Resolved []
+                onTributed = fun _ -> ActionResolution.Resolved []
                 continuousEffect = fun _ _ -> ActionResolution.Resolved []
             }
 

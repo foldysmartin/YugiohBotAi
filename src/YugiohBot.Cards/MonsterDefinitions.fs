@@ -30,3 +30,13 @@ module internal MonsterDefinitions =
         MonsterDraft.monster "Big Eye" 4 1200 1000 Fiend Dark
         |> MonsterDraft.onFlipLookReorder 5
         |> MonsterDraft.build
+
+    let crassClown () =
+        MonsterDraft.monster "Crass Clown" 4 1350 1400 Fiend Dark
+        |> MonsterDraft.onChangeToAttack Effect.ReturnOpponentToHand
+        |> MonsterDraft.build
+
+    let dreamClown () =
+        MonsterDraft.monster "Dream Clown" 3 1200 900 Warrior Earth
+        |> MonsterDraft.onChangeToDefense Effect.DestroyOpponentMonster
+        |> MonsterDraft.build

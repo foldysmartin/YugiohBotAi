@@ -113,6 +113,26 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     resolveFlip: GameState -> Result<ActionResolution, GameError>
 
+    /// <summary>Resolves effects triggered when this monster changes to face-up Attack Position.</summary>
+    /// <returns>
+    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
+    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
+    /// </returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    resolveChangeToAttack: GameState -> Result<ActionResolution, GameError>
+
+    /// <summary>Resolves effects triggered when this monster changes to face-up Defense Position.</summary>
+    /// <returns>
+    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
+    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
+    /// </returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    resolveChangeToDefense: GameState -> Result<ActionResolution, GameError>
+
     /// <summary>Activates this card from the field or hand.</summary>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
@@ -122,17 +142,23 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     activate: GameState -> Result<ActionResolution, GameError>
 
-    /// <summary>Destroys this card and emits resulting events.</summary>
-    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing destruction outcomes.</returns>
+    /// <summary>
+    /// Emits additional events when this card is destroyed.
+    /// Does not perform the graveyard move itself; the <see cref="T:YugiohBot.Duel.GameEvent"/> pipeline handles that.
+    /// </summary>
+    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing additional destruction outcomes.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    destroy: GameState -> ActionResolution
+    onDestroyed: GameState -> ActionResolution
 
-    /// <summary>Resolves tribute of this card from a monster zone and emits resulting events.</summary>
-    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing tribute outcomes.</returns>
+    /// <summary>
+    /// Emits additional events when this card is tributed.
+    /// Does not perform the graveyard move itself; the <see cref="T:YugiohBot.Duel.GameEvent"/> pipeline handles that.
+    /// </summary>
+    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing additional tribute outcomes.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    tribute: GameState -> ActionResolution
+    onTributed: GameState -> ActionResolution
 
     /// <summary>
     /// Resolves ongoing effects triggered by a single game event.

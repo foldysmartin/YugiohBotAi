@@ -11,28 +11,28 @@ module internal Position =
     let validateFlipSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         match FieldLookup.fieldMonsterForCard state card with
         | None -> Error (CardNotOnField card.id)
-        | Some (zoneIndex, monster) ->
+        | Some (_, monster) ->
             if monster.SummonedOnTurn = state.TurnNumber then
-                Error (MonsterSummonedThisTurn zoneIndex)
+                Error (MonsterSummonedThisTurn card.id)
             elif monster.PositionChangedOnTurn = Some state.TurnNumber then
-                Error (PositionAlreadyChanged zoneIndex)
+                Error (PositionAlreadyChanged card.id)
             else
                 match monster.Position with
                 | FaceDownDefense -> Ok (ActionResolution.Resolved [ FlipSummoned card.id ])
-                | _ -> Error (InvalidPositionForFlip zoneIndex)
+                | _ -> Error (InvalidPositionForFlip card.id)
 
     let validateChangePosition (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         match FieldLookup.fieldMonsterForCard state card with
         | None -> Error (CardNotOnField card.id)
-        | Some (zoneIndex, monster) ->
+        | Some (_, monster) ->
             if monster.SummonedOnTurn = state.TurnNumber then
-                Error (MonsterSummonedThisTurn zoneIndex)
+                Error (MonsterSummonedThisTurn card.id)
             elif monster.PositionChangedOnTurn = Some state.TurnNumber then
-                Error (PositionAlreadyChanged zoneIndex)
+                Error (PositionAlreadyChanged card.id)
             else
                 match monster.Position with
                 | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolved [ ChangedPosition card.id ])
-                | FaceDownDefense -> Error (InvalidPositionForChange zoneIndex)
+                | FaceDownDefense -> Error (InvalidPositionForChange card.id)
 
     let canFlipSummon (state: GameState) (card: Card) : bool =
         match FieldLookup.fieldMonsterForCard state card with

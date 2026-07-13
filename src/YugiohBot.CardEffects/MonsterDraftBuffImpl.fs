@@ -29,13 +29,20 @@ module internal MonsterDraftBuffImpl =
         else
             onField
 
-    let private wasFaceUpOnField (state: GameState) (cardId: CardId) =
-        match GameQueries.findCardLocation state cardId with
-        | OnField (player, MonsterZone zoneIndex) ->
-            match state.Zones.[player].MonsterZones.[zoneIndex] with
-            | Some fieldMonster -> FiltersImpl.faceUp fieldMonster
-            | None -> false
-        | _ -> false
+    let private modificationSource = function
+        | AttackIncrease (_, source)
+        | AttackDecrease (_, source)
+        | DefenseIncrease (_, source)
+        | DefenseDecrease (_, source)
+        | SwapAttackAndDefense source -> source
+
+    let private removalEventsForActiveBuffs (state: GameState) (card: Card) (eligible: Eligible) =
+        BuffBehaviourCore.removalEventsForSource card.id (
+            BuffBehaviourCore.eligibleMonstersOnField state eligible
+            |> List.filter (fun fieldMonster ->
+                fieldMonster.Modifications
+                |> List.exists (fun modification -> modificationSource modification = card.id))
+        )
 
     let private prependResolvedEvents (extraEvents: GameEvent list) (resolution: ActionResolution) =
         match resolution with
@@ -46,10 +53,7 @@ module internal MonsterDraftBuffImpl =
         BuffBehaviourCore.modificationEventsForRule card.id eligible buff (monstersForFullScan state card eligible)
 
     let private removalEventsWhenActive (state: GameState) (card: Card) (eligible: Eligible) =
-        if wasFaceUpOnField state card.id then
-            BuffBehaviourCore.removalEventsForSource card.id (BuffBehaviourCore.eligibleMonstersOnField state eligible)
-        else
-            []
+        removalEventsForActiveBuffs state card eligible
 
     let rec private wrapContinueWithForFullScan
         (state: GameState)
@@ -104,13 +108,13 @@ module internal MonsterDraftBuffImpl =
                         card.resolveFlip state
                     else
                         wrapEntryHookForFullScan state card eligible buff card.resolveFlip
-            destroy =
+            onDestroyed =
                 fun state ->
-                    card.destroy state
+                    card.onDestroyed state
                     |> prependResolvedEvents (removalEventsWhenActive state card eligible)
-            tribute =
+            onTributed =
                 fun state ->
-                    card.tribute state
+                    card.onTributed state
                     |> prependResolvedEvents (removalEventsWhenActive state card eligible)
             continuousEffect =
                 fun state event ->

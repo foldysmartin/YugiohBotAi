@@ -92,23 +92,21 @@ type Phase =
     | MainPhase2
     | EndPhase
 
+type Target =
+    | Card of cardId: CardId
+    | Player of player: PlayerId
+    | MonsterZone of zoneIndex: int
+    | SpellTrapZone of zoneIndex: int
+
 type GameAction =
     | NormalSummon of handCardId: CardId
-    | SetMonster of handCardId: CardId
-    | Tribute of cardId: CardId
-    | SelectZone of zoneIndex: int
-    | FlipMonster of zoneIndex: int
-    | ChangePosition of zoneIndex: int
-    | EnterBattlePhase
-    | EnterMainPhase2
-    | EnterEndPhase
-    | Attack of attackerZoneIndex: int * target: AttackTarget
-    | PlaceDeckCard of cardId: CardId
-    | SetSpellTrap of handCardId: CardId
+    | Set of handCardId: CardId
+    | SelectTarget of target: Target
+    | FlipSummon of cardId: CardId
+    | ChangePosition of cardId: CardId
+    | ChangePhase of phase: Phase
+    | Attack of attackerCardId: CardId * target: AttackTarget
     | Activate of cardId: CardId
-    | SelectSpellTrapZone of zoneIndex: int
-    | SelectPlayer of player: PlayerId
-    | SelectEquipTarget of cardId: CardId
 
 type GameEvent =
     | Tributed of cardId: CardId
@@ -125,7 +123,8 @@ type GameEvent =
     | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
     | FieldSpellSet of cardId: CardId
     | LifePointsGained of player: PlayerId * amount: int
-    | SentToGraveyard of cardId: CardId
+    | Destroyed of cardId: CardId
+    | ReturnedToHand of cardId: CardId
     | ModificationApplied of monsterCardId: CardId * modification: Modification
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
     | TurnEnded
@@ -145,26 +144,25 @@ type GameError =
     | ZoneEmpty of zoneIndex: int
     | NotAMonster of CardId
     | NormalSummonAlreadyUsed
-    | MonsterSummonedThisTurn of zoneIndex: int
-    | PositionAlreadyChanged of zoneIndex: int
-    | InvalidPositionForFlip of zoneIndex: int
-    | InvalidPositionForChange of zoneIndex: int
+    | MonsterSummonedThisTurn of cardId: CardId
+    | PositionAlreadyChanged of cardId: CardId
+    | InvalidPositionForFlip of cardId: CardId
+    | InvalidPositionForChange of cardId: CardId
     | BattlePhaseNotAllowedOnTurnOne
     | InvalidZoneIndex of zoneIndex: int
-    | MonsterAlreadyAttacked of zoneIndex: int
-    | AttackerNotInAttackPosition of zoneIndex: int
+    | MonsterAlreadyAttacked of cardId: CardId
+    | AttackerNotInAttackPosition of cardId: CardId
     | DirectAttackNotAllowed
     | DefenderNotFound of cardId: CardId
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
-    | InvalidPlacedOnDeckTop of cardId: CardId
     | NotASpell of cardId: CardId
     | NoEmptySpellTrapZone
     | SpellTrapZoneOccupied of zoneIndex: int
     | SpellTrapZoneEmpty of zoneIndex: int
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
-    | InvalidEquipTarget of cardId: CardId
+    | InvalidSelectTarget of target: Target
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

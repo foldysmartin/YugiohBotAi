@@ -66,6 +66,26 @@ module MonsterDraft =
     /// <remarks>Delegates to <see cref="M:YugiohBot.CardEffects.MonsterDraft.onFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}},YugiohBot.CardEffects.MonsterDraft)"/> with internal look-reorder resolution.</remarks>
     val onFlipLookReorder: int -> MonsterDraft -> MonsterDraft
 
+    /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
+    /// <param name="resolveChangeToAttack">Resolution function invoked after a flip summon or defense-to-attack position change.</param>
+    /// <param name="draft">Monster draft to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.MonsterDraft"/> with the attack-position layer appended.</returns>
+    /// <remarks>Delegates to internal monster draft implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    val onChangeToAttack:
+        (GameState -> Result<ActionResolution, GameError>) -> MonsterDraft -> MonsterDraft
+
+    /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Defense Position.</summary>
+    /// <param name="resolveChangeToDefense">Resolution function invoked after an attack-to-defense position change.</param>
+    /// <param name="draft">Monster draft to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.MonsterDraft"/> with the defense-position layer appended.</returns>
+    /// <remarks>Delegates to internal monster draft implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    val onChangeToDefense:
+        (GameState -> Result<ActionResolution, GameError>) -> MonsterDraft -> MonsterDraft
+
     /// <summary>Materializes a monster draft into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
     /// <param name="draft">Completed monster draft.</param>
     /// <returns>A <see cref="T:YugiohBot.Duel.Card"/> with base hooks and all appended behaviour layers.</returns>

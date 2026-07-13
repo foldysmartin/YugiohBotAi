@@ -136,7 +136,7 @@ module private Helpers =
                 |> Map.add player { zones with Hand = spell :: zones.Hand } }
 
 [<Property(MaxTest = 100)>]
-let ``SentToGraveyard removes exactly one field occupant`` (seed: int) =
+let ``Destroyed removes exactly one field occupant`` (seed: int) =
     let state =
         let gameState = Helpers.createSeededGame seed
         let withField = Helpers.setForestInFieldZone gameState "OldField" SpellTrapPosition.FaceUp
@@ -148,7 +148,7 @@ let ``SentToGraveyard removes exactly one field occupant`` (seed: int) =
     let beforeCount = Helpers.zoneCardCount zones
     let newCardId = state.Zones.[player].Hand |> List.head |> fun card -> card.id
 
-    let afterState = Helpers.applyListedAction state (SetSpellTrap newCardId)
+    let afterState = Helpers.applyListedAction state (GameAction.Set newCardId)
 
     let afterZones = afterState.Zones.[player]
     let afterCount = Helpers.zoneCardCount afterZones

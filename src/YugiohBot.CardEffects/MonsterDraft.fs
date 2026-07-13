@@ -35,5 +35,15 @@ module MonsterDraft =
 
     let onFlipLookReorder lookCount (draft: MonsterDraft) = onFlip (LookReorder.resolve lookCount) draft
 
+    let onChangeToAttack resolveChangeToAttack (draft: MonsterDraft) =
+        { draft with
+            applyBehaviours =
+                draft.applyBehaviours @ [ MonsterDraftPositionChangeImpl.onChangeToAttackLayer resolveChangeToAttack ] }
+
+    let onChangeToDefense resolveChangeToDefense (draft: MonsterDraft) =
+        { draft with
+            applyBehaviours =
+                draft.applyBehaviours @ [ MonsterDraftPositionChangeImpl.onChangeToDefenseLayer resolveChangeToDefense ] }
+
     let build draft =
         DraftBuildImpl.buildMonster draft.name draft.level draft.atk draft.def draft.monsterType draft.attribute draft.applyBehaviours

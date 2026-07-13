@@ -19,7 +19,7 @@ module internal SpellDraftNormalImpl =
                             ActionResolution.Resolved [
                                 Activated card.id
                                 LifePointsGained (state.ActivePlayer, amount)
-                                SentToGraveyard card.id
+                                Destroyed card.id
                             ]
                         )
                     | other -> other }
@@ -27,12 +27,12 @@ module internal SpellDraftNormalImpl =
     let lifeGainSelectedPlayerLayer (amount: int) (card: Card) : Card =
         let continueWith (action: GameAction) =
             match action with
-            | SelectPlayer player ->
+            | SelectTarget (Target.Player player) ->
                 Ok (
                     ActionResolution.Resolved [
                         Activated card.id
                         LifePointsGained (player, amount)
-                        SentToGraveyard card.id
+                        Destroyed card.id
                     ]
                 )
             | other -> Error (ActionNotAvailable other)
@@ -43,7 +43,7 @@ module internal SpellDraftNormalImpl =
                     Ok (
                         ActionResolution.AwaitingInput (
                             [],
-                            [ SelectPlayer Player1; SelectPlayer Player2 ],
+                            [ SelectTarget (Target.Player Player1); SelectTarget (Target.Player Player2) ],
                             continueWith
                         )
                     ) }
@@ -76,7 +76,7 @@ module internal SpellDraftNormalImpl =
 
                         Ok (
                             ActionResolution.Resolved (
-                                Activated card.id :: swapEvents @ [ SentToGraveyard card.id ]
+                                Activated card.id :: swapEvents @ [ Destroyed card.id ]
                             )
                         )
                     | other -> other

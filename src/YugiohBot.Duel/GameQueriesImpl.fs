@@ -28,7 +28,7 @@ module internal GameQueriesImpl =
                 |> List.tryPick id
 
             match monsterZone with
-            | Some zoneIndex -> OnField (player, MonsterZone zoneIndex)
+            | Some zoneIndex -> OnField (player, FieldZone.MonsterZone zoneIndex)
             | None ->
                 let spellTrapZone =
                     zones.SpellTrapZones
@@ -39,7 +39,7 @@ module internal GameQueriesImpl =
                     |> List.tryPick id
 
                 match spellTrapZone with
-                | Some zoneIndex -> OnField (player, SpellTrapZone zoneIndex)
+                | Some zoneIndex -> OnField (player, FieldZone.SpellTrapZone zoneIndex)
                 | None ->
                     match zones.FieldZone with
                     | Some fieldSpell when fieldSpell.Card.id = cardId -> OnField (player, FieldSpellZone)

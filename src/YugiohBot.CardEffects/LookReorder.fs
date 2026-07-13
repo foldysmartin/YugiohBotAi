@@ -7,9 +7,9 @@ module internal LookReorder =
     let rec private buildPlaceDeckContinueWith (remainingLooked: Card list) : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
             match action with
-            | PlaceDeckCard cardId ->
+            | SelectTarget (Target.Card cardId) ->
                 if not (remainingLooked |> List.exists (fun card -> card.id = cardId)) then
-                    Error (InvalidPlacedOnDeckTop cardId)
+                    Error (InvalidSelectTarget (Target.Card cardId))
                 else
                     let remainingAfter =
                         remainingLooked |> List.filter (fun card -> card.id <> cardId)
@@ -18,7 +18,7 @@ module internal LookReorder =
                         Ok (ActionResolution.Resolved [ PlacedOnDeckTop cardId ])
                     else
                         let choices =
-                            remainingAfter |> List.map (fun card -> PlaceDeckCard card.id)
+                            remainingAfter |> List.map (fun card -> SelectTarget (Target.Card card.id))
 
                         Ok (
                             ActionResolution.AwaitingInput (
@@ -43,7 +43,7 @@ module internal LookReorder =
             Ok (
                 ActionResolution.AwaitingInput (
                     [ LookedAtDeck (player, lookedIds) ],
-                    looked |> List.map (fun card -> PlaceDeckCard card.id),
+                    looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),
                     buildPlaceDeckContinueWith looked
                 )
             )

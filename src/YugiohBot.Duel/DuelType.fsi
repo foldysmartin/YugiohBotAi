@@ -107,28 +107,43 @@ type Phase =
     | MainPhase2
     | EndPhase
 
+/// <summary>Resolution target offered during a pending <see cref="M:YugiohBot.Duel.GameAction.SelectTarget"/> chain.</summary>
+/// <remarks>
+/// Covers card, player, monster-zone, and spell/trap-zone selections unified under
+/// <see cref="M:YugiohBot.Duel.GameAction.SelectTarget"/>.
+/// </remarks>
+type Target =
+    /// <summary>A specific card instance (tribute, equip, or deck reorder).</summary>
+    | Card of cardId: CardId
+    /// <summary>A duelist (for example life-gain target selection).</summary>
+    | Player of player: PlayerId
+    /// <summary>An empty monster zone index on the active player's field.</summary>
+    | MonsterZone of zoneIndex: int
+    /// <summary>An empty spell/trap zone index on the active player's field.</summary>
+    | SpellTrapZone of zoneIndex: int
+
 /// <summary>Player-chosen action the engine may apply to the current <see cref="T:YugiohBot.Duel.GameState"/>.</summary>
 /// <remarks>
 /// Covers summoning, battle, spell/trap placement and activation, zone selection,
 /// and phase advancement. Invalid combinations are rejected with <see cref="T:YugiohBot.Duel.GameError"/>.
 /// </remarks>
 type GameAction =
+    /// <summary>Normal summon a monster from hand in face-up attack position.</summary>
     | NormalSummon of handCardId: CardId
-    | SetMonster of handCardId: CardId
-    | Tribute of cardId: CardId
-    | SelectZone of zoneIndex: int
-    | FlipMonster of zoneIndex: int
-    | ChangePosition of zoneIndex: int
-    | EnterBattlePhase
-    | EnterMainPhase2
-    | EnterEndPhase
-    | Attack of attackerZoneIndex: int * target: AttackTarget
-    | PlaceDeckCard of cardId: CardId
-    | SetSpellTrap of handCardId: CardId
+    /// <summary>Set a monster or spell/trap from hand face-down.</summary>
+    | Set of handCardId: CardId
+    /// <summary>Choose a pending resolution target (card, player, or zone).</summary>
+    | SelectTarget of target: Target
+    /// <summary>Flip summon a face-down defense monster to face-up attack.</summary>
+    | FlipSummon of cardId: CardId
+    /// <summary>Switch a face-up monster between attack and defense position.</summary>
+    | ChangePosition of cardId: CardId
+    /// <summary>Advance to a new turn phase.</summary>
+    | ChangePhase of phase: Phase
+    /// <summary>Declare an attack with a field monster.</summary>
+    | Attack of attackerCardId: CardId * target: AttackTarget
+    /// <summary>Activate a spell or trap from the field or hand.</summary>
     | Activate of cardId: CardId
-    | SelectSpellTrapZone of zoneIndex: int
-    | SelectPlayer of player: PlayerId
-    | SelectEquipTarget of cardId: CardId
 
 /// <summary>Observable outcome emitted when an action or effect resolves.</summary>
 /// <remarks>
@@ -150,7 +165,10 @@ type GameEvent =
     | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
     | FieldSpellSet of cardId: CardId
     | LifePointsGained of player: PlayerId * amount: int
-    | SentToGraveyard of cardId: CardId
+    /// <summary>Card was destroyed and sent to the graveyard from the field.</summary>
+    | Destroyed of cardId: CardId
+    /// <summary>Field monster was returned to the end of its owner's hand.</summary>
+    | ReturnedToHand of cardId: CardId
     | ModificationApplied of monsterCardId: CardId * modification: Modification
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
     | TurnEnded
@@ -177,26 +195,27 @@ type GameError =
     | ZoneEmpty of zoneIndex: int
     | NotAMonster of CardId
     | NormalSummonAlreadyUsed
-    | MonsterSummonedThisTurn of zoneIndex: int
-    | PositionAlreadyChanged of zoneIndex: int
-    | InvalidPositionForFlip of zoneIndex: int
-    | InvalidPositionForChange of zoneIndex: int
+    | MonsterSummonedThisTurn of cardId: CardId
+    | PositionAlreadyChanged of cardId: CardId
+    | InvalidPositionForFlip of cardId: CardId
+    | InvalidPositionForChange of cardId: CardId
     | BattlePhaseNotAllowedOnTurnOne
     | InvalidZoneIndex of zoneIndex: int
-    | MonsterAlreadyAttacked of zoneIndex: int
-    | AttackerNotInAttackPosition of zoneIndex: int
+    | MonsterAlreadyAttacked of cardId: CardId
+    | AttackerNotInAttackPosition of cardId: CardId
     | DirectAttackNotAllowed
     | DefenderNotFound of cardId: CardId
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
-    | InvalidPlacedOnDeckTop of cardId: CardId
     | NotASpell of cardId: CardId
     | NoEmptySpellTrapZone
     | SpellTrapZoneOccupied of zoneIndex: int
     | SpellTrapZoneEmpty of zoneIndex: int
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
-    | InvalidEquipTarget of cardId: CardId
+    /// <summary>Chosen <see cref="T:YugiohBot.Duel.Target"/> is not among the pending resolution choices.</summary>
+    /// <param name="target">The target the player selected.</param>
+    | InvalidSelectTarget of target: Target
 
 /// <summary>Setup failure when creating a new duel.</summary>
 type SetupError =

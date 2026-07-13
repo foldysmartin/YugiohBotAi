@@ -94,6 +94,22 @@
 
 
 
+    <Compile Include="MonsterDraftPositionChangeImpl.fs" />
+
+
+
+    <Compile Include="ClownEffects.fs" />
+
+
+
+    <Compile Include="Effect.fsi" />
+
+
+
+    <Compile Include="Effect.fs" />
+
+
+
     <Compile Include="SpellDraft.fsi" />
 
 

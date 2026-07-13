@@ -37,10 +37,12 @@ type Card = {
     flipSummon: GameState -> Result<ActionResolution, GameError>
     changePosition: GameState -> Result<ActionResolution, GameError>
     resolveFlip: GameState -> Result<ActionResolution, GameError>
+    resolveChangeToAttack: GameState -> Result<ActionResolution, GameError>
+    resolveChangeToDefense: GameState -> Result<ActionResolution, GameError>
 
     activate: GameState -> Result<ActionResolution, GameError>
-    destroy: GameState -> ActionResolution
-    tribute: GameState -> ActionResolution
+    onDestroyed: GameState -> ActionResolution
+    onTributed: GameState -> ActionResolution
     continuousEffect: GameState -> GameEvent -> ActionResolution
 }
 
