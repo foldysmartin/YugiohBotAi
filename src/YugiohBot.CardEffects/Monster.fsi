@@ -7,7 +7,7 @@ open YugiohBot.Duel
 /// Created via <see cref="M:YugiohBot.CardEffects.Monster.create(System.String,System.Int32,System.Int32,System.Int32,YugiohBot.Duel.MonsterType,YugiohBot.Duel.Attribute)"/>
 /// and materialized with <see cref="M:YugiohBot.CardEffects.Monster.build(YugiohBot.CardEffects.Monster.T)"/>.
 /// Apply <see cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
-/// before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so buff hooks wrap inner effect hooks.
+/// before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so continuous buffs wrap inner trigger effects.
 /// </remarks>
 module Monster =
     /// <summary>Opaque builder state for a monster card.</summary>
@@ -81,7 +81,7 @@ module Monster =
 
     /// <summary>Materializes a monster builder into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
     /// <param name="builder">Completed monster builder.</param>
-    /// <returns>A <see cref="T:YugiohBot.Duel.Card"/> with base hooks and all appended behaviour layers.</returns>
+    /// <returns>A <see cref="T:YugiohBot.Duel.Card"/> with base effects and all appended behaviour layers.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Monster.T"/>
     /// <seealso cref="T:YugiohBot.Duel.Card"/>

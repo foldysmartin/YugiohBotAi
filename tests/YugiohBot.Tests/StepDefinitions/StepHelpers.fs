@@ -877,11 +877,6 @@ let allAvailableActionsSucceed (state: GameState) =
 let mutable deckEntryList: CardDefinition list = []
 let mutable randomDeckForTests: Card list = []
 
-let mutable resolvingCardId: CardId option = None
-
-let clearResolvingCard () =
-    resolvingCardId <- None
-
 let cardName (card: Card) =
     match card.info with
     | CardInfo.Monster (name, _, _, _, _, _) -> name
@@ -1057,9 +1052,9 @@ let battleResolvingCardId (state: GameState) : CardId option =
     | _ -> None
 
 let currentResolvingCardId (state: GameState) : CardId option =
-    match battleResolvingCardId state with
-    | Some cardId -> Some cardId
-    | None -> resolvingCardId
+    match state.PendingResolution with
+    | Some pending -> Some pending.sourceCardId
+    | None -> battleResolvingCardId state
 
 let buildMainPhaseGame
     (activePlayer: PlayerId)

@@ -15,6 +15,7 @@ and [<NoEquality; NoComparison>] ActionResolution =
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
 and [<NoEquality; NoComparison>] PendingResolution = {
+    sourceCardId: CardId
     choices: GameAction list
     continueWith: GameAction -> Result<ActionResolution, GameError>
 }
@@ -25,25 +26,12 @@ type Card = {
     info: CardInfo
 
     canNormalSummon: GameState -> bool
-    canNormalSet: GameState -> bool
-    canFlipSummon: GameState -> bool
-    canChangePosition: GameState -> bool
+    canSet: GameState -> bool
     canAttack: GameState -> bool
     canActivate: GameState -> bool
-    canSetSpellTrap: GameState -> bool
 
-    normalSummon: GameState -> Result<ActionResolution, GameError>
-    normalSet: GameState -> Result<ActionResolution, GameError>
-    flipSummon: GameState -> Result<ActionResolution, GameError>
-    changePosition: GameState -> Result<ActionResolution, GameError>
-    resolveFlip: GameState -> Result<ActionResolution, GameError>
-    resolveChangeToAttack: GameState -> Result<ActionResolution, GameError>
-    resolveChangeToDefense: GameState -> Result<ActionResolution, GameError>
-
-    activate: GameState -> Result<ActionResolution, GameError>
-    onDestroyed: GameState -> ActionResolution
-    onTributed: GameState -> ActionResolution
-    continuousEffect: GameState -> GameEvent -> ActionResolution
+    triggerEffect: GameState -> GameEvent -> ActionResolution
+    continuousEffect: GameState -> ActionResolution
 }
 
 and [<NoEquality; NoComparison>] AdditionalVisibility = {

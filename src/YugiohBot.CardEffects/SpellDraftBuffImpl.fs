@@ -4,112 +4,69 @@ module internal SpellDraftBuffImpl =
 
     open YugiohBot.Duel
 
-    let private removalEventsForActiveBuffs (state: GameState) (card: Card) (eligible: Eligible) =
-        BuffBehaviourCore.removalEventsForSource card.id (
-            BuffBehaviourCore.eligibleMonstersOnField state eligible
-            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
-        )
-
-    let private fieldMonsterFromEvent (state: GameState) (event: GameEvent) =
-        match event with
-        | Summoned (monsterId, _) | Set (monsterId, _) | FlipSummoned monsterId | Flipped monsterId ->
-            GameQueries.findFieldMonsterByCardId state monsterId
-            |> Option.map (fun (_, _, fieldMonster) -> fieldMonster)
-        | _ -> None
-
     let private faceUpEligibleMonsters (state: GameState) (eligible: Eligible) =
         BuffBehaviourCore.faceUpMonstersOnField state |> List.filter eligible
 
-    let private appendFieldBuffEvents (state: GameState) (card: Card) (eligible: Eligible) (buff: Buff) (resolution: ActionResolution) =
-        match resolution with
-        | ActionResolution.Resolved events ->
-            let monsters = BuffBehaviourCore.eligibleMonstersOnField state eligible
-
-            ActionResolution.Resolved (
-                events
-                @ BuffBehaviourCore.modificationEventsForRule card.id eligible buff monsters
-            )
-        | other -> other
+    let private equippedEligibleMonster (state: GameState) (equipCardId: CardId) (eligible: Eligible) =
+        match GameQueries.equippedTo state equipCardId with
+        | Some monsterCardId ->
+            match GameQueries.findFieldMonsterByCardId state monsterCardId with
+            | Some (_, _, fieldMonster) when eligible fieldMonster -> [ fieldMonster ]
+            | _ -> []
+        | None -> []
 
     let fieldBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
-        { card with
-            activate =
-                fun state ->
-                    ResolutionHelpers.wrapEntryHook (appendFieldBuffEvents state card eligible buff) card.activate state
-            onDestroyed =
-                fun state ->
-                    let removalEvents = removalEventsForActiveBuffs state card eligible
-                    card.onDestroyed state |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
-            continuousEffect =
-                fun state event ->
-                    match fieldMonsterFromEvent state event with
-                    | Some fieldMonster when eligible fieldMonster ->
-                        let buffEvents =
-                            BuffBehaviourCore.modificationEventsForRule card.id eligible buff [ fieldMonster ]
+        let innerContinuous = card.continuousEffect
 
-                        card.continuousEffect state event
-                        |> ResolutionHelpers.mergeResolvedEventsAfter buffEvents
-                    | _ -> card.continuousEffect state event }
+        let reconcile (state: GameState) =
+            BuffBehaviourCore.reconcileBuffForTargets
+                card.id
+                buff
+                (fun s -> BuffBehaviourCore.isFaceUpFieldSpellSourceActive s card.id)
+                (fun s -> BuffBehaviourCore.eligibleMonstersOnField s eligible)
+                state
+
+        { card with
+            continuousEffect =
+                fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state }
 
     let equipBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
+        let innerContinuous = card.continuousEffect
+        let innerTrigger = card.triggerEffect
+
+        let reconcile (state: GameState) =
+            BuffBehaviourCore.reconcileBuffForTargets
+                card.id
+                buff
+                (fun s -> BuffBehaviourCore.isActiveEquipSource s card.id)
+                (fun s -> equippedEligibleMonster s card.id eligible)
+                state
+
         { card with
             canActivate =
                 fun state ->
                     card.canActivate state
                     && not (List.isEmpty (faceUpEligibleMonsters state eligible))
-            activate =
-                fun state ->
-                    match card.activate state with
-                    | Ok (ActionResolution.AwaitingInput (partialEvents, choices, baseContinueWith)) ->
-                        let filteredChoices =
-                            choices
-                            |> List.filter (function
-                                | SelectTarget (Target.Card monsterCardId) ->
-                                    match GameQueries.findFieldMonsterByCardId state monsterCardId with
-                                    | Some (_, _, fieldMonster) ->
-                                        FiltersImpl.faceUp fieldMonster && eligible fieldMonster
-                                    | None -> false
-                                | _ -> true)
-
-                        let wrappedContinueWith (action: GameAction) =
-                            match baseContinueWith action with
-                            | Ok (ActionResolution.Resolved events) ->
-                                match action with
-                                | SelectTarget (Target.Card monsterCardId) ->
-                                    match GameQueries.findFieldMonsterByCardId state monsterCardId with
-                                    | Some (_, _, fieldMonster) when eligible fieldMonster ->
-                                        let buffEvents =
-                                            BuffBehaviourCore.modificationEventsForRule
-                                                card.id
-                                                eligible
-                                                buff
-                                                [ fieldMonster ]
-
-                                        Ok (ActionResolution.Resolved (events @ buffEvents))
-                                    | _ -> baseContinueWith action
-                                | _ -> baseContinueWith action
-                            | other -> other
-
-                        Ok (ActionResolution.AwaitingInput (partialEvents, filteredChoices, wrappedContinueWith))
-                    | other -> other
-            onDestroyed =
-                fun state ->
-                    let removalEvents =
-                        BuffBehaviourCore.removalEventsForSource card.id (
-                            faceUpEligibleMonsters state eligible
-                            |> BuffBehaviourCore.monstersWithModificationsFrom card.id
-                        )
-
-                    card.onDestroyed state |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
             continuousEffect =
+                fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state
+            triggerEffect =
                 fun state event ->
                     match event with
+                    | Destroyed cardId when cardId = card.id ->
+                        let removalEvents =
+                            BuffBehaviourCore.removalEventsForSource card.id (
+                                faceUpEligibleMonsters state eligible
+                                |> BuffBehaviourCore.monstersWithModificationsFrom card.id
+                            )
+
+                        innerTrigger state event
+                        |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                     | Destroyed monsterCardId ->
                         match GameQueries.equippedTo state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                            card.continuousEffect state event
+                            innerTrigger state event
                             |> ResolutionHelpers.mergeResolvedEventsBefore [
                                 ModificationRemoved (monsterCardId, card.id)
                             ]
-                        | _ -> card.continuousEffect state event
-                    | _ -> card.continuousEffect state event }
+                        | _ -> innerTrigger state event
+                    | _ -> innerTrigger state event }

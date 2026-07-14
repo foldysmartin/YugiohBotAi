@@ -8,16 +8,10 @@ module internal DraftBuildImpl =
         Cards.monsterCard name attack defense level monsterType attribute
 
     let createBaseFieldSpell (name: string) : Card =
-        let activate (_state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-            Ok (ActionResolution.Resolved [ Activated card.id ])
-
-        SpellCards.fieldSpellCard name activate SpellCards.defaultOnDestroyed SpellCards.noContinuousEffect
+        SpellCards.fieldSpellCard name SpellCards.defaultTriggerEffect SpellCards.noContinuousEffect
 
     let createBaseNormalSpell (name: string) : Card =
-        let activate (_state: GameState) (_card: Card) : Result<ActionResolution, GameError> =
-            Ok (ActionResolution.Resolved [])
-
-        SpellCards.normalSpellCard name activate SpellCards.defaultOnDestroyed SpellCards.noContinuousEffect
+        SpellCards.normalSpellCard name SpellCards.defaultTriggerEffect SpellCards.noContinuousEffect
 
     let createBaseEquipSpell (name: string) : Card =
         EquipBaseImpl.createBaseEquipSpell name

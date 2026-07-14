@@ -108,6 +108,10 @@ type GameAction =
     | Attack of attackerCardId: CardId * target: AttackTarget
     | Activate of cardId: CardId
 
+type GameEndReason =
+    | DeckOut of Loser: PlayerId
+    | LifePointsDepleted of Loser: PlayerId
+
 type GameEvent =
     | Tributed of cardId: CardId
     | Summoned of cardId: CardId * zoneIndex: int
@@ -120,8 +124,8 @@ type GameEvent =
     | LookedAtDeck of player: PlayerId * cardIds: CardId list
     | PlacedOnDeckTop of cardId: CardId
     | Activated of cardId: CardId
-    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
-    | FieldSpellSet of cardId: CardId
+    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
+    | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
     | LifePointsGained of player: PlayerId * amount: int
     | Destroyed of cardId: CardId
     | ReturnedToHand of cardId: CardId
@@ -129,12 +133,10 @@ type GameEvent =
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
     | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
+    | PhaseChanged of phase: Phase
+    | GameOver of winner: PlayerId * reason: GameEndReason
 
 type Events = GameEvent list
-
-type GameEndReason =
-    | DeckOut of Loser: PlayerId
-    | LifePointsDepleted of Loser: PlayerId
 
 type GameError =
     | GameIsOver

@@ -145,6 +145,11 @@ type GameAction =
     /// <summary>Activate a spell or trap from the field or hand.</summary>
     | Activate of cardId: CardId
 
+/// <summary>Reason the duel ended.</summary>
+type GameEndReason =
+    | DeckOut of Loser: PlayerId
+    | LifePointsDepleted of Loser: PlayerId
+
 /// <summary>Observable outcome emitted when an action or effect resolves.</summary>
 /// <remarks>
 /// Events are accumulated into <see cref="T:YugiohBot.Duel.Events"/> lists and folded into
@@ -162,8 +167,15 @@ type GameEvent =
     | LookedAtDeck of player: PlayerId * cardIds: CardId list
     | PlacedOnDeckTop of cardId: CardId
     | Activated of cardId: CardId
-    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int
-    | FieldSpellSet of cardId: CardId
+    /// <summary>Spell or trap placed from hand into a spell/trap zone.</summary>
+    /// <param name="cardId">The card instance placed on the field.</param>
+    /// <param name="spellTrapZoneIndex">Zero-based index of the spell/trap zone.</param>
+    /// <param name="position">Face-down when set; face-up when activated from hand.</param>
+    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
+    /// <summary>Field spell placed from hand into the field zone.</summary>
+    /// <param name="cardId">The card instance placed on the field.</param>
+    /// <param name="position">Face-down when set; face-up when activated from hand.</param>
+    | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
     | LifePointsGained of player: PlayerId * amount: int
     /// <summary>Card was destroyed and sent to the graveyard from the field.</summary>
     | Destroyed of cardId: CardId
@@ -173,14 +185,22 @@ type GameEvent =
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
     | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
+    /// <summary>Control event: the duel phase changed.</summary>
+    /// <param name="phase">The new active phase.</param>
+    /// <remarks>
+    /// Apply-only; skips trigger and continuous effect passes.
+    /// <see cref="F:YugiohBot.Duel.Phase.DrawPhase"/> also draws for the active player.
+    /// <see cref="F:YugiohBot.Duel.Phase.EndPhase"/> also advances turn (PlayerTurn, ActivePlayer, TurnNumber).
+    /// </remarks>
+    | PhaseChanged of phase: Phase
+    /// <summary>Control event: the duel ended.</summary>
+    /// <param name="winner">The winning player.</param>
+    /// <param name="reason">Why the duel ended.</param>
+    /// <remarks>Apply-only; skips trigger and continuous effect passes.</remarks>
+    | GameOver of winner: PlayerId * reason: GameEndReason
 
 /// <summary>Ordered list of resolved <see cref="T:YugiohBot.Duel.GameEvent"/> values.</summary>
 type Events = GameEvent list
-
-/// <summary>Reason the duel ended.</summary>
-type GameEndReason =
-    | DeckOut of Loser: PlayerId
-    | LifePointsDepleted of Loser: PlayerId
 
 /// <summary>Validation failure when applying a <see cref="T:YugiohBot.Duel.GameAction"/>.</summary>
 /// <remarks>

@@ -18,11 +18,13 @@ and [<NoEquality; NoComparison>] ActionResolution =
 
 /// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.GameAction"/> choice.</summary>
 and [<NoEquality; NoComparison>] PendingResolution = {
+    /// <summary>Card that opened the pending input chain (effect owner).</summary>
+    sourceCardId: CardId
     choices: GameAction list
     continueWith: GameAction -> Result<ActionResolution, GameError>
 }
 
-/// <summary>Card behaviour bundle: identity, printed info, and per-card effect hooks.</summary>
+/// <summary>Card behaviour bundle: identity, printed info, eligibility, and effect hooks.</summary>
 [<NoEquality; NoComparison>]
 type Card = {
     id: CardId
@@ -33,20 +35,13 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     canNormalSummon: GameState -> bool
 
-    /// <summary>Whether this card may be set face-down in the current state.</summary>
-    /// <returns><c>true</c> when a normal set is legal; otherwise <c>false</c>.</returns>
+    /// <summary>
+    /// Whether this card may be set face-down in the current state.
+    /// Monsters use normal-set rules; spells and traps use spell/trap zone rules.
+    /// </summary>
+    /// <returns><c>true</c> when a set is legal; otherwise <c>false</c>.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    canNormalSet: GameState -> bool
-
-    /// <summary>Whether this card may be flip summoned in the current state.</summary>
-    /// <returns><c>true</c> when a flip summon is legal; otherwise <c>false</c>.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    canFlipSummon: GameState -> bool
-
-    /// <summary>Whether this card may change battle position in the current state.</summary>
-    /// <returns><c>true</c> when a position change is legal; otherwise <c>false</c>.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    canChangePosition: GameState -> bool
+    canSet: GameState -> bool
 
     /// <summary>Whether this card may declare an attack in the current state.</summary>
     /// <returns><c>true</c> when an attack declaration is legal; otherwise <c>false</c>.</returns>
@@ -58,118 +53,25 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     canActivate: GameState -> bool
 
-    /// <summary>Whether this spell or trap may be set from the hand in the current state.</summary>
-    /// <returns><c>true</c> when setting is legal; otherwise <c>false</c>.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    canSetSpellTrap: GameState -> bool
-
-    /// <summary>Resolves a normal summon for this card.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    normalSummon: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves setting this monster face-down.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    normalSet: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves a flip summon for this card.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    flipSummon: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves a battle position change for this card.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    changePosition: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves flip effects triggered when this card is flipped face-up.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    resolveFlip: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves effects triggered when this monster changes to face-up Attack Position.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    resolveChangeToAttack: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Resolves effects triggered when this monster changes to face-up Defense Position.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    resolveChangeToDefense: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>Activates this card from the field or hand.</summary>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    activate: GameState -> Result<ActionResolution, GameError>
-
     /// <summary>
-    /// Emits additional events when this card is destroyed.
-    /// Does not perform the graveyard move itself; the <see cref="T:YugiohBot.Duel.GameEvent"/> pipeline handles that.
+    /// Reactive effect text for a single <see cref="T:YugiohBot.Duel.GameEvent"/>.
+    /// May return <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> for player input chains.
     /// </summary>
-    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing additional destruction outcomes.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    onDestroyed: GameState -> ActionResolution
-
-    /// <summary>
-    /// Emits additional events when this card is tributed.
-    /// Does not perform the graveyard move itself; the <see cref="T:YugiohBot.Duel.GameEvent"/> pipeline handles that.
-    /// </summary>
-    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing additional tribute outcomes.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    onTributed: GameState -> ActionResolution
-
-    /// <summary>
-    /// Resolves ongoing effects triggered by a single game event.
-    /// Called after each applied event for every card on the field;
-    /// returned events are folded immediately and may trigger further continuous effects.
-    /// </summary>
-    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing continuous effect outcomes.</returns>
+    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing trigger outcomes.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     /// <seealso cref="T:YugiohBot.Duel.GameEvent"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    continuousEffect: GameState -> GameEvent -> ActionResolution
+    triggerEffect: GameState -> GameEvent -> ActionResolution
+
+    /// <summary>
+    /// Ongoing buff reconciliation pass.
+    /// Must return <see cref="F:YugiohBot.Duel.ActionResolution.Resolved"/> only;
+    /// <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> is ignored during the continuous pass.
+    /// </summary>
+    /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing continuous effect outcomes.</returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    continuousEffect: GameState -> ActionResolution
 }
 
 /// <summary>Extra cards visible to one player outside normal public zones.</summary>

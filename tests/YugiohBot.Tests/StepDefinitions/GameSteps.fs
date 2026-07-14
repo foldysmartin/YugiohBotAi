@@ -65,6 +65,35 @@ type GameSteps() =
         | Ok _ -> failwith $"Expected Error from {action}, got Ok"
         | Error e -> applyError <- Some e
 
+    let leftmostSpellTrapZoneIndex (choices: GameAction list) =
+        choices
+        |> List.choose (function
+            | SelectTarget (Target.SpellTrapZone zoneIndex) -> Some zoneIndex
+            | _ -> None)
+        |> List.sort
+        |> List.tryHead
+
+    let rec completeLeftmostSpellTrapZoneSelection (gameState: GameState) =
+        match gameState.PendingResolution with
+        | Some pending ->
+            match leftmostSpellTrapZoneIndex pending.choices with
+            | Some zoneIndex ->
+                match Duel.apply gameState (SelectTarget (Target.SpellTrapZone zoneIndex)) with
+                | Ok next -> completeLeftmostSpellTrapZoneSelection next
+                | Error e ->
+                    failwith $"Expected Ok from SelectTarget spell/trap zone {zoneIndex}, got Error {e}"
+            | None -> gameState
+        | None -> gameState
+
+    let applyActivateFromHandCompletingZone (cardId: CardId) =
+        let current = requireState ()
+
+        match Duel.apply current (Activate cardId) with
+        | Error e -> failwith $"Expected Ok from Activate, got Error {e}"
+        | Ok afterActivate ->
+            state <- Some (completeLeftmostSpellTrapZoneSelection afterActivate)
+            applyError <- None
+
     let applySummonChain (name: string) (zoneIndex: int) (tributeCardIds: CardId list) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
@@ -1223,11 +1252,6 @@ type GameSteps() =
 
         match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
         | Ok next ->
-            if next.PendingResolution.IsSome then
-                match monsterZoneAt next current.ActivePlayer (int zoneIndex) with
-                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
-                | None -> ()
-
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
@@ -1254,11 +1278,6 @@ type GameSteps() =
 
         match Duel.apply current (changePositionForZone current (int zoneIndex)) with
         | Ok next ->
-            if next.PendingResolution.IsSome then
-                match monsterZoneAt next current.ActivePlayer (int zoneIndex) with
-                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
-                | None -> ()
-
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePosition, got Error {e}"
@@ -1671,7 +1690,7 @@ type GameSteps() =
     member _.``the active player activates "(.*)" from hand`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (Activate card.id)
+        applyActivateFromHandCompletingZone card.id
 
     [<When>]
     member _.``the active player attempts to activate "(.*)" from hand`` (name) =
@@ -1703,14 +1722,14 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
         let current = requireState ()
-        let attack, defense = effectiveMonsterStats current current.ActivePlayer (int zoneIndex)
+        let attack, defense = effectiveMonsterStats current current.PlayerTurn (int zoneIndex)
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
 
     [<Then>]
     member _.``opponent zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf current.PlayerTurn
         let attack, defense = effectiveMonsterStats current opponent (int zoneIndex)
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
@@ -2363,7 +2382,6 @@ type GameSteps() =
     [<Given>]
     member _.``player (.*) has an empty deck on turn (.*)`` (playerName, turnNumber) =
         resetCardRegistry ()
-        clearResolvingCard ()
         let player = parsePlayer playerName
         let turn = int turnNumber
 
@@ -2375,7 +2393,6 @@ type GameSteps() =
     [<Given>]
     member _.``player (.*) deck top to bottom is (.*)`` (playerName, deckSpec) =
         resetCardRegistry ()
-        clearResolvingCard ()
         let player = parsePlayer playerName
         let deck = buildOrderedDeck (parseQuotedCardNames deckSpec)
         let player1Deck, player2Deck = decksForPlayer player deck
@@ -2505,11 +2522,6 @@ type GameSteps() =
 
         match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
         | Ok next ->
-            if next.PendingResolution.IsSome then
-                match monsterZoneAt next (parsePlayer playerName) (int zoneIndex) with
-                | Some fieldMonster -> resolvingCardId <- Some fieldMonster.Card.id
-                | None -> ()
-
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
@@ -2524,9 +2536,6 @@ type GameSteps() =
             match Duel.apply currentState (SelectTarget (Target.Card (lookupCardId cardName))) with
             | Ok next -> currentState <- next
             | Error e -> failwith $"Expected Ok from SelectTarget card {cardName}, got Error {e}"
-
-        if currentState.PendingResolution.IsNone then
-            clearResolvingCard ()
 
         state <- Some currentState
         applyError <- None
@@ -2545,9 +2554,6 @@ type GameSteps() =
 
         match Duel.apply current (SelectTarget (Target.Card (lookupCardId cardName))) with
         | Ok next ->
-            if next.PendingResolution.IsNone then
-                clearResolvingCard ()
-
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from SelectTarget card {cardName}, got Error {e}"
@@ -2629,7 +2635,8 @@ type GameSteps() =
 
     [<Then>]
     member _.``resolving card is none`` () =
-        Assert.Equal(None, resolvingCardId)
+        let current = requireState ()
+        Assert.True(current.PendingResolution.IsNone)
 
     [<Then>]
     member _.``the action fails with InvalidPlacedOnDeckTop`` () =
@@ -2758,9 +2765,6 @@ type GameSteps() =
 
         match Duel.apply current (SelectTarget (Target.Card targetCardId)) with
         | Ok next ->
-            if next.PendingResolution.IsNone then
-                clearResolvingCard ()
-
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from SelectTarget card {targetName}, got Error {e}"

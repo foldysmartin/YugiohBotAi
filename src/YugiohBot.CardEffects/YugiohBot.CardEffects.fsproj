@@ -35,10 +35,6 @@
 
 
 
-    <Compile Include="Position.fs" />
-
-
-
     <Compile Include="AttackEligibility.fs" />
 
 
@@ -75,6 +71,10 @@
 
 
 
+    <Compile Include="TriggerComposition.fs" />
+
+
+
     <Compile Include="EquipBaseImpl.fs" />
 
 
@@ -92,10 +92,6 @@
 
 
     <Compile Include="MonsterDraftBuffImpl.fs" />
-
-
-
-    <Compile Include="HookComposition.fs" />
 
 
 

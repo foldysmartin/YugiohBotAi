@@ -10,6 +10,8 @@
     <Compile Include="GameStateType.fsi" />
     <Compile Include="GameStateType.fs" />
     <Compile Include="GameQueriesImpl.fs" />
+    <Compile Include="PositionEligibility.fs" />
+    <Compile Include="SummonPipeline.fs" />
     <Compile Include="Game.fs" />
     <Compile Include="Duel.fsi" />
     <Compile Include="Duel.fs" />

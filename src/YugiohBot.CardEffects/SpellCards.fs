@@ -4,8 +4,6 @@ module internal SpellCards =
 
     open YugiohBot.Duel
 
-    let private notAMonster (cardId: CardId) = Error (NotAMonster cardId)
-
     let private canActivateSpell (card: Card) (state: GameState) =
         if not (GameQueries.isMainPhase state) then
             false
@@ -34,59 +32,41 @@ module internal SpellCards =
             | CardInfo.Spell (_, Field) -> true
             | _ -> false
 
-    let defaultOnDestroyed (_state: GameState) (_card: Card) : ActionResolution =
+    let defaultTriggerEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []
 
-    let defaultOnTributed (_state: GameState) (_card: Card) : ActionResolution =
+    let noContinuousEffect (_state: GameState) (_card: Card) : ActionResolution =
         ActionResolution.Resolved []
 
     let private spellCard
         (spellType: SpellType)
         (name: string)
-        (activate: GameState -> Card -> Result<ActionResolution, GameError>)
-        (onDestroyed: GameState -> Card -> ActionResolution)
-        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (triggerEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (continuousEffect: GameState -> Card -> ActionResolution)
         : Card =
         CardSelfRef.build (fun self ->
             {
                 id = System.Guid.NewGuid()
                 info = CardInfo.Spell (name, spellType)
                 canNormalSummon = fun _ -> false
-                canNormalSet = fun _ -> false
-                canFlipSummon = fun _ -> false
-                canChangePosition = fun _ -> false
+                canSet = fun state -> canSetSpell (self ()) state
                 canAttack = fun _ -> false
                 canActivate = fun state -> canActivateSpell (self ()) state
-                canSetSpellTrap = fun state -> canSetSpell (self ()) state
-                normalSummon = fun _ -> notAMonster (self ()).id
-                normalSet = fun _ -> notAMonster (self ()).id
-                flipSummon = fun _ -> notAMonster (self ()).id
-                changePosition = fun _ -> notAMonster (self ()).id
-                resolveFlip = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToAttack = fun _ -> Ok (ActionResolution.Resolved [])
-                resolveChangeToDefense = fun _ -> Ok (ActionResolution.Resolved [])
-                activate = fun state -> activate state (self ())
-                onDestroyed = fun state -> onDestroyed state (self ())
-                onTributed = fun state -> defaultOnTributed state (self ())
-                continuousEffect = fun state event -> continuousEffect state event (self ())
+                triggerEffect = fun state event -> triggerEffect state event (self ())
+                continuousEffect = fun state -> continuousEffect state (self ())
             }
         )
 
     let normalSpellCard
         (name: string)
-        (activate: GameState -> Card -> Result<ActionResolution, GameError>)
-        (onDestroyed: GameState -> Card -> ActionResolution)
-        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (triggerEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (continuousEffect: GameState -> Card -> ActionResolution)
         : Card =
-        spellCard Normal name activate onDestroyed continuousEffect
+        spellCard Normal name triggerEffect continuousEffect
 
     let fieldSpellCard
         (name: string)
-        (activate: GameState -> Card -> Result<ActionResolution, GameError>)
-        (onDestroyed: GameState -> Card -> ActionResolution)
-        (continuousEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (triggerEffect: GameState -> GameEvent -> Card -> ActionResolution)
+        (continuousEffect: GameState -> Card -> ActionResolution)
         : Card =
-        spellCard Field name activate onDestroyed continuousEffect
-
-    let noContinuousEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
-        ActionResolution.Resolved []
+        spellCard Field name triggerEffect continuousEffect

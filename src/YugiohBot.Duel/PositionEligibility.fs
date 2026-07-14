@@ -1,0 +1,59 @@
+namespace YugiohBot.Duel
+
+module internal PositionEligibility =
+
+    open YugiohBot.Duel
+
+    let private fieldMonsterForCard (state: GameState) (cardId: CardId) : FieldMonster option =
+        match GameQueriesImpl.findCardLocation state cardId with
+        | OnField (player, FieldZone.MonsterZone zoneIndex) when player = state.PlayerTurn ->
+            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            | Some monster when monster.Card.id = cardId -> Some monster
+            | _ -> None
+        | _ -> None
+
+    let private canChangeMonsterPosition (state: GameState) (monster: FieldMonster) =
+        monster.SummonedOnTurn <> state.TurnNumber
+        && monster.PositionChangedOnTurn <> Some state.TurnNumber
+
+    let validateFlipSummon (state: GameState) (cardId: CardId) : Result<ActionResolution, GameError> =
+        match fieldMonsterForCard state cardId with
+        | None -> Error (CardNotOnField cardId)
+        | Some monster ->
+            if monster.SummonedOnTurn = state.TurnNumber then
+                Error (MonsterSummonedThisTurn cardId)
+            elif monster.PositionChangedOnTurn = Some state.TurnNumber then
+                Error (PositionAlreadyChanged cardId)
+            else
+                match monster.Position with
+                | FaceDownDefense -> Ok (ActionResolution.Resolved [ FlipSummoned cardId ])
+                | _ -> Error (InvalidPositionForFlip cardId)
+
+    let validateChangePosition (state: GameState) (cardId: CardId) : Result<ActionResolution, GameError> =
+        match fieldMonsterForCard state cardId with
+        | None -> Error (CardNotOnField cardId)
+        | Some monster ->
+            if monster.SummonedOnTurn = state.TurnNumber then
+                Error (MonsterSummonedThisTurn cardId)
+            elif monster.PositionChangedOnTurn = Some state.TurnNumber then
+                Error (PositionAlreadyChanged cardId)
+            else
+                match monster.Position with
+                | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolved [ ChangedPosition cardId ])
+                | FaceDownDefense -> Error (InvalidPositionForChange cardId)
+
+    let canFlipSummon (state: GameState) (cardId: CardId) : bool =
+        match fieldMonsterForCard state cardId with
+        | None -> false
+        | Some monster when canChangeMonsterPosition state monster ->
+            monster.Position = FaceDownDefense
+        | Some _ -> false
+
+    let canChangePosition (state: GameState) (cardId: CardId) : bool =
+        match fieldMonsterForCard state cardId with
+        | None -> false
+        | Some monster when canChangeMonsterPosition state monster ->
+            match monster.Position with
+            | FaceUpAttack | FaceUpDefense -> true
+            | FaceDownDefense -> false
+        | Some _ -> false
