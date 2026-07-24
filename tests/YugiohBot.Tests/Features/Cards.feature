@@ -348,6 +348,38 @@ Scenario: Instantiated Bladefly is an Insect monster
 
 
 
+Scenario: Instantiated Cocoon of Evolution is an Insect monster
+
+    When Cocoon of Evolution is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Cocoon of Evolution" with type Insect and attribute Earth
+
+
+
+Scenario: Instantiated Larvae Moth is an Insect monster
+
+    When Larvae Moth is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Larvae Moth" with type Insect and attribute Earth
+
+
+
+Scenario: Instantiated Great Moth is an Insect monster
+
+    When Great Moth is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Great Moth" with type Insect and attribute Earth
+
+
+
+Scenario: Instantiated Perfectly Ultimate Great Moth is an Insect monster
+
+    When Perfectly Ultimate Great Moth is instantiated from the catalog
+
+    Then the instantiated card is a monster named "Perfectly Ultimate Great Moth" with type Insect and attribute Earth
+
+
+
 Scenario: Instantiated Power of Kaishin is an equip spell
 
     When Power of Kaishin is instantiated from the catalog

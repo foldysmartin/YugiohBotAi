@@ -10,7 +10,11 @@
     <Compile Include="ActionLabels.fs" />
     <Compile Include="Display.fs" />
     <Compile Include="ConsolePlayer.fs" />
-    <Compile Include="SpellDemo.fs" />
+    <Compile Include="DemoCommon.fs" />
+    <Compile Include="NormalSpellDemo.fs" />
+    <Compile Include="FieldSpellDemo.fs" />
+    <Compile Include="EquipSpellDemo.fs" />
+    <Compile Include="MothEvolutionDemo.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 

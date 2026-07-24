@@ -96,17 +96,24 @@ let private runStandardDuel (io: ConsoleIO) =
             | Some _ -> 0
             | None -> 1
 
-let isSpellDemo (argv: string array) =
+let private hasFlag (argv: string array) (flag: string) =
+    let withDashes = "--" + flag
     argv
     |> Array.exists (fun argument ->
         let normalized = argument.Trim().ToLowerInvariant()
-        normalized = "spell-demo" || normalized = "--spell-demo")
+        normalized = flag || normalized = withDashes)
 
 [<EntryPoint>]
 let main argv =
     let io = productionIo
 
-    if isSpellDemo argv then
-        SpellDemo.run io
+    if hasFlag argv "normal-spell-demo" then
+        NormalSpellDemo.run io
+    elif hasFlag argv "field-spell-demo" then
+        FieldSpellDemo.run io
+    elif hasFlag argv "equip-spell-demo" then
+        EquipSpellDemo.run io
+    elif hasFlag argv "moth-demo" then
+        MothEvolutionDemo.run io
     else
         runStandardDuel io

@@ -1,0 +1,82 @@
+namespace YugiohBot.Console
+
+open YugiohBot.Cards
+open YugiohBot.Duel
+open YugiohBot.GameLoop
+
+module DemoCommon =
+
+    let catalogCard (key: string) : Card =
+        Cards.all
+        |> List.find (fun definition -> CardDefinition.key definition = key)
+        |> Cards.instantiate
+
+    let fillerDeck (count: int) : Card list =
+        List.init count (fun _ -> catalogCard "SkullServant")
+
+    let emptyPlayerZones (deck: Card list) (hand: Card list) : PlayerZones =
+        { Deck = deck
+          Hand = hand
+          MonsterZones = List.init 5 (fun _ -> None)
+          SpellTrapZones = List.init 5 (fun _ -> None)
+          FieldZone = None
+          Graveyard = []
+          NormalSummonOnTurn = None }
+
+    let makeFieldMonster (card: Card) (position: Position) (summonedOnTurn: int) : FieldMonster =
+        { Card = card
+          Position = position
+          SummonedOnTurn = summonedOnTurn
+          PositionChangedOnTurn = None
+          AttackedOnTurn = None
+          Modifications = [] }
+
+    let placeMonster (zones: PlayerZones) (zoneIndex: int) (monster: FieldMonster) : PlayerZones =
+        let updated =
+            zones.MonsterZones
+            |> List.mapi (fun index existing -> if index = zoneIndex then Some monster else existing)
+
+        { zones with MonsterZones = updated }
+
+    /// Ends the turn quickly so you stay in control of the practice duel.
+    let passiveOpponent : Player =
+        fun _ legal ->
+            legal
+            |> List.tryPick (function
+                | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
+                | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
+                | _ -> None)
+            |> Option.defaultValue legal.[0]
+
+    let freshMainPhase1State (player1Zones: PlayerZones) (player2Zones: PlayerZones) : GameState =
+        {
+            PlayerTurn = Player1
+            ActivePlayer = Player1
+            TurnNumber = 1
+            Phase = MainPhase1
+            Zones = Map.ofList [ Player1, player1Zones; Player2, player2Zones ]
+            LifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
+            GameOver = None
+            PendingResolution = None
+            AdditionalVisibility = None
+        }
+
+    let runDemo (io: ConsoleIO) (printIntro: ConsoleIO -> unit) (initialState: GameState) : int =
+        printIntro io
+
+        let humanPlayer = ConsolePlayer.create io Player1
+
+        let finalState, winner, reason =
+            GameLoop.runDuel
+                (function
+                | Player1 -> humanPlayer
+                | Player2 -> passiveOpponent)
+                initialState
+
+        io.WriteLine ""
+        io.WriteLine $"Duel ended. Winner: {winner}. Reason: {reason}."
+        io.WriteLine $"Your LP: {finalState.LifePoints.[Player1]} | Opponent LP: {finalState.LifePoints.[Player2]}"
+
+        match finalState.GameOver with
+        | Some _ -> 0
+        | None -> 1

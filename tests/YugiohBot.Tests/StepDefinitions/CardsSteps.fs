@@ -135,6 +135,22 @@ type CardsSteps() =
     member _.``Sword of Dark Destruction is instantiated from the catalog`` () =
         instantiatedCard <- Some (Cards.instantiate (findDefinition "SwordOfDarkDestruction"))
 
+    [<When>]
+    member _.``Cocoon of Evolution is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "CocoonOfEvolution"))
+
+    [<When>]
+    member _.``Larvae Moth is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "LarvaeMoth"))
+
+    [<When>]
+    member _.``Great Moth is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "GreatMoth"))
+
+    [<When>]
+    member _.``Perfectly Ultimate Great Moth is instantiated from the catalog`` () =
+        instantiatedCard <- Some (Cards.instantiate (findDefinition "PerfectlyUltimateGreatMoth"))
+
     [<Then>]
     member _.``the card pool contains (.*) definitions`` (count) =
         Assert.Equal(int count, Cards.all.Length)
@@ -262,6 +278,7 @@ type CardsSteps() =
                     | "Wind" -> Wind
                     | "Water" -> Water
                     | "Light" -> Light
+                    | "Earth" -> Earth
                     | other -> failwith $"Unknown attribute: {other}"
 
                 Assert.Equal(expectedType, monsterType)

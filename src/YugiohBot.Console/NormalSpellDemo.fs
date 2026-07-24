@@ -1,0 +1,52 @@
+namespace YugiohBot.Console
+
+open YugiohBot.Duel
+
+module NormalSpellDemo =
+
+    open DemoCommon
+
+    let buildInitialState () : GameState =
+        let blueMedicine = catalogCard "BlueMedicine"
+        let shieldAndSword = catalogCard "ShieldAndSword"
+        let mooyanCurry = catalogCard "MooyanCurry"
+        let beaverWarrior = catalogCard "BeaverWarrior"
+        let judgeMan = catalogCard "JudgeMan"
+        let skullServant = catalogCard "SkullServant"
+
+        let player1Zones =
+            emptyPlayerZones
+                (fillerDeck 37)
+                [ blueMedicine; shieldAndSword; mooyanCurry ]
+            |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 0)
+
+        let player2Zones =
+            emptyPlayerZones (fillerDeck 40) []
+            |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
+            |> fun zones -> placeMonster zones 1 (makeFieldMonster skullServant FaceUpAttack 0)
+
+        freshMainPhase1State player1Zones player2Zones
+
+    let private printIntro (io: ConsoleIO) =
+        io.WriteLine "=== Normal spell practice ==="
+        io.WriteLine ""
+        io.WriteLine "You are Player 1 in Main Phase 1."
+        io.WriteLine ""
+        io.WriteLine "Hand:"
+        io.WriteLine "  • Blue Medicine — gain 400 LP"
+        io.WriteLine "  • Shield & Sword — swaps printed ATK/DEF on all face-up monsters until end of turn"
+        io.WriteLine "  • Mooyan Curry — choose a player to gain 200 LP"
+        io.WriteLine ""
+        io.WriteLine "Your field:"
+        io.WriteLine "  • Zone 0: Beaver Warrior (face-up — Shield & Sword target)"
+        io.WriteLine ""
+        io.WriteLine "Opponent field:"
+        io.WriteLine "  • Zone 0: Judge Man (face-up Defense)"
+        io.WriteLine "  • Zone 1: Skull Servant (face-up Attack)"
+        io.WriteLine ""
+        io.WriteLine "Try Activate on each Normal spell; Mooyan Curry prompts for player 1 or 2."
+        io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."
+        io.WriteLine ""
+
+    let run (io: ConsoleIO) : int =
+        runDemo io printIntro (buildInitialState ())
