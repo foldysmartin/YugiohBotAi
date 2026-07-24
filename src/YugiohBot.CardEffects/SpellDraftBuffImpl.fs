@@ -4,18 +4,23 @@ module internal SpellDraftBuffImpl =
 
     open YugiohBot.Duel
 
-    let private faceUpEligibleMonsters (state: GameState) (eligible: Eligible) =
-        BuffBehaviourCore.faceUpMonstersOnField state |> List.filter eligible
+    let private faceUpFilteredMonsters (state: GameState) (filter: Filter) =
+        let filteredIds =
+            filter state
+            |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+            |> Set.ofList
 
-    let private equippedEligibleMonster (state: GameState) (equipCardId: CardId) (eligible: Eligible) =
+        BuffBehaviourCore.faceUpMonstersOnField state
+        |> List.filter (fun fieldMonster -> Set.contains fieldMonster.Card.id filteredIds)
+
+    let private equippedFilteredMonster (state: GameState) (equipCardId: CardId) (filter: Filter) =
         match GameQueries.equippedTo state equipCardId with
         | Some monsterCardId ->
-            match GameQueries.findFieldMonsterByCardId state monsterCardId with
-            | Some (_, _, fieldMonster) when eligible fieldMonster -> [ fieldMonster ]
-            | _ -> []
+            filter state
+            |> List.filter (fun fieldMonster -> fieldMonster.Card.id = monsterCardId)
         | None -> []
 
-    let fieldBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
+    let fieldBuffLayer (filter: Filter) (buff: Buff) (card: Card) : Card =
         let innerContinuous = card.continuousEffect
 
         let reconcile (state: GameState) =
@@ -23,14 +28,14 @@ module internal SpellDraftBuffImpl =
                 card.id
                 buff
                 (fun s -> BuffBehaviourCore.isFaceUpFieldSpellSourceActive s card.id)
-                (fun s -> BuffBehaviourCore.eligibleMonstersOnField s eligible)
+                filter
                 state
 
         { card with
             continuousEffect =
                 fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state }
 
-    let equipBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
+    let equipBuffLayer (filter: Filter) (buff: Buff) (card: Card) : Card =
         let innerContinuous = card.continuousEffect
         let innerTrigger = card.triggerEffect
 
@@ -39,14 +44,14 @@ module internal SpellDraftBuffImpl =
                 card.id
                 buff
                 (fun s -> BuffBehaviourCore.isActiveEquipSource s card.id)
-                (fun s -> equippedEligibleMonster s card.id eligible)
+                (fun s -> equippedFilteredMonster s card.id filter)
                 state
 
         { card with
             canActivate =
                 fun state ->
                     card.canActivate state
-                    && not (List.isEmpty (faceUpEligibleMonsters state eligible))
+                    && not (List.isEmpty (faceUpFilteredMonsters state filter))
             continuousEffect =
                 fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state
             triggerEffect =
@@ -55,7 +60,7 @@ module internal SpellDraftBuffImpl =
                     | Destroyed cardId when cardId = card.id ->
                         let removalEvents =
                             BuffBehaviourCore.removalEventsForSource card.id (
-                                faceUpEligibleMonsters state eligible
+                                faceUpFilteredMonsters state filter
                                 |> BuffBehaviourCore.monstersWithModificationsFrom card.id
                             )
 

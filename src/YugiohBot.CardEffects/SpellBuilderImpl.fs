@@ -32,11 +32,11 @@ module internal SpellBuilderImpl =
             applyBehaviours = []
         }
 
-    let buff (eligible: Eligible) (buff: Buff) (draft: Draft) : Draft =
+    let buff (filter: Filter) (buff: Buff) (draft: Draft) : Draft =
         let layer =
             match draft.spellType with
-            | Field -> SpellDraftBuffImpl.fieldBuffLayer eligible buff
-            | Equip -> SpellDraftBuffImpl.equipBuffLayer eligible buff
+            | Field -> SpellDraftBuffImpl.fieldBuffLayer filter buff
+            | Equip -> SpellDraftBuffImpl.equipBuffLayer filter buff
             | Normal -> failwith "internal invariant: buff layer applies only to field and equip spells"
 
         { draft with applyBehaviours = draft.applyBehaviours @ [ layer ] }

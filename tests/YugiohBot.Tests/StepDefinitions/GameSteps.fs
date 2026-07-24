@@ -746,6 +746,62 @@ type GameSteps() =
                     monsterName
             )
 
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up "(.*)" equipped to "(.*)" activated on turn (.*)``
+        (playerName, zoneIndex, equipName, monsterName, activatedTurn)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceUpSpellTrapEquippedTo
+                    current
+                    player
+                    (int zoneIndex)
+                    equipName
+                    monsterName
+                    (Some (int activatedTurn))
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up "(.*)" equipped to "(.*)" with no ActivatedOnTurn``
+        (playerName, zoneIndex, equipName, monsterName)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceUpSpellTrapEquippedTo
+                    current
+                    player
+                    (int zoneIndex)
+                    equipName
+                    monsterName
+                    None
+            )
+
+    [<Then>]
+    member _.``"(.*)" is matched by hasEquip turnsSinceActivatedAtLeast (.*)`` (monsterName, minimum) =
+        Assert.True(
+            monsterMatchedByFilter
+                (requireState ())
+                monsterName
+                (cocoonHasEquipTurnsSinceActivatedAtLeast (int minimum))
+        )
+
+    [<Then>]
+    member _.``"(.*)" is not matched by hasEquip turnsSinceActivatedAtLeast (.*)`` (monsterName, minimum) =
+        Assert.False(
+            monsterMatchedByFilter
+                (requireState ())
+                monsterName
+                (cocoonHasEquipTurnsSinceActivatedAtLeast (int minimum))
+        )
+
     [<When>]
     member _.``the active player equips to "(.*)"`` (monsterName) =
         let monsterCardId = lookupCardId monsterName

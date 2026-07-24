@@ -34,9 +34,9 @@ module Spell =
         let create (name: string) : T =
             SpellBuilderImpl.field name |> Field
 
-        let withBuff (eligible: Eligible) (buff: Buff) (draft: T) : T =
+        let withBuff (filter: Filter) (buff: Buff) (draft: T) : T =
             let (Field inner) = draft
-            SpellBuilderImpl.buff eligible buff inner |> Field
+            SpellBuilderImpl.buff filter buff inner |> Field
 
         let build (draft: T) : Card =
             let (Field inner) = draft
@@ -49,9 +49,9 @@ module Spell =
         let create (name: string) : T =
             SpellBuilderImpl.equip name |> Equip
 
-        let withBuff (eligible: Eligible) (buff: Buff) (draft: T) : T =
+        let withBuff (filter: Filter) (buff: Buff) (draft: T) : T =
             let (Equip inner) = draft
-            SpellBuilderImpl.buff eligible buff inner |> Equip
+            SpellBuilderImpl.buff filter buff inner |> Equip
 
         let build (draft: T) : Card =
             let (Equip inner) = draft

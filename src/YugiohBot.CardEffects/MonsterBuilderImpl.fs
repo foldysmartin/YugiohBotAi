@@ -27,9 +27,9 @@ module internal MonsterBuilderImpl =
             buffBehaviours = []
         }
 
-    let withBuff (eligible: Eligible) (statBuff: Buff) (draft: MonsterDraft) =
+    let withBuff (filter: Filter) (statBuff: Buff) (draft: MonsterDraft) =
         { draft with
-            buffBehaviours = draft.buffBehaviours @ [ MonsterDraftBuffImpl.monsterBuffLayer eligible statBuff ] }
+            buffBehaviours = draft.buffBehaviours @ [ MonsterDraftBuffImpl.monsterBuffLayer filter statBuff ] }
 
     let withFlip resolveFlip (draft: MonsterDraft) =
         { draft with

@@ -35,12 +35,11 @@ module internal BuffBehaviourCore =
 
     let modificationEventsForRule
         (sourceCardId: CardId)
-        (eligible: Eligible)
+        (filter: Filter)
         (buff: Buff)
-        (monsters: FieldMonster list)
+        (state: GameState)
         : GameEvent list =
-        monsters
-        |> List.filter eligible
+        filter state
         |> List.collect (fun fieldMonster ->
             modificationForBuff sourceCardId buff fieldMonster.Card.id)
 
@@ -49,22 +48,11 @@ module internal BuffBehaviourCore =
         |> List.filter (hasAnyModificationFromSource sourceCardId)
         |> List.map (fun fieldMonster -> ModificationRemoved (fieldMonster.Card.id, sourceCardId))
 
-    let eligibleMonstersOnField (state: GameState) (eligible: Eligible) : FieldMonster list =
-        state.Zones
-        |> Map.toList
-        |> List.collect (fun (_, zones) ->
-            zones.MonsterZones |> List.choose id |> List.filter eligible)
-
     let allMonstersOnField (state: GameState) : FieldMonster list =
-        eligibleMonstersOnField state (fun _ -> true)
+        FiltersImpl.allFieldMonsters state
 
     let faceUpMonstersOnField (state: GameState) : FieldMonster list =
-        state.Zones
-        |> Map.toList
-        |> List.collect (fun (_, zones) ->
-            zones.MonsterZones
-            |> List.choose id
-            |> List.filter FiltersImpl.faceUp)
+        FiltersImpl.faceUp state
 
     let monstersWithModificationsFrom (sourceCardId: CardId) (monsters: FieldMonster list) : FieldMonster list =
         monsters |> List.filter (hasAnyModificationFromSource sourceCardId)

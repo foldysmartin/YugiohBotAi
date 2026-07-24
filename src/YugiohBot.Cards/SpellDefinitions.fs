@@ -7,13 +7,13 @@ module internal SpellDefinitions =
     open YugiohBot.CardEffects.Spell
     open YugiohBot.Duel
 
-    let private forestEligible =
+    let private forestFilter =
         anyOf [ hasType Insect; hasType Beast; hasType Plant; hasType BeastWarrior ]
 
     let forest () =
         Field.create "Forest"
-        |> Field.withBuff forestEligible (IncreaseAttack 200)
-        |> Field.withBuff forestEligible (IncreaseDefense 200)
+        |> Field.withBuff forestFilter (IncreaseAttack 200)
+        |> Field.withBuff forestFilter (IncreaseDefense 200)
         |> Field.build
 
     let machineConversionFactory () =
@@ -22,13 +22,13 @@ module internal SpellDefinitions =
         |> Equip.withBuff (hasType Machine) (IncreaseDefense 300)
         |> Equip.build
 
-    let private wastelandEligible =
+    let private wastelandFilter =
         anyOf [ hasType Dinosaur; hasType Zombie; hasType Rock ]
 
     let wasteland () =
         Field.create "Wasteland"
-        |> Field.withBuff wastelandEligible (IncreaseAttack 200)
-        |> Field.withBuff wastelandEligible (IncreaseDefense 200)
+        |> Field.withBuff wastelandFilter (IncreaseAttack 200)
+        |> Field.withBuff wastelandFilter (IncreaseDefense 200)
         |> Field.build
 
     let powerOfKaishin () =

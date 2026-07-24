@@ -8,8 +8,8 @@ module Monster =
     let create name level atk def monsterType attribute =
         MonsterBuilderImpl.create name level atk def monsterType attribute |> Draft
 
-    let withBuff eligible buff (Draft draft) =
-        MonsterBuilderImpl.withBuff eligible buff draft |> Draft
+    let withBuff filter buff (Draft draft) =
+        MonsterBuilderImpl.withBuff filter buff draft |> Draft
 
     let withFlip resolveFlip (Draft draft) =
         MonsterBuilderImpl.withFlip resolveFlip draft |> Draft

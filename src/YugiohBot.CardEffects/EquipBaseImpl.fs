@@ -5,9 +5,6 @@ module internal EquipBaseImpl =
     open YugiohBot.Duel
 
     let createBaseEquipSpell (name: string) : Card =
-        let eligibleMonstersOnField (state: GameState) =
-            BuffBehaviourCore.eligibleMonstersOnField state (fun _ -> true)
-
         let faceUpEligibleMonsters (state: GameState) =
             BuffBehaviourCore.faceUpMonstersOnField state
 
@@ -39,7 +36,7 @@ module internal EquipBaseImpl =
         let continueWith (activationState: GameState) (card: Card) (action: GameAction) : Result<ActionResolution, GameError> =
             let isValidTarget (monsterCardId: CardId) =
                 match GameQueries.findFieldMonsterByCardId activationState monsterCardId with
-                | Some (_, _, fieldMonster) -> FiltersImpl.faceUp fieldMonster
+                | Some (_, _, fieldMonster) -> FiltersImpl.isFaceUp fieldMonster
                 | None -> false
 
             match action with
@@ -65,7 +62,7 @@ module internal EquipBaseImpl =
 
         let onDestroyedTrigger (state: GameState) (card: Card) : ActionResolution =
             let monstersWithEquipMods =
-                eligibleMonstersOnField state
+                BuffBehaviourCore.allMonstersOnField state
                 |> BuffBehaviourCore.monstersWithModificationsFrom card.id
 
             if List.isEmpty monstersWithEquipMods then

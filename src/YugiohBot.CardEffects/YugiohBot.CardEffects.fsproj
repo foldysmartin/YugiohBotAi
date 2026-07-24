@@ -51,15 +51,15 @@
 
 
 
-    <Compile Include="FiltersImpl.fs" />
-
-
-
     <Compile Include="CardEffectsType.fsi" />
 
 
 
     <Compile Include="CardEffectsType.fs" />
+
+
+
+    <Compile Include="FiltersImpl.fs" />
 
 
 

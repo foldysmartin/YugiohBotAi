@@ -56,7 +56,7 @@ module internal SpellDraftNormalImpl =
                         ActionResolution.Resolved (swapEvents @ [ Destroyed card.id ])
                     | TurnEnded ->
                         let removalEvents =
-                            BuffBehaviourCore.eligibleMonstersOnField state (fun _ -> true)
+                            BuffBehaviourCore.allMonstersOnField state
                             |> BuffBehaviourCore.monstersWithModificationsFrom card.id
                             |> BuffBehaviourCore.removalEventsForSource card.id
 

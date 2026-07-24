@@ -3,8 +3,17 @@ namespace YugiohBot.CardEffects
 open YugiohBot.Duel
 
 module Filters =
-    let hasType monsterType fieldMonster = FiltersImpl.hasType monsterType fieldMonster
-    let hasAttribute attribute fieldMonster = FiltersImpl.hasAttribute attribute fieldMonster
-    let anyOf predicates fieldMonster = FiltersImpl.anyOf predicates fieldMonster
-    let allOf predicates fieldMonster = FiltersImpl.allOf predicates fieldMonster
-    let faceUp fieldMonster = FiltersImpl.faceUp fieldMonster
+    let hasType monsterType = FiltersImpl.hasType monsterType
+    let hasAttribute attribute = FiltersImpl.hasAttribute attribute
+    let anyOf filters = FiltersImpl.anyOf filters
+    let allOf filters = FiltersImpl.allOf filters
+    let faceUp = FiltersImpl.faceUp
+    let hasName name = FiltersImpl.hasName name
+    let controlledByActivePlayer = FiltersImpl.controlledByActivePlayer
+    let hasEquip equipFilter = FiltersImpl.hasEquip equipFilter
+    let equipHasName name = FiltersImpl.equipHasName name
+    let turnsSinceActivatedAtLeast minimum = FiltersImpl.turnsSinceActivatedAtLeast minimum
+
+    module Equip =
+        let allOf filters = FiltersImpl.equipAllOf filters
+        let anyOf filters = FiltersImpl.equipAnyOf filters

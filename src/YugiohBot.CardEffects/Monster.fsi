@@ -6,7 +6,7 @@ open YugiohBot.Duel
 /// <remarks>
 /// Created via <see cref="M:YugiohBot.CardEffects.Monster.create(System.String,System.Int32,System.Int32,System.Int32,YugiohBot.Duel.MonsterType,YugiohBot.Duel.Attribute)"/>
 /// and materialized with <see cref="M:YugiohBot.CardEffects.Monster.build(YugiohBot.CardEffects.Monster.T)"/>.
-/// Apply <see cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Eligible,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
+/// Apply <see cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
 /// before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so continuous buffs wrap inner trigger effects.
 /// </remarks>
 module Monster =
@@ -30,16 +30,16 @@ module Monster =
         string -> int -> int -> int -> MonsterType -> Attribute -> T
 
     /// <summary>Appends a continuous stat buff behaviour layer.</summary>
-    /// <param name="eligible">Predicate selecting monsters that receive the buff.</param>
+    /// <param name="filter">Filter selecting monsters that receive the buff.</param>
     /// <param name="buff">Stat modification to apply.</param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the buff layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation. Multiple calls accumulate rules.</remarks>
-    /// <seealso cref="T:YugiohBot.CardEffects.Eligible"/>
+    /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Buff"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasAttribute(YugiohBot.Duel.Attribute,YugiohBot.Duel.FieldMonster)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasType(YugiohBot.Duel.MonsterType,YugiohBot.Duel.FieldMonster)"/>
-    val withBuff: Eligible -> Buff -> T -> T
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasAttribute(YugiohBot.Duel.Attribute)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasType(YugiohBot.Duel.MonsterType)"/>
+    val withBuff: Filter -> Buff -> T -> T
 
     /// <summary>Appends a flip-effect behaviour layer that resolves when the monster is flipped face-up.</summary>
     /// <param name="resolveFlip">Resolution function invoked on battle or manual flip.</param>

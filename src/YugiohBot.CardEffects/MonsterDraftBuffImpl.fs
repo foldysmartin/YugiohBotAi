@@ -4,7 +4,7 @@ module internal MonsterDraftBuffImpl =
 
     open YugiohBot.Duel
 
-    let monsterBuffLayer (eligible: Eligible) (buff: Buff) (card: Card) : Card =
+    let monsterBuffLayer (filter: Filter) (buff: Buff) (card: Card) : Card =
         let innerContinuous = card.continuousEffect
 
         let reconcile (state: GameState) =
@@ -12,7 +12,7 @@ module internal MonsterDraftBuffImpl =
                 card.id
                 buff
                 (fun s -> BuffBehaviourCore.isFaceUpMonsterSourceActive s card.id)
-                (fun s -> BuffBehaviourCore.eligibleMonstersOnField s eligible)
+                filter
                 state
 
         { card with

@@ -73,15 +73,15 @@ module Spell =
         val create: name: string -> T
 
         /// <summary>Appends a stat buff behaviour layer to a field spell draft.</summary>
-        /// <param name="eligible">Predicate selecting monsters that receive the buff.</param>
+        /// <param name="filter">Filter selecting monsters that receive the buff.</param>
         /// <param name="buff">Stat modification to apply.</param>
         /// <param name="draft">Field spell draft to extend.</param>
         /// <returns>A new draft with the buff layer appended.</returns>
         /// <remarks>Delegates to internal spell builder implementation. Multiple calls accumulate rules.</remarks>
-        /// <seealso cref="T:YugiohBot.CardEffects.Eligible"/>
+        /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
         /// <seealso cref="T:YugiohBot.CardEffects.Buff"/>
         /// <seealso cref="M:YugiohBot.CardEffects.Spell.Field.build(YugiohBot.CardEffects.Spell.Field.T)"/>
-        val withBuff: eligible: Eligible -> buff: Buff -> draft: T -> T
+        val withBuff: filter: Filter -> buff: Buff -> draft: T -> T
 
         /// <summary>Materializes a field spell draft into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
         /// <param name="draft">Completed field spell draft.</param>
@@ -104,15 +104,15 @@ module Spell =
         val create: name: string -> T
 
         /// <summary>Appends a stat buff behaviour layer to an equip spell draft.</summary>
-        /// <param name="eligible">Predicate selecting monsters that receive the buff.</param>
+        /// <param name="filter">Filter selecting monsters that receive the buff.</param>
         /// <param name="buff">Stat modification to apply.</param>
         /// <param name="draft">Equip spell draft to extend.</param>
         /// <returns>A new draft with the buff layer appended.</returns>
         /// <remarks>Delegates to internal spell builder implementation. Multiple calls accumulate rules.</remarks>
-        /// <seealso cref="T:YugiohBot.CardEffects.Eligible"/>
+        /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
         /// <seealso cref="T:YugiohBot.CardEffects.Buff"/>
         /// <seealso cref="M:YugiohBot.CardEffects.Spell.Equip.build(YugiohBot.CardEffects.Spell.Equip.T)"/>
-        val withBuff: eligible: Eligible -> buff: Buff -> draft: T -> T
+        val withBuff: filter: Filter -> buff: Buff -> draft: T -> T
 
         /// <summary>Materializes an equip spell draft into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
         /// <param name="draft">Completed equip spell draft.</param>

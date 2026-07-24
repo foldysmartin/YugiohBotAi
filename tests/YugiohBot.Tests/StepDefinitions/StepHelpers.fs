@@ -5,6 +5,7 @@ open YugiohBot.Duel
 open YugiohBot.CardEffects
 open YugiohBot.CardEffects.Filters
 open YugiohBot.CardEffects.Monster
+open YugiohBot.CardEffects.Spell
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
 
@@ -604,6 +605,57 @@ let placeFaceUpEquipInFieldZoneEquippedTo
     }
 
     remapMonsterTestSourceTo stateWithEquip monsterCardId card.id
+
+let namedEquipStub (name: string) : Card =
+    match findSpellCatalogKey name with
+    | Some key -> catalogCard key name
+    | None ->
+        let card = Equip.create name |> Equip.build
+        registerCard name card.id
+        card
+
+let placeFaceUpSpellTrapEquippedTo
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (equipName: string)
+    (monsterName: string)
+    (activatedOnTurn: int option)
+    : GameState =
+    let card = namedEquipStub equipName
+    let monsterCardId = lookupCardId monsterName
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = FaceUp
+        SetOnTurn = None
+        EquippedTo = Some monsterCardId
+        ActivatedOnTurn = activatedOnTurn
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedSpellTrapZones =
+        zones.SpellTrapZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
+let cocoonHasEquipTurnsSinceActivatedAtLeast (minimum: int) : Filter =
+    hasEquip (
+        Equip.allOf [
+            equipHasName "Cocoon of Evolution"
+            turnsSinceActivatedAtLeast minimum
+        ])
+
+let monsterMatchedByFilter (state: GameState) (monsterName: string) (filter: Filter) : bool =
+    let cardId = lookupCardId monsterName
+
+    filter state
+    |> List.exists (fun fieldMonster -> fieldMonster.Card.id = cardId)
 
 let hasNoSummonOrSetStartersForCard (state: GameState) (card: Card) =
     Duel.actions state

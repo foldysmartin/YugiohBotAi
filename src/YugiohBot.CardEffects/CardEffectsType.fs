@@ -2,7 +2,9 @@ namespace YugiohBot.CardEffects
 
 open YugiohBot.Duel
 
-type Eligible = FieldMonster -> bool
+type Filter = GameState -> FieldMonster list
+
+type EquipFilter = GameState -> FieldSpellTrap list
 
 type Buff =
     | IncreaseAttack of amount: int
