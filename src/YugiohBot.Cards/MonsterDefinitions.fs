@@ -52,3 +52,33 @@ module internal MonsterDefinitions =
             ])
         |> withOriginalAttackDefenseWhileEquipped
         |> build
+
+    let private cocoonEquipTurnsFilter (minimumTurns: int) =
+        allOf [
+            hasName "Petit Moth"
+            faceUp
+            controlledByActivePlayer
+            hasEquip (
+                Equip.allOf [
+                    equipHasName "Cocoon of Evolution"
+                    turnsSinceActivatedAtLeast minimumTurns
+                ])
+        ]
+
+    let larvaeMoth () =
+        create "Larvae Moth" 2 500 400 Insect Earth
+        |> withCannotNormalSummonOrSet
+        |> withSpecialSummonByTributing (cocoonEquipTurnsFilter 2)
+        |> build
+
+    let greatMoth () =
+        create "Great Moth" 8 2600 2500 Insect Earth
+        |> withCannotNormalSummonOrSet
+        |> withSpecialSummonByTributing (cocoonEquipTurnsFilter 4)
+        |> build
+
+    let perfectlyUltimateGreatMoth () =
+        create "Perfectly Ultimate Great Moth" 8 3500 3000 Insect Earth
+        |> withCannotNormalSummonOrSet
+        |> withSpecialSummonByTributing (cocoonEquipTurnsFilter 6)
+        |> build

@@ -74,4 +74,12 @@ module internal SpellDraftBuffImpl =
                                 ModificationRemoved (monsterCardId, card.id)
                             ]
                         | _ -> innerTrigger state event
+                    | Tributed monsterCardId ->
+                        match GameQueries.equippedTo state card.id with
+                        | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                            innerTrigger state event
+                            |> ResolutionHelpers.mergeResolvedEventsBefore [
+                                ModificationRemoved (monsterCardId, card.id)
+                            ]
+                        | _ -> innerTrigger state event
                     | _ -> innerTrigger state event }

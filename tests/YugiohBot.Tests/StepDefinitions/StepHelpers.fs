@@ -761,6 +761,22 @@ let addCocoonOfEvolutionToHand (state: GameState) (player: PlayerId) (name: stri
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
+let private findMonsterCatalogKey (name: string) : string option =
+    Cards.all
+    |> List.tryPick (function
+        | CardDefinition.Monster monster when monster.Key = name || monster.Name = name -> Some monster.Key
+        | _ -> None)
+
+let addCatalogMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    match findMonsterCatalogKey name with
+    | None -> failwith $"Unknown catalog monster: {name}"
+    | Some key ->
+        let card = catalogCard key name
+        let zones = state.Zones.[player]
+
+        { state with
+            Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
 let placeTypedMonsterInZoneWithStatsAndAttribute
     (state: GameState)
     (player: PlayerId)

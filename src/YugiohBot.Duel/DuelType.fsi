@@ -167,6 +167,12 @@ type GameEndReason =
 type GameEvent =
     | Tributed of cardId: CardId
     | Summoned of cardId: CardId * zoneIndex: int
+    /// <summary>Monster special summoned from hand into a monster zone in the chosen face-up position.</summary>
+    /// <param name="cardId">The card instance leaving the hand.</param>
+    /// <param name="zoneIndex">Zero-based destination monster zone.</param>
+    /// <param name="position">Face-up attack or face-up defense.</param>
+    /// <remarks>Does not consume the normal summon for the turn.</remarks>
+    | SpecialSummoned of cardId: CardId * zoneIndex: int * position: Position
     | Set of cardId: CardId * zoneIndex: int
     | FlipSummoned of cardId: CardId
     | Flipped of cardId: CardId

@@ -60,6 +60,16 @@ type Card = {
     canSpecialSummon: GameState -> bool
 
     /// <summary>
+    /// Field monsters that may be tributed when special summoning this card from hand.
+    /// Empty when this card has no tribute-based special summon.
+    /// </summary>
+    /// <returns>Eligible tribute monsters for the current state.</returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.FieldMonster"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
+    specialSummonTributes: GameState -> FieldMonster list
+
+    /// <summary>
     /// Reactive effect text for a single <see cref="T:YugiohBot.Duel.GameEvent"/>.
     /// May return <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> for player input chains.
     /// </summary>

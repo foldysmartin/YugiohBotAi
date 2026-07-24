@@ -1158,6 +1158,12 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``the active player has catalog monster "(.*)" in hand`` (name) =
+        let current = requireState ()
+        state <- Some (addCatalogMonsterToHand current current.ActivePlayer name)
+
+    [<Given>]
+    [<When>]
     member _.``the active player has wind insect monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
         state <- Some (addWindInsectMonsterToHand current current.ActivePlayer name (int attack) (int defense))
@@ -1539,6 +1545,23 @@ type GameSteps() =
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePhase EndPhase, got Error {e}"
+
+    [<Given>]
+    [<When>]
+    member _.``turns advance until turn (.*)`` (turnNumber) =
+        let target = int turnNumber
+        let mutable current = requireState ()
+
+        while current.TurnNumber < target do
+            match Duel.apply current endTurn with
+            | Ok next -> current <- next
+            | Error e -> failwith $"Expected Ok from ChangePhase EndPhase while advancing to turn {target}, got Error {e}"
+
+        if current.TurnNumber <> target then
+            failwith $"Expected turn {target} after advancing, got {current.TurnNumber}"
+
+        state <- Some current
+        applyError <- None
 
     [<When>]
     member _.``the active player attempts to end their turn`` () =
@@ -2048,6 +2071,26 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
         Assert.False(hasSpecialSummonAction current card.id)
+
+    [<Then>]
+    member _.``SpecialSummon is available for "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.True(hasSpecialSummonAction current card.id)
+
+    [<When>]
+    member _.``the active player special summons "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActionExpectOk (SpecialSummon card.id)
+
+    [<When>]
+    member _.``the active player selects summon position Face-Up Attack`` () =
+        applyActionExpectOk (SelectSummonPosition FaceUpAttack)
+
+    [<When>]
+    member _.``the active player selects summon position Face-Up Defense`` () =
+        applyActionExpectOk (SelectSummonPosition FaceUpDefense)
 
     [<Then>]
     member _.``neither player has used normal summon this turn`` () =

@@ -29,4 +29,10 @@ module Monster =
     let withOriginalAttackDefenseWhileEquipped (Draft draft) =
         MonsterBuilderImpl.withOriginalAttackDefenseWhileEquipped draft |> Draft
 
+    let withCannotNormalSummonOrSet (Draft draft) =
+        MonsterBuilderImpl.withCannotNormalSummonOrSet draft |> Draft
+
+    let withSpecialSummonByTributing filter (Draft draft) =
+        MonsterBuilderImpl.withSpecialSummonByTributing filter draft |> Draft
+
     let build (Draft draft) = MonsterBuilderImpl.build draft

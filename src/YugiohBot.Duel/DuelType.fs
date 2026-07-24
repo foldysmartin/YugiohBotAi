@@ -118,6 +118,7 @@ type GameEndReason =
 type GameEvent =
     | Tributed of cardId: CardId
     | Summoned of cardId: CardId * zoneIndex: int
+    | SpecialSummoned of cardId: CardId * zoneIndex: int * position: Position
     | Set of cardId: CardId * zoneIndex: int
     | FlipSummoned of cardId: CardId
     | Flipped of cardId: CardId

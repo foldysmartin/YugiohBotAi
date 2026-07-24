@@ -112,6 +112,38 @@ module Monster =
     /// <seealso cref="T:YugiohBot.Duel.Modification"/>
     val withOriginalAttackDefenseWhileEquipped: T -> T
 
+    /// <summary>
+    /// Appends a layer that forbids normal summon and set from hand for this monster.
+    /// </summary>
+    /// <param name="builder">Monster builder to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> that cannot be normal summoned or set.</returns>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// Sets <c>canNormalSummon</c> and <c>canSet</c> to always return <c>false</c>.
+    /// </remarks>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withSpecialSummonByTributing(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Monster.T)"/>
+    val withCannotNormalSummonOrSet: T -> T
+
+    /// <summary>
+    /// Appends a special-summon-from-hand layer that tributes exactly one monster returned by
+    /// <paramref name="filter"/>, then prompts for face-up summon position and destination zone.
+    /// </summary>
+    /// <param name="filter">Monsters legal as the single tribute for this special summon.</param>
+    /// <param name="builder">Monster builder to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the special summon layer appended.</returns>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// <c>canSpecialSummon</c> is true when this card is in the turn player's hand,
+    /// <paramref name="filter"/> is non-empty, and a destination monster zone exists after tributing one candidate.
+    /// Does not consume or check the normal summon for the turn.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameAction.SelectSummonPosition"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withCannotNormalSummonOrSet(YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasEquip(YugiohBot.CardEffects.EquipFilter)"/>
+    val withSpecialSummonByTributing: Filter -> T -> T
+
     /// <summary>Materializes a monster builder into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
     /// <param name="builder">Completed monster builder.</param>
     /// <returns>A <see cref="T:YugiohBot.Duel.Card"/> with base effects and all appended behaviour layers.</returns>

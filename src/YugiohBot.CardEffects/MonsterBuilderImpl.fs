@@ -57,6 +57,15 @@ module internal MonsterBuilderImpl =
             buffBehaviours =
                 draft.buffBehaviours @ [ MonsterDraftHandEquipImpl.originalAttackDefenseWhileEquippedLayer ] }
 
+    let withCannotNormalSummonOrSet (draft: MonsterDraft) =
+        { draft with
+            effectBehaviours = draft.effectBehaviours @ [ MonsterDraftSummonImpl.cannotNormalSummonOrSetLayer ] }
+
+    let withSpecialSummonByTributing (filter: Filter) (draft: MonsterDraft) =
+        { draft with
+            effectBehaviours =
+                draft.effectBehaviours @ [ MonsterDraftSummonImpl.specialSummonByTributingLayer filter ] }
+
     let build draft =
         let applyBehaviours = draft.effectBehaviours @ draft.buffBehaviours
 

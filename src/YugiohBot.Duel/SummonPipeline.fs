@@ -190,3 +190,82 @@ module internal SummonPipeline =
 
     let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
         startChain state card SetToZone (GameAction.Set card.id)
+
+    let private specialSummonPositionChoices =
+        [ SelectSummonPosition FaceUpAttack; SelectSummonPosition FaceUpDefense ]
+
+    let private buildSpecialSummonZoneContinueWith
+        (card: Card)
+        (position: Position)
+        (zoneIndices: int list)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | SelectTarget (Target.MonsterZone zoneIndex) when List.contains zoneIndex zoneIndices ->
+                Ok (ActionResolution.Resolved [ SpecialSummoned (card.id, zoneIndex, position) ])
+            | SelectTarget (Target.MonsterZone zoneIndex) -> Error (InvalidSelectTarget (Target.MonsterZone zoneIndex))
+            | other -> Error (ActionNotAvailable other)
+
+    let private buildSpecialSummonPositionContinueWith
+        (state: GameState)
+        (card: Card)
+        (tributedCardId: CardId)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | SelectSummonPosition position when position = FaceUpAttack || position = FaceUpDefense ->
+                let zoneIndices = eligibleDestinationZones state [ tributedCardId ]
+                let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
+
+                Ok (
+                    ActionResolution.AwaitingInput (
+                        [],
+                        zoneChoices,
+                        buildSpecialSummonZoneContinueWith card position zoneIndices
+                    )
+                )
+            | SelectSummonPosition _ -> Error (ActionNotAvailable action)
+            | other -> Error (ActionNotAvailable other)
+
+    let private buildSpecialSummonTributeContinueWith
+        (state: GameState)
+        (card: Card)
+        (eligibleTributeIds: CardId list)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | SelectTarget (Target.Card cardId) when List.contains cardId eligibleTributeIds ->
+                Ok (
+                    ActionResolution.AwaitingInput (
+                        [ Tributed cardId ],
+                        specialSummonPositionChoices,
+                        buildSpecialSummonPositionContinueWith state card cardId
+                    )
+                )
+            | SelectTarget (Target.Card cardId) -> Error (InvalidSelectTarget (Target.Card cardId))
+            | other -> Error (ActionNotAvailable other)
+
+    let declareSpecialSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
+        if not (card.canSpecialSummon state) then
+            Error (ActionNotAvailable (SpecialSummon card.id))
+        elif not (isEligibleHandMonster state card) then
+            Error (NotAMonster card.id)
+        else
+            let eligibleTributes =
+                card.specialSummonTributes state
+                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+                |> List.filter (fun tributeId ->
+                    eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
+
+            if List.isEmpty eligibleTributes then
+                Error (ActionNotAvailable (SpecialSummon card.id))
+            else
+                let tributeChoices = eligibleTributes |> List.map (fun id -> SelectTarget (Target.Card id))
+
+                Ok (
+                    ActionResolution.AwaitingInput (
+                        [],
+                        tributeChoices,
+                        buildSpecialSummonTributeContinueWith state card eligibleTributes
+                    )
+                )

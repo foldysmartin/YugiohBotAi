@@ -87,6 +87,14 @@ module internal EquipBaseImpl =
                         Destroyed card.id
                     ]
                 | _ -> ActionResolution.Resolved []
+            | Tributed monsterCardId ->
+                match GameQueries.equippedTo state card.id with
+                | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                    ActionResolution.Resolved [
+                        ModificationRemoved (monsterCardId, card.id)
+                        Destroyed card.id
+                    ]
+                | _ -> ActionResolution.Resolved []
             | _ -> ActionResolution.Resolved []
 
         CardSelfRef.build (fun self ->
@@ -98,6 +106,7 @@ module internal EquipBaseImpl =
                 canAttack = fun _ -> false
                 canActivate = fun state -> canActivateEquip (self ()) state
                 canSpecialSummon = fun _ -> false
+                specialSummonTributes = fun _ -> []
                 triggerEffect = fun state event -> equipTriggerEffect state event (self ())
                 continuousEffect = fun state -> equipContinuousEffect state (self ())
             }

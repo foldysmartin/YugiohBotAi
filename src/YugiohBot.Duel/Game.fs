@@ -312,6 +312,34 @@ module internal Game =
 
                 { state with Zones = state.Zones |> Map.add player updatedZones }
 
+        | SpecialSummoned (cardId, zoneIndex, position) ->
+            let player = state.ActivePlayer
+            let zones = state.Zones.[player]
+
+            match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
+            | None -> state
+            | Some card ->
+                let fieldMonster = {
+                    Card = card
+                    Position = position
+                    SummonedOnTurn = state.TurnNumber
+                    PositionChangedOnTurn = None
+                    AttackedOnTurn = None
+                    Modifications = []
+                }
+
+                let updatedMonsterZones =
+                    zones.MonsterZones
+                    |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
+
+                let updatedZones = {
+                    zones with
+                        Hand = zones.Hand |> List.filter (fun c -> c.id <> cardId)
+                        MonsterZones = updatedMonsterZones
+                }
+
+                { state with Zones = state.Zones |> Map.add player updatedZones }
+
         | Set (cardId, zoneIndex) ->
             let player = state.ActivePlayer
             let zones = state.Zones.[player]
@@ -888,6 +916,7 @@ module internal Game =
                     if card.canNormalSummon state then NormalSummon card.id
                     if card.canSet state then GameAction.Set card.id
                     if card.canActivate state then Activate card.id
+                    if card.canSpecialSummon state then SpecialSummon card.id
                 ])
 
         let fromSpellTrapField =
@@ -1442,7 +1471,21 @@ module internal Game =
                                     handleCardApplyResult fieldCard.id state (Ok (ActionResolution.Resolved events))
                     | InHand _ -> Error (CardNotOnField cardId)
                     | _ -> Error (CardNotOnField cardId)
-            | SpecialSummon _ | SelectSummonPosition _ ->
+            | SpecialSummon handCardId ->
+                if not (canPerformMainPhaseAction state) then
+                    Error (ActionNotAvailable action)
+                else
+                    let zones = getPlayerTurnZones state
+
+                    match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                    | None -> Error (CardNotInHand handCardId)
+                    | Some handCard ->
+                        if not (handCard.canSpecialSummon state) then
+                            Error (ActionNotAvailable action)
+                        else
+                            SummonPipeline.declareSpecialSummon state handCard
+                            |> handleCardApplyResult handCard.id state
+            | SelectSummonPosition _ ->
                 Error (ActionNotAvailable action)
 
     let applyEvents (state: GameState) (events: Events) : GameState =

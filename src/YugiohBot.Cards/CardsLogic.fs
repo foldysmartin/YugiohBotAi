@@ -18,6 +18,9 @@ module internal CardsLogic =
             | "CocoonOfEvolution" -> MonsterDefinitions.cocoonOfEvolution ()
             | "CrassClown" -> MonsterDefinitions.crassClown ()
             | "DreamClown" -> MonsterDefinitions.dreamClown ()
+            | "LarvaeMoth" -> MonsterDefinitions.larvaeMoth ()
+            | "GreatMoth" -> MonsterDefinitions.greatMoth ()
+            | "PerfectlyUltimateGreatMoth" -> MonsterDefinitions.perfectlyUltimateGreatMoth ()
             | _ -> MonsterDefinitions.vanilla (CardDefinition.Monster monster)
         | CardDefinition.Spell spell ->
             match spell.Key with

@@ -65,3 +65,144 @@ Scenario: Missing ActivatedOnTurn is not matched by turnsSinceActivatedAtLeast
     And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
     And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" with no ActivatedOnTurn
     Then "Petit Moth" is not matched by hasEquip turnsSinceActivatedAtLeast 0
+
+Scenario: Larvae Moth cannot Normal Summon or Set
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And the active player has catalog monster "Larvae Moth" in hand
+    Then normal summon of "Larvae Moth" is not available
+    And SpecialSummon is not available for "Larvae Moth"
+
+Scenario: Great Moth cannot Normal Summon or Set
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "TributeA" with 1000 atk and 1000 def
+    And zone 1 already has a face-up attack monster "TributeB" with 1000 atk and 1000 def
+    And the active player has catalog monster "Great Moth" in hand
+    Then normal summon of "Great Moth" is not available
+    And SpecialSummon is not available for "Great Moth"
+
+Scenario: Perfectly Ultimate Great Moth cannot Normal Summon or Set
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "TributeA" with 1000 atk and 1000 def
+    And zone 1 already has a face-up attack monster "TributeB" with 1000 atk and 1000 def
+    And the active player has catalog monster "Perfectly Ultimate Great Moth" in hand
+    Then normal summon of "Perfectly Ultimate Great Moth" is not available
+    And SpecialSummon is not available for "Perfectly Ultimate Great Moth"
+
+Scenario: Larvae SpecialSummon is illegal before two controller turns
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 3
+    Then the active player is player 1
+    And SpecialSummon is not available for "Larvae Moth"
+
+Scenario: Larvae SpecialSummon becomes available at controller-turn count 2
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    Then the active player is player 1
+    And SpecialSummon is available for "Larvae Moth"
+
+Scenario: Larvae SpecialSummon tributes Petit Moth into face-up attack without using Normal Summon
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And the active player has monster "Dragon" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    Then available actions include tribute of "Petit Moth"
+    When the active player tributes "Petit Moth"
+    And the active player selects summon position Face-Up Attack
+    And the active player selects zone 0
+    Then zone 0 has a face-up attack monster "Larvae Moth"
+    And player 1 graveyard top is "Cocoon of Evolution"
+    And neither player has used normal summon this turn
+    And available actions include normal summon of "Dragon"
+
+Scenario: Larvae SpecialSummon can choose Face-Up Defense
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    And the active player tributes "Petit Moth"
+    And the active player selects summon position Face-Up Defense
+    And the active player selects zone 0
+    Then zone 0 has a face-up defense monster "Larvae Moth"
+
+Scenario: Great Moth SpecialSummon is illegal before four controller turns
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Great Moth" in hand
+    And turns advance until turn 7
+    Then SpecialSummon is not available for "Great Moth"
+
+Scenario: Great Moth SpecialSummon becomes available at controller-turn count 4
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Great Moth" in hand
+    And turns advance until turn 9
+    Then SpecialSummon is available for "Great Moth"
+
+Scenario: Perfectly Ultimate Great Moth SpecialSummon becomes available at controller-turn count 6
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Perfectly Ultimate Great Moth" in hand
+    And turns advance until turn 13
+    Then SpecialSummon is available for "Perfectly Ultimate Great Moth"
+
+Scenario: At count 6 all three evolution SpecialSummons may be legal concurrently
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And the active player has catalog monster "Great Moth" in hand
+    And the active player has catalog monster "Perfectly Ultimate Great Moth" in hand
+    And turns advance until turn 13
+    Then SpecialSummon is available for "Larvae Moth"
+    And SpecialSummon is available for "Great Moth"
+    And SpecialSummon is available for "Perfectly Ultimate Great Moth"
+
+Scenario: SpecialSummon tribute offers only filter-eligible Petit Moth
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Soldier" with 1000 atk and 1000 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    Then available actions include tribute of "Petit Moth"
+    And tribute of "Soldier" is not available

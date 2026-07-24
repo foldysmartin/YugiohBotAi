@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 36 definitions
+Scenario: Card pool contains exactly 39 definitions
 
-    Then the card pool contains 36 definitions
+    Then the card pool contains 39 definitions
 
 
 
@@ -71,6 +71,60 @@ Scenario: Cocoon of Evolution has Insect monster type
 Scenario: Cocoon of Evolution has Earth attribute
 
     Then card definition "CocoonOfEvolution" has attribute Earth
+
+
+
+Scenario: Larvae Moth has official stats
+
+    Then card definition "LarvaeMoth" has level 2 attack 500 defense 400
+
+
+
+Scenario: Larvae Moth has Insect monster type
+
+    Then card definition "LarvaeMoth" has monster type Insect
+
+
+
+Scenario: Larvae Moth has Earth attribute
+
+    Then card definition "LarvaeMoth" has attribute Earth
+
+
+
+Scenario: Great Moth has official stats
+
+    Then card definition "GreatMoth" has level 8 attack 2600 defense 2500
+
+
+
+Scenario: Great Moth has Insect monster type
+
+    Then card definition "GreatMoth" has monster type Insect
+
+
+
+Scenario: Great Moth has Earth attribute
+
+    Then card definition "GreatMoth" has attribute Earth
+
+
+
+Scenario: Perfectly Ultimate Great Moth has official stats
+
+    Then card definition "PerfectlyUltimateGreatMoth" has level 8 attack 3500 defense 3000
+
+
+
+Scenario: Perfectly Ultimate Great Moth has Insect monster type
+
+    Then card definition "PerfectlyUltimateGreatMoth" has monster type Insect
+
+
+
+Scenario: Perfectly Ultimate Great Moth has Earth attribute
+
+    Then card definition "PerfectlyUltimateGreatMoth" has attribute Earth
 
 
 

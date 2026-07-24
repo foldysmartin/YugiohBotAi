@@ -30,6 +30,7 @@ type Card = {
     canAttack: GameState -> bool
     canActivate: GameState -> bool
     canSpecialSummon: GameState -> bool
+    specialSummonTributes: GameState -> FieldMonster list
 
     triggerEffect: GameState -> GameEvent -> ActionResolution
     continuousEffect: GameState -> ActionResolution

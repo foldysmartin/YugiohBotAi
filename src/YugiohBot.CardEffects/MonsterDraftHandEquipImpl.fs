@@ -73,6 +73,15 @@ module internal MonsterDraftHandEquipImpl =
                         Destroyed card.id
                     ]
                 | _ -> innerTrigger state event
+            | Tributed monsterCardId ->
+                match GameQueries.equippedTo state card.id with
+                | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                    innerTrigger state event
+                    |> ResolutionHelpers.mergeResolvedEventsBefore [
+                        ModificationRemoved (monsterCardId, card.id)
+                        Destroyed card.id
+                    ]
+                | _ -> innerTrigger state event
             | _ -> innerTrigger state event
 
         { card with
@@ -164,6 +173,14 @@ module internal MonsterDraftHandEquipImpl =
                         innerTrigger state event
                         |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                     | Destroyed monsterCardId ->
+                        match GameQueries.equippedTo state card.id with
+                        | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                            innerTrigger state event
+                            |> ResolutionHelpers.mergeResolvedEventsBefore [
+                                ModificationRemoved (monsterCardId, card.id)
+                            ]
+                        | _ -> innerTrigger state event
+                    | Tributed monsterCardId ->
                         match GameQueries.equippedTo state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             innerTrigger state event

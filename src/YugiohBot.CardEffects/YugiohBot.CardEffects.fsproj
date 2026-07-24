@@ -107,6 +107,10 @@
 
 
 
+    <Compile Include="MonsterDraftSummonImpl.fs" />
+
+
+
     <Compile Include="TargetSelectionEffects.fs" />
 
 
