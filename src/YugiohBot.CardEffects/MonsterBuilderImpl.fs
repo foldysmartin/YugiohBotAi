@@ -48,6 +48,15 @@ module internal MonsterBuilderImpl =
             effectBehaviours =
                 draft.effectBehaviours @ [ MonsterDraftPositionChangeImpl.onChangeToDefenseLayer resolveChangeToDefense ] }
 
+    let withHandEquipTo (filter: Filter) (draft: MonsterDraft) =
+        { draft with
+            effectBehaviours = draft.effectBehaviours @ [ MonsterDraftHandEquipImpl.handEquipLayer filter ] }
+
+    let withOriginalAttackDefenseWhileEquipped (draft: MonsterDraft) =
+        { draft with
+            buffBehaviours =
+                draft.buffBehaviours @ [ MonsterDraftHandEquipImpl.originalAttackDefenseWhileEquippedLayer ] }
+
     let build draft =
         let applyBehaviours = draft.effectBehaviours @ draft.buffBehaviours
 

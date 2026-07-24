@@ -810,7 +810,7 @@ module internal Game =
             | SelectTarget (Target.SpellTrapZone zoneIndex) -> Error (InvalidSelectTarget (Target.SpellTrapZone zoneIndex))
             | other -> Error (ActionNotAvailable other)
 
-    let private resolveActivateFromHandNormalEquip (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
+    let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
         match emptyZoneIndices with
         | [] -> Error NoEmptySpellTrapZone
         | [ zoneIndex ] ->
@@ -1421,14 +1421,13 @@ module internal Game =
                                 Error (NotASpell cardId)
                             else
                                 match spellTypeOf handCard with
-                                | None -> Error (NotASpell cardId)
-                                | Some Normal | Some Equip ->
-                                    let emptyZones = emptySpellTrapZoneIndices zones
-
-                                    resolveActivateFromHandNormalEquip handCard.id emptyZones
-                                    |> handleCardApplyResult handCard.id state
                                 | Some Field ->
                                     resolveActivateFieldSpellFromHand state handCard.id
+                                    |> handleCardApplyResult handCard.id state
+                                | Some Normal | Some Equip | None ->
+                                    let emptyZones = emptySpellTrapZoneIndices zones
+
+                                    resolveActivateFromHandIntoSpellTrapZone handCard.id emptyZones
                                     |> handleCardApplyResult handCard.id state
                     | OnField (player, zone) ->
                         match findCardOnField state cardId with

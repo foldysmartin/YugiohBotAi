@@ -1152,6 +1152,12 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``the active player has Cocoon of Evolution monster "(.*)" in hand`` (name) =
+        let current = requireState ()
+        state <- Some (addCocoonOfEvolutionToHand current current.ActivePlayer name)
+
+    [<Given>]
+    [<When>]
     member _.``the active player has wind insect monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
         state <- Some (addWindInsectMonsterToHand current current.ActivePlayer name (int attack) (int defense))

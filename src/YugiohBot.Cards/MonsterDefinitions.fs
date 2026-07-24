@@ -41,3 +41,14 @@ module internal MonsterDefinitions =
         create "Dream Clown" 3 1200 900 Warrior Earth
         |> withChangeToDefense Targeting.destroyOpponentMonster
         |> build
+
+    let cocoonOfEvolution () =
+        create "Cocoon of Evolution" 3 0 2000 Insect Earth
+        |> withHandEquipTo (
+            allOf [
+                hasName "Petit Moth"
+                faceUp
+                controlledByActivePlayer
+            ])
+        |> withOriginalAttackDefenseWhileEquipped
+        |> build

@@ -329,6 +329,9 @@ let catalogCard (key: string) (displayName: string) : Card =
 let bladeflyCard (name: string) : Card =
     catalogCard "Bladefly" name
 
+let cocoonOfEvolutionCard (name: string) : Card =
+    catalogCard "CocoonOfEvolution" name
+
 let buffFlipLookReorderCard (name: string) : Card =
     create "BuffFlipLookReorder" 2 600 350 Insect Wind
     |> withBuff (hasAttribute Wind) (IncreaseAttack 500)
@@ -746,6 +749,13 @@ let addEarthMonsterToHand (state: GameState) (player: PlayerId) (name: string) (
 
 let addBladeflyToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
     let card = bladeflyCard name
+    let zones = state.Zones.[player]
+
+    { state with
+        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+
+let addCocoonOfEvolutionToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+    let card = cocoonOfEvolutionCard name
     let zones = state.Zones.[player]
 
     { state with

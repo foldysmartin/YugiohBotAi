@@ -131,3 +131,7 @@ let ``Spell Activated On Turn`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MothEvolution.feature")>]
 let ``Moth Evolution`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.CocoonOfEvolution.feature")>]
+let ``Cocoon of Evolution`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

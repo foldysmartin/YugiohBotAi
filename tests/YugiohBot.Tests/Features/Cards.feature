@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 35 definitions
+Scenario: Card pool contains exactly 36 definitions
 
-    Then the card pool contains 35 definitions
+    Then the card pool contains 36 definitions
 
 
 
@@ -53,6 +53,24 @@ Scenario: Bladefly has Insect monster type
 Scenario: Bladefly has Wind attribute
 
     Then card definition "Bladefly" has attribute Wind
+
+
+
+Scenario: Cocoon of Evolution has official stats
+
+    Then card definition "CocoonOfEvolution" has level 3 attack 0 defense 2000
+
+
+
+Scenario: Cocoon of Evolution has Insect monster type
+
+    Then card definition "CocoonOfEvolution" has monster type Insect
+
+
+
+Scenario: Cocoon of Evolution has Earth attribute
+
+    Then card definition "CocoonOfEvolution" has attribute Earth
 
 
 

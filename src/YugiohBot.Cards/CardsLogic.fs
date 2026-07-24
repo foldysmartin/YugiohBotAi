@@ -15,6 +15,7 @@ module internal CardsLogic =
             match monster.Key with
             | "BigEye" -> MonsterDefinitions.bigEye ()
             | "Bladefly" -> MonsterDefinitions.bladefly ()
+            | "CocoonOfEvolution" -> MonsterDefinitions.cocoonOfEvolution ()
             | "CrassClown" -> MonsterDefinitions.crassClown ()
             | "DreamClown" -> MonsterDefinitions.dreamClown ()
             | _ -> MonsterDefinitions.vanilla (CardDefinition.Monster monster)

@@ -7,7 +7,7 @@ open YugiohBot.Duel
 /// Created via <see cref="M:YugiohBot.CardEffects.Monster.create(System.String,System.Int32,System.Int32,System.Int32,YugiohBot.Duel.MonsterType,YugiohBot.Duel.Attribute)"/>
 /// and materialized with <see cref="M:YugiohBot.CardEffects.Monster.build(YugiohBot.CardEffects.Monster.T)"/>.
 /// Apply <see cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
-/// before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so continuous buffs wrap inner trigger effects.
+/// or hand-equip layers before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so continuous buffs wrap inner trigger effects.
 /// </remarks>
 module Monster =
     /// <summary>Opaque builder state for a monster card.</summary>
@@ -78,6 +78,39 @@ module Monster =
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOpponentMonster(YugiohBot.Duel.GameState)"/>
     val withChangeToDefense:
         (GameState -> Result<ActionResolution, GameError>) -> T -> T
+
+    /// <summary>
+    /// Appends a hand-activation layer that places this monster into a spell/trap zone as an equip
+    /// targeting monsters returned by <paramref name="filter"/>.
+    /// </summary>
+    /// <param name="filter">Monsters that may be equipped from hand activation.</param>
+    /// <param name="builder">Monster builder to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the hand-equip layer appended.</returns>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// <c>canActivate</c> is true from the turn player's hand in Main Phase when
+    /// <paramref name="filter"/> is non-empty and an empty spell/trap zone exists; false while this card is a field monster.
+    /// On activation, prompts among filter results and emits an equip attachment event.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withOriginalAttackDefenseWhileEquipped(YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasName(System.String)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.controlledByActivePlayer"/>
+    val withHandEquipTo: Filter -> T -> T
+
+    /// <summary>
+    /// Appends a continuous layer that applies this card's printed ATK/DEF as
+    /// <see cref="T:YugiohBot.Duel.Modification.OriginalAttackDefense"/> while it is an active equip source.
+    /// </summary>
+    /// <param name="builder">Monster builder to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the original-stat equip layer appended.</returns>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// Removes the modification when this card leaves the field or unequips.
+    /// </remarks>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withHandEquipTo(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="T:YugiohBot.Duel.Modification"/>
+    val withOriginalAttackDefenseWhileEquipped: T -> T
 
     /// <summary>Materializes a monster builder into a playable <see cref="T:YugiohBot.Duel.Card"/>.</summary>
     /// <param name="builder">Completed monster builder.</param>

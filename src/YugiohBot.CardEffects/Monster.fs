@@ -23,4 +23,10 @@ module Monster =
     let withChangeToDefense resolveChangeToDefense (Draft draft) =
         MonsterBuilderImpl.withChangeToDefense resolveChangeToDefense draft |> Draft
 
+    let withHandEquipTo filter (Draft draft) =
+        MonsterBuilderImpl.withHandEquipTo filter draft |> Draft
+
+    let withOriginalAttackDefenseWhileEquipped (Draft draft) =
+        MonsterBuilderImpl.withOriginalAttackDefenseWhileEquipped draft |> Draft
+
     let build (Draft draft) = MonsterBuilderImpl.build draft

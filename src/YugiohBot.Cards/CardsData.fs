@@ -38,6 +38,7 @@ module internal CardsData =
           monster "OscilloHero2" "Oscillo Hero #2" 1000 500 3 Warrior Earth
           monster "PendulumMachine" "Pendulum Machine" 1750 2000 6 Machine Dark
           monster "PetitMoth" "Petit Moth" 300 200 1 Insect Earth
+          monster "CocoonOfEvolution" "Cocoon of Evolution" 0 2000 3 Insect Earth
           monster "RockOgreGrotto1" "Rock Ogre Grotto #1" 800 1200 3 Rock Earth
           monster "SkullServant" "Skull Servant" 300 200 1 Zombie Dark
           monster "Swordstalker" "Swordstalker" 2000 1600 6 Warrior Dark

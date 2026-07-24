@@ -103,6 +103,10 @@
 
 
 
+    <Compile Include="MonsterDraftHandEquipImpl.fs" />
+
+
+
     <Compile Include="TargetSelectionEffects.fs" />
 
 
