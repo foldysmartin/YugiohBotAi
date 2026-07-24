@@ -13,6 +13,7 @@ module internal Cards =
                 canSet = fun state -> Summon.canNormalSet state (self ())
                 canAttack = fun state -> AttackEligibility.canAttack state (self ())
                 canActivate = fun _ -> false
+                canSpecialSummon = fun _ -> false
                 triggerEffect = fun _ _ -> ActionResolution.Resolved []
                 continuousEffect = fun _ -> ActionResolution.Resolved []
             }

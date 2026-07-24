@@ -29,6 +29,7 @@ type Card = {
     canSet: GameState -> bool
     canAttack: GameState -> bool
     canActivate: GameState -> bool
+    canSpecialSummon: GameState -> bool
 
     triggerEffect: GameState -> GameEvent -> ActionResolution
     continuousEffect: GameState -> ActionResolution
@@ -44,6 +45,7 @@ and [<NoEquality; NoComparison>] FieldSpellTrap = {
     Position: SpellTrapPosition
     SetOnTurn: int option
     EquippedTo: CardId option
+    ActivatedOnTurn: int option
 }
 
 and [<NoEquality; NoComparison>] FieldMonster = {

@@ -756,6 +756,36 @@ type GameSteps() =
         Assert.True(isEquippedTo (requireState ()) equipName monsterName)
 
     [<Then>]
+    member _.``"(.*)" ActivatedOnTurn is (.*)`` (cardName: string, expectedTurnText: string) =
+        let current = requireState ()
+        let actual = activatedOnTurnOf current cardName
+
+        match expectedTurnText.Trim().ToLowerInvariant() with
+        | "none" ->
+            match actual with
+            | None -> ()
+            | Some turn -> failwith $"Expected ActivatedOnTurn None for {cardName}, got Some {turn}"
+        | turnText ->
+            match actual with
+            | Some turn when turn = int turnText -> ()
+            | other -> failwith $"Expected ActivatedOnTurn {turnText} for {cardName}, got {other}"
+
+    [<Then>]
+    member _.``"(.*)" SetOnTurn is (.*)`` (cardName: string, expectedTurnText: string) =
+        let current = requireState ()
+        let actual = setOnTurnOf current cardName
+
+        match expectedTurnText.Trim().ToLowerInvariant() with
+        | "none" ->
+            match actual with
+            | None -> ()
+            | Some turn -> failwith $"Expected SetOnTurn None for {cardName}, got Some {turn}"
+        | turnText ->
+            match actual with
+            | Some turn when turn = int turnText -> ()
+            | other -> failwith $"Expected SetOnTurn {turnText} for {cardName}, got {other}"
+
+    [<Then>]
     member _.``pending equip target selection is required`` () =
         Assert.True(pendingResolutionHasChoices (requireState ()))
 
@@ -1726,6 +1756,89 @@ type GameSteps() =
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
 
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) monster has OriginalAttackDefense (.*) and (.*)`` (zoneIndex, attack, defense) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                appendModificationsToMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    [ OriginalAttackDefense (int attack, int defense, testModificationSource) ]
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) monster has SwapAttackAndDefense`` (zoneIndex) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                appendModificationsToMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    [ SwapAttackAndDefense testModificationSource ]
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) monster has AttackIncrease (.*)`` (zoneIndex, amount) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                appendModificationsToMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    [ AttackIncrease (int amount, testModificationSource) ]
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) monster has AttackDecrease (.*)`` (zoneIndex, amount) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                appendModificationsToMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    [ AttackDecrease (int amount, testModificationSource) ]
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) monster has DefenseDecrease (.*)`` (zoneIndex, amount) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                appendModificationsToMonsterInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    [ DefenseDecrease (int amount, testModificationSource) ]
+            )
+
+    [<When>]
+    member _.``modifications from the test source are removed from zone (.*)`` (zoneIndex) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                removeModificationsFromSourceInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    testModificationSource
+            )
+
     [<Then>]
     member _.``opponent zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
         let current = requireState ()
@@ -1867,6 +1980,12 @@ type GameSteps() =
         let current = requireState ()
         let cardId = lookupCardId name
         Assert.False(hasActivateAction current cardId)
+
+    [<Then>]
+    member _.``SpecialSummon is not available for "(.*)"`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        Assert.False(hasSpecialSummonAction current card.id)
 
     [<Then>]
     member _.``neither player has used normal summon this turn`` () =

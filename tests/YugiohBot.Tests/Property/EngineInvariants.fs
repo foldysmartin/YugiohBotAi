@@ -118,6 +118,7 @@ module private Helpers =
             Position = position
             SetOnTurn = Some state.TurnNumber
             EquippedTo = None
+            ActivatedOnTurn = None
         }
 
         { state with

@@ -56,6 +56,7 @@ type Modification =
     | DefenseIncrease of amount: int * sourceCard: CardId
     | DefenseDecrease of amount: int * sourceCard: CardId
     | SwapAttackAndDefense of sourceCard: CardId
+    | OriginalAttackDefense of attack: int * defense: int * sourceCard: CardId
 
 type CardInfo =
     | Monster of
@@ -107,6 +108,8 @@ type GameAction =
     | ChangePhase of phase: Phase
     | Attack of attackerCardId: CardId * target: AttackTarget
     | Activate of cardId: CardId
+    | SpecialSummon of handCardId: CardId
+    | SelectSummonPosition of position: Position
 
 type GameEndReason =
     | DeckOut of Loser: PlayerId

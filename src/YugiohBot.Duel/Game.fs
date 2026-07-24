@@ -184,13 +184,20 @@ module internal Game =
         Position = position
         SetOnTurn = if position = FaceDown then Some turnNumber else None
         EquippedTo = None
+        ActivatedOnTurn = if position = FaceUp then Some turnNumber else None
     }
 
-    let private fieldSpellTrapFaceUp (card: Card) (setOnTurn: int option) (equippedTo: CardId option) = {
+    let private fieldSpellTrapFaceUp
+        (card: Card)
+        (setOnTurn: int option)
+        (equippedTo: CardId option)
+        (activatedOnTurn: int option)
+        = {
         Card = card
         Position = FaceUp
         SetOnTurn = setOnTurn
         EquippedTo = equippedTo
+        ActivatedOnTurn = activatedOnTurn
     }
 
     let private removeCardFromHand (zones: PlayerZones) (cardId: CardId) =
@@ -211,6 +218,7 @@ module internal Game =
             Position = position
             SetOnTurn = setOnTurn
             EquippedTo = None
+            ActivatedOnTurn = None
         }
 
         let updatedSpellTrapZones =
@@ -238,6 +246,7 @@ module internal Game =
             Position = position
             SetOnTurn = setOnTurn
             EquippedTo = None
+            ActivatedOnTurn = None
         }
 
         let updatedZones = {
@@ -250,7 +259,8 @@ module internal Game =
     let private modificationSource = function
         | AttackIncrease (_, source) | AttackDecrease (_, source)
         | DefenseIncrease (_, source) | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
+        | SwapAttackAndDefense source
+        | OriginalAttackDefense (_, _, source) -> source
 
     let isControlEvent = function
         | PhaseChanged _ | GameOver _ -> true
@@ -543,7 +553,12 @@ module internal Game =
                 | Some spellTrap ->
                     let zones = state.Zones.[player]
 
-                    let updatedSpellTrap = fieldSpellTrapFaceUp spellTrap.Card None spellTrap.EquippedTo
+                    let updatedSpellTrap =
+                        fieldSpellTrapFaceUp
+                            spellTrap.Card
+                            None
+                            spellTrap.EquippedTo
+                            (Some state.TurnNumber)
 
                     let updatedSpellTrapZones =
                         zones.SpellTrapZones
@@ -558,7 +573,13 @@ module internal Game =
                 | None -> state
                 | Some fieldSpell ->
                     let zones = state.Zones.[player]
-                    let updatedFieldSpell = fieldSpellTrapFaceUp fieldSpell.Card None fieldSpell.EquippedTo
+
+                    let updatedFieldSpell =
+                        fieldSpellTrapFaceUp
+                            fieldSpell.Card
+                            None
+                            fieldSpell.EquippedTo
+                            (Some state.TurnNumber)
 
                     { state with
                         Zones =
@@ -1422,6 +1443,8 @@ module internal Game =
                                     handleCardApplyResult fieldCard.id state (Ok (ActionResolution.Resolved events))
                     | InHand _ -> Error (CardNotOnField cardId)
                     | _ -> Error (CardNotOnField cardId)
+            | SpecialSummon _ | SelectSummonPosition _ ->
+                Error (ActionNotAvailable action)
 
     let applyEvents (state: GameState) (events: Events) : GameState =
         foldEvents state events

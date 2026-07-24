@@ -9,7 +9,8 @@ module internal BuffBehaviourCore =
         | AttackDecrease (_, source)
         | DefenseIncrease (_, source)
         | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
+        | SwapAttackAndDefense source
+        | OriginalAttackDefense (_, _, source) -> source
 
     let buffToModification (sourceCardId: CardId) (buff: Buff) : Modification =
         match buff with

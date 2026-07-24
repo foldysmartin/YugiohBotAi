@@ -65,6 +65,11 @@ type Modification =
     | DefenseIncrease of amount: int * sourceCard: CardId
     | DefenseDecrease of amount: int * sourceCard: CardId
     | SwapAttackAndDefense of sourceCard: CardId
+    /// <summary>
+    /// Replaces the monster's printed ATK/DEF as the base before swap and numeric mods.
+    /// When multiple are present, the last applied wins.
+    /// </summary>
+    | OriginalAttackDefense of attack: int * defense: int * sourceCard: CardId
 
 /// <summary>Printed card data for monsters and spells.</summary>
 type CardInfo =
@@ -144,6 +149,10 @@ type GameAction =
     | Attack of attackerCardId: CardId * target: AttackTarget
     /// <summary>Activate a spell or trap from the field or hand.</summary>
     | Activate of cardId: CardId
+    /// <summary>Special summon a monster from hand (resolution chain follows).</summary>
+    | SpecialSummon of handCardId: CardId
+    /// <summary>Choose face-up attack or face-up defense during a special summon chain.</summary>
+    | SelectSummonPosition of position: Position
 
 /// <summary>Reason the duel ended.</summary>
 type GameEndReason =

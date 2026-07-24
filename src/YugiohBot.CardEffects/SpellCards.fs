@@ -52,6 +52,7 @@ module internal SpellCards =
                 canSet = fun state -> canSetSpell (self ()) state
                 canAttack = fun _ -> false
                 canActivate = fun state -> canActivateSpell (self ()) state
+                canSpecialSummon = fun _ -> false
                 triggerEffect = fun state event -> triggerEffect state event (self ())
                 continuousEffect = fun state -> continuousEffect state (self ())
             }

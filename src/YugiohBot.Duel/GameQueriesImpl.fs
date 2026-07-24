@@ -78,19 +78,32 @@ module internal GameQueriesImpl =
     let private modificationSource = function
         | AttackIncrease (_, source) | AttackDecrease (_, source)
         | DefenseIncrease (_, source) | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source -> source
+        | SwapAttackAndDefense source
+        | OriginalAttackDefense (_, _, source) -> source
 
     let monsterStats (monster: FieldMonster) =
         match monster.Card.info with
         | CardInfo.Monster (_, printedAtk, printedDef, _, _, _) ->
+            let originalBase =
+                monster.Modifications
+                |> List.tryFindBack (function OriginalAttackDefense _ -> true | _ -> false)
+                |> Option.map (function
+                    | OriginalAttackDefense (attack, defense, _) -> attack, defense
+                    | _ -> printedAtk, printedDef)
+
+            let baseAtk, baseDef =
+                match originalBase with
+                | Some (attack, defense) -> attack, defense
+                | None -> printedAtk, printedDef
+
             let swapCount =
                 monster.Modifications
                 |> List.filter (function SwapAttackAndDefense _ -> true | _ -> false)
                 |> List.length
 
-            let baseAtk, baseDef =
-                if swapCount % 2 = 1 then (printedDef, printedAtk)
-                else (printedAtk, printedDef)
+            let swappedAtk, swappedDef =
+                if swapCount % 2 = 1 then (baseDef, baseAtk)
+                else (baseAtk, baseDef)
 
             let atkBonus =
                 monster.Modifications
@@ -106,7 +119,7 @@ module internal GameQueriesImpl =
                     | DefenseDecrease (amount, _) -> -amount
                     | _ -> 0)
 
-            max 0 (baseAtk + atkBonus), max 0 (baseDef + defBonus)
+            max 0 (swappedAtk + atkBonus), max 0 (swappedDef + defBonus)
         | _ -> 0, 0
 
     let canNormalSummonOrSet (state: GameState) =

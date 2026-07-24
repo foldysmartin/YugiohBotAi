@@ -493,7 +493,69 @@ let remapModificationSource (newSource: CardId) modification =
         DefenseDecrease (amount, newSource)
     | SwapAttackAndDefense source when source = testModificationSource ->
         SwapAttackAndDefense newSource
+    | OriginalAttackDefense (attack, defense, source) when source = testModificationSource ->
+        OriginalAttackDefense (attack, defense, newSource)
     | other -> other
+
+let appendModificationsToMonsterInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (modifications: Modification list)
+    : GameState =
+    match state.Zones.[player].MonsterZones.[zoneIndex] with
+    | None -> failwith $"Expected a monster in zone {zoneIndex}"
+    | Some monster ->
+        let zones = state.Zones.[player]
+
+        let updatedMonster = {
+            monster with
+                Modifications = monster.Modifications @ modifications
+        }
+
+        let updatedMonsterZones =
+            zones.MonsterZones
+            |> List.mapi (fun index existing ->
+                if index = zoneIndex then Some updatedMonster else existing)
+
+        { state with
+            Zones =
+                state.Zones
+                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+
+let removeModificationsFromSourceInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (sourceCard: CardId)
+    : GameState =
+    match state.Zones.[player].MonsterZones.[zoneIndex] with
+    | None -> failwith $"Expected a monster in zone {zoneIndex}"
+    | Some monster ->
+        let zones = state.Zones.[player]
+
+        let updatedMonster = {
+            monster with
+                Modifications =
+                    monster.Modifications
+                    |> List.filter (function
+                        | AttackIncrease (_, source)
+                        | AttackDecrease (_, source)
+                        | DefenseIncrease (_, source)
+                        | DefenseDecrease (_, source)
+                        | SwapAttackAndDefense source
+                        | OriginalAttackDefense (_, _, source) -> source <> sourceCard)
+        }
+
+        let updatedMonsterZones =
+            zones.MonsterZones
+            |> List.mapi (fun index existing ->
+                if index = zoneIndex then Some updatedMonster else existing)
+
+        { state with
+            Zones =
+                state.Zones
+                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let remapMonsterTestSourceTo (state: GameState) (monsterCardId: CardId) (newSource: CardId) : GameState =
     match GameQueries.findFieldMonsterByCardId state monsterCardId with
@@ -531,6 +593,7 @@ let placeFaceUpEquipInFieldZoneEquippedTo
         Position = FaceUp
         SetOnTurn = None
         EquippedTo = Some monsterCardId
+        ActivatedOnTurn = None
     }
 
     let zones = state.Zones.[player]
@@ -747,6 +810,7 @@ let placeSpellTrapInZone
         Position = position
         SetOnTurn = Some state.TurnNumber
         EquippedTo = None
+        ActivatedOnTurn = None
     }
 
     let zones = state.Zones.[player]
@@ -773,6 +837,7 @@ let placeFieldSpell
         Position = position
         SetOnTurn = Some state.TurnNumber
         EquippedTo = None
+        ActivatedOnTurn = None
     }
 
     let zones = state.Zones.[player]
@@ -791,6 +856,9 @@ let hasSetSpellTrapAction (state: GameState) (cardId: CardId) =
 let hasActivateAction (state: GameState) (cardId: CardId) =
     Duel.actions state |> List.contains (Activate cardId)
 
+let hasSpecialSummonAction (state: GameState) (cardId: CardId) =
+    Duel.actions state |> List.contains (SpecialSummon cardId)
+
 let hasSelectSpellTrapZoneChoice (state: GameState) (zoneIndex: int) =
     Duel.actions state |> List.contains (SelectTarget (Target.SpellTrapZone zoneIndex))
 
@@ -799,6 +867,34 @@ let pendingResolutionHasChoices (state: GameState) =
 
 let spellTrapZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : SpellTrapPosition option =
     spellTrapZoneAt state player zoneIndex |> Option.map (fun spellTrap -> spellTrap.Position)
+
+let findFieldSpellTrapByCardId (state: GameState) (cardId: CardId) : FieldSpellTrap option =
+    state.Zones
+    |> Map.toList
+    |> List.tryPick (fun (_, zones) ->
+        zones.SpellTrapZones
+        |> List.tryPick (function
+            | Some spellTrap when spellTrap.Card.id = cardId -> Some spellTrap
+            | _ -> None)
+        |> Option.orElse (
+            match zones.FieldZone with
+            | Some fieldSpell when fieldSpell.Card.id = cardId -> Some fieldSpell
+            | _ -> None
+        ))
+
+let activatedOnTurnOf (state: GameState) (cardName: string) : int option =
+    let cardId = lookupCardId cardName
+
+    match findFieldSpellTrapByCardId state cardId with
+    | Some spellTrap -> spellTrap.ActivatedOnTurn
+    | None -> failwith $"Expected field spell/trap named {cardName}"
+
+let setOnTurnOf (state: GameState) (cardName: string) : int option =
+    let cardId = lookupCardId cardName
+
+    match findFieldSpellTrapByCardId state cardId with
+    | Some spellTrap -> spellTrap.SetOnTurn
+    | None -> failwith $"Expected field spell/trap named {cardName}"
 
 let fieldZonePosition (state: GameState) (player: PlayerId) : SpellTrapPosition option =
     fieldZoneAt state player |> Option.map (fun fieldSpell -> fieldSpell.Position)

@@ -53,6 +53,12 @@ type Card = {
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     canActivate: GameState -> bool
 
+    /// <summary>Whether this card may be special summoned in the current state.</summary>
+    /// <returns><c>true</c> when a special summon is legal; otherwise <c>false</c>.</returns>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
+    canSpecialSummon: GameState -> bool
+
     /// <summary>
     /// Reactive effect text for a single <see cref="T:YugiohBot.Duel.GameEvent"/>.
     /// May return <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> for player input chains.
@@ -84,8 +90,15 @@ and [<NoEquality; NoComparison>] AdditionalVisibility = {
 and [<NoEquality; NoComparison>] FieldSpellTrap = {
     Card: Card
     Position: SpellTrapPosition
+    /// <summary>Turn number when this card was set face-down, if applicable.</summary>
     SetOnTurn: int option
     EquippedTo: CardId option
+    /// <summary>
+    /// Global duel turn number when this card was activated face-up.
+    /// <c>None</c> while face-down or never activated.
+    /// </summary>
+    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    ActivatedOnTurn: int option
 }
 
 /// <summary>Monster occupying a monster zone with battle metadata.</summary>

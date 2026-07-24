@@ -46,6 +46,9 @@
     <EmbeddedResource Include="Features\BuffFlipComposition.feature" />
     <EmbeddedResource Include="Features\CrassClown.feature" />
     <EmbeddedResource Include="Features\DreamClown.feature" />
+    <EmbeddedResource Include="Features\OriginalAttackDefense.feature" />
+    <EmbeddedResource Include="Features\SpellActivatedOnTurn.feature" />
+    <EmbeddedResource Include="Features\MothEvolution.feature" />
   </ItemGroup>
 
   <ItemGroup>

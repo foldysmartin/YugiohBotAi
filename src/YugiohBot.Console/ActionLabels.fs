@@ -233,6 +233,18 @@ module internal ActionLabels =
 
 
 
+        | SpecialSummon handCardId ->
+
+            $"Special Summon card {shortCardId handCardId}"
+
+
+
+        | SelectSummonPosition position ->
+
+            $"Select summon position {position}"
+
+
+
     let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
 
         match action with
@@ -336,4 +348,24 @@ module internal ActionLabels =
             let name = cardName state cardId
 
             $"Activate \"{name}\""
+
+
+
+        | SpecialSummon handCardId ->
+
+            let name = cardName state handCardId
+
+            $"Special Summon \"{name}\""
+
+
+
+        | SelectSummonPosition FaceUpAttack -> "Select summon position Face-Up Attack"
+
+
+
+        | SelectSummonPosition FaceUpDefense -> "Select summon position Face-Up Defense"
+
+
+
+        | SelectSummonPosition FaceDownDefense -> "Select summon position Face-Down Defense"
 

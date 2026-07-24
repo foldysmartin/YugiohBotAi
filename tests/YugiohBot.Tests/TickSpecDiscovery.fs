@@ -119,3 +119,15 @@ let ``Crass Clown`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.DreamClown.feature")>]
 let ``Dream Clown`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.OriginalAttackDefense.feature")>]
+let ``Original Attack Defense`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SpellActivatedOnTurn.feature")>]
+let ``Spell Activated On Turn`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MothEvolution.feature")>]
+let ``Moth Evolution`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

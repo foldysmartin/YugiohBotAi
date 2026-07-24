@@ -100,6 +100,7 @@ module internal EquipBaseImpl =
                 canSet = fun state -> canSetEquip (self ()) state
                 canAttack = fun _ -> false
                 canActivate = fun state -> canActivateEquip (self ()) state
+                canSpecialSummon = fun _ -> false
                 triggerEffect = fun state event -> equipTriggerEffect state event (self ())
                 continuousEffect = fun state -> equipContinuousEffect state (self ())
             }
