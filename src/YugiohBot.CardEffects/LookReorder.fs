@@ -4,7 +4,10 @@ module internal LookReorder =
 
     open YugiohBot.Duel
 
-    let rec private buildPlaceDeckContinueWith (remainingLooked: Card list) : GameAction -> Result<ActionResolution, GameError> =
+    let rec private buildPlaceDeckContinueWith
+        (remainingLooked: Card list)
+        (placedSoFar: CardId list)
+        : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
             match action with
             | SelectTarget (Target.Card cardId) ->
@@ -14,20 +17,37 @@ module internal LookReorder =
                     let remainingAfter =
                         remainingLooked |> List.filter (fun card -> card.id <> cardId)
 
+                    let placedAfter = placedSoFar @ [ cardId ]
+
                     if List.isEmpty remainingAfter then
-                        Ok (ActionResolution.Resolved [ PlacedOnDeckTop cardId ])
+                        Ok (
+                            ActionResolution.Resolvable (fun _ ->
+                                placedAfter |> List.map PlacedOnDeckTop)
+                        )
                     else
                         let choices =
                             remainingAfter |> List.map (fun card -> SelectTarget (Target.Card card.id))
 
                         Ok (
                             ActionResolution.AwaitingInput (
-                                [ PlacedOnDeckTop cardId ],
                                 choices,
-                                buildPlaceDeckContinueWith remainingAfter
+                                buildPlaceDeckContinueWith remainingAfter placedAfter
                             )
                         )
             | other -> Error (ActionNotAvailable other)
+
+    let awaitReorderFromVisibility (state: GameState) : Result<ActionResolution, GameError> =
+        match state.AdditionalVisibility with
+        | None -> Ok (ActionResolution.Resolvable (fun _ -> []))
+        | Some { lookedCards = looked } when List.isEmpty looked ->
+            Ok (ActionResolution.Resolvable (fun _ -> []))
+        | Some { lookedCards = looked } ->
+            Ok (
+                ActionResolution.AwaitingInput (
+                    looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),
+                    buildPlaceDeckContinueWith looked []
+                )
+            )
 
     let resolve (lookCount: int) (state: GameState) : Result<ActionResolution, GameError> =
         let player = state.ActivePlayer
@@ -35,15 +55,9 @@ module internal LookReorder =
         let count = min lookCount (List.length deck)
 
         if count = 0 then
-            Ok (ActionResolution.Resolved [])
+            Ok (ActionResolution.Resolvable (fun _ -> []))
         else
             let looked, _rest = List.splitAt count deck
             let lookedIds = looked |> List.map (fun card -> card.id)
 
-            Ok (
-                ActionResolution.AwaitingInput (
-                    [ LookedAtDeck (player, lookedIds) ],
-                    looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),
-                    buildPlaceDeckContinueWith looked
-                )
-            )
+            Ok (ActionResolution.Resolvable (fun _ -> [ LookedAtDeck (player, lookedIds) ]))

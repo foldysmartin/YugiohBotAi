@@ -6,5 +6,6 @@ module internal ResolutionHelpers =
 
     let mergeResolvedEventsBefore (extraEvents: GameEvent list) (resolution: ActionResolution) =
         match resolution with
-        | ActionResolution.Resolved events -> ActionResolution.Resolved (extraEvents @ events)
+        | ActionResolution.Resolvable resolve ->
+            ActionResolution.Resolvable (fun state -> extraEvents @ resolve state)
         | other -> other

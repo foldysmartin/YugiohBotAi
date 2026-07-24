@@ -47,13 +47,13 @@ module internal CardsData =
           monster "Swordstalker" "Swordstalker" 2000 1600 6 Warrior Dark
           monster "SevenColoredFish" "7 Colored Fish" 1800 800 4 Aqua Water
           monster "DarkElf" "Dark Elf" 2000 1500 5 Fairy Light
-          spell "BlueMedicine" "Blue Medicine" Normal
-          spell "MooyanCurry" "Mooyan Curry" Normal
-          spell "ShieldAndSword" "Shield & Sword" Normal
-          spell "MachineConversionFactory" "Machine Conversion Factory" Equip
-          spell "Forest" "Forest" Field
-          spell "Wasteland" "Wasteland" Field
-          spell "PowerOfKaishin" "Power of Kaishin" Equip
-          spell "RaiseBodyHeat" "Raise Body Heat" Equip
-          spell "SilverBowAndArrow" "Silver Bow and Arrow" Equip
-          spell "SwordOfDarkDestruction" "Sword of Dark Destruction" Equip ]
+          spell "BlueMedicine" "Blue Medicine" SpellType.Normal
+          spell "MooyanCurry" "Mooyan Curry" SpellType.Normal
+          spell "ShieldAndSword" "Shield & Sword" SpellType.Normal
+          spell "MachineConversionFactory" "Machine Conversion Factory" SpellType.Equip
+          spell "Forest" "Forest" SpellType.Field
+          spell "Wasteland" "Wasteland" SpellType.Field
+          spell "PowerOfKaishin" "Power of Kaishin" SpellType.Equip
+          spell "RaiseBodyHeat" "Raise Body Heat" SpellType.Equip
+          spell "SilverBowAndArrow" "Silver Bow and Arrow" SpellType.Equip
+          spell "SwordOfDarkDestruction" "Sword of Dark Destruction" SpellType.Equip ]

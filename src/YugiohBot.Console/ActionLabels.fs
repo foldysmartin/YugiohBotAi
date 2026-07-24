@@ -88,7 +88,7 @@ module internal ActionLabels =
 
             | CardInfo.Monster (name, _, _, _, _, _) -> name
 
-            | CardInfo.Spell (name, _) -> name
+            | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
         | None -> "?"
 
@@ -118,7 +118,7 @@ module internal ActionLabels =
 
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
 
-                | CardInfo.Spell (name, _) ->
+                | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
 
                     $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
 
@@ -239,6 +239,8 @@ module internal ActionLabels =
 
 
 
+        | Pass -> "Pass"
+
         | SelectSummonPosition position ->
 
             $"Select summon position {position}"
@@ -281,7 +283,7 @@ module internal ActionLabels =
 
                         $"Select {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
 
-                    | CardInfo.Spell (name, _) ->
+                    | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
 
                         $"Select {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
 
@@ -356,6 +358,10 @@ module internal ActionLabels =
             let name = cardName state handCardId
 
             $"Special Summon \"{name}\""
+
+
+
+        | Pass -> "Pass"
 
 
 

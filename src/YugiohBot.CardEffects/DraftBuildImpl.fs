@@ -18,9 +18,9 @@ module internal DraftBuildImpl =
 
     let createBaseSpell (name: string) (spellType: SpellType) : Card =
         match spellType with
-        | Field -> createBaseFieldSpell name
-        | Normal -> createBaseNormalSpell name
-        | Equip -> createBaseEquipSpell name
+        | SpellType.Field -> createBaseFieldSpell name
+        | SpellType.Normal -> createBaseNormalSpell name
+        | SpellType.Equip -> createBaseEquipSpell name
 
     let buildSpell (name: string) (spellType: SpellType) (applyBehaviours: (Card -> Card) list) : Card =
         let baseCard = createBaseSpell name spellType

@@ -43,17 +43,19 @@ module internal Display =
         | CardInfo.Spell (name, spellType) ->
             let spellTypeLabel =
                 match spellType with
-                | Normal -> "Normal Spell"
-                | Field -> "Field Spell"
-                | Equip -> "Equip Spell"
+                | SpellType.Normal -> "Normal Spell"
+                | SpellType.Field -> "Field Spell"
+                | SpellType.Equip -> "Equip Spell"
 
             $"  [{zoneIndex}] \"{name}\" ({spellTypeLabel}, {spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
+        | CardInfo.Trap (name, _) ->
+            $"  [{zoneIndex}] \"{name}\" (Normal Trap, {spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
         | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
 
     let private formatFieldZoneLine (spellTrap: FieldSpellTrap) : string =
         match spellTrap.Card.info with
-        | CardInfo.Spell (name, _) ->
+        | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
         | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
@@ -107,7 +109,7 @@ module internal Display =
                 formatModifications fieldMonster.Modifications printedAttack printedDefense
 
             $"  [{zoneIndex}] \"{name}\" ATK {effectiveAttack} / DEF {effectiveDefense}{modificationSuffix} ({positionLabel fieldMonster.Position})"
-        | CardInfo.Spell (name, _) ->
+        | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
             $"  [{zoneIndex}] \"{name}\" ({positionLabel fieldMonster.Position})"
 
     let private formatMonsterZones (zones: PlayerZones) : string list =
@@ -126,11 +128,13 @@ module internal Display =
             | CardInfo.Spell (name, spellType) ->
                 let spellTypeLabel =
                     match spellType with
-                    | Normal -> "Normal Spell"
-                    | Field -> "Field Spell"
-                    | Equip -> "Equip Spell"
+                    | SpellType.Normal -> "Normal Spell"
+                    | SpellType.Field -> "Field Spell"
+                    | SpellType.Equip -> "Equip Spell"
 
-                $"  - \"{name}\" ({spellTypeLabel})")
+                $"  - \"{name}\" ({spellTypeLabel})"
+            | CardInfo.Trap (name, _) ->
+                $"  - \"{name}\" (Normal Trap)")
 
     let private formatGraveyard (zones: PlayerZones) : string =
         match zones.Graveyard with
@@ -140,13 +144,13 @@ module internal Display =
             |> List.map (fun card ->
                 match card.info with
                 | CardInfo.Monster (name, _, _, _, _, _) -> $"\"{name}\""
-                | CardInfo.Spell (name, _) -> $"\"{name}\"")
+                | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> $"\"{name}\"")
             |> String.concat ", "
 
     let private cardDisplayName (card: Card) : string =
         match card.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
-        | CardInfo.Spell (name, _) -> name
+        | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
     let private formatLookedCards (humanPlayer: PlayerId) (state: GameState) : string list =
         match state.AdditionalVisibility with

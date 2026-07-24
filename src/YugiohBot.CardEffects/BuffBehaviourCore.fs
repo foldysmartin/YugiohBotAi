@@ -129,8 +129,9 @@ module internal BuffBehaviourCore =
         (state: GameState)
         : ActionResolution =
         match innerContinuous state with
-        | ActionResolution.Resolved innerEvents when not (List.isEmpty innerEvents) ->
-            ActionResolution.Resolved [ List.head innerEvents ]
-        | ActionResolution.Resolved [] ->
-            ActionResolution.Resolved (reconcile state |> List.tryHead |> Option.toList)
+        | ActionResolution.Resolvable resolve ->
+            match resolve state with
+            | head :: _ -> ActionResolution.Resolvable (fun _ -> [ head ])
+            | [] ->
+                ActionResolution.Resolvable (fun s -> reconcile s |> List.tryHead |> Option.toList)
         | other -> other

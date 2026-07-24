@@ -36,7 +36,8 @@ module internal MonsterBuilderImpl =
             effectBehaviours = draft.effectBehaviours @ [ MonsterDraftFlipImpl.onFlipLayer resolveFlip ] }
 
     let withFlipLookReorder lookCount (draft: MonsterDraft) =
-        withFlip (LookReorder.resolve lookCount) draft
+        { draft with
+            effectBehaviours = draft.effectBehaviours @ [ MonsterDraftFlipImpl.onFlipLookReorderLayer lookCount ] }
 
     let withChangeToAttack resolveChangeToAttack (draft: MonsterDraft) =
         { draft with

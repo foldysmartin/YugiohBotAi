@@ -12,6 +12,7 @@ type CardDefinition =
            MonsterType: MonsterType
            Attribute: Attribute |}
     | Spell of {| Key: string; Name: string; SpellType: SpellType |}
+    | Trap of {| Key: string; Name: string; TrapType: TrapType |}
 
 type DeckError =
     | WrongSize of expected: int * actual: int
@@ -22,7 +23,9 @@ module CardDefinition =
     let key = function
         | Monster monster -> monster.Key
         | Spell spell -> spell.Key
+        | Trap trap -> trap.Key
 
     let name = function
         | Monster monster -> monster.Name
         | Spell spell -> spell.Name
+        | Trap trap -> trap.Name

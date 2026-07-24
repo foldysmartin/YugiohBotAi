@@ -25,7 +25,7 @@ type CardsSteps() =
     let cardName (card: Card) : string =
         match card.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
-        | CardInfo.Spell (name, _) -> name
+        | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
     let nameToKey (name: string) : string option =
         Cards.all
@@ -59,7 +59,7 @@ type CardsSteps() =
         let cardName =
             match featuredCard.info with
             | CardInfo.Monster (name, _, _, _, _, _) -> name
-            | CardInfo.Spell (name, _) -> name
+            | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
         registerCard cardName featuredCard.id
 
@@ -162,7 +162,7 @@ type CardsSteps() =
             Assert.Equal(int level, monster.Level)
             Assert.Equal(int attack, monster.Attack)
             Assert.Equal(int defense, monster.Defense)
-        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+        | CardDefinition.Spell _ | CardDefinition.Trap _ -> failwith $"Expected monster definition for key {key}"
 
     [<Then>]
     member _.``card definition "(.*)" has monster type (.*)`` (key, monsterTypeName) =
@@ -188,7 +188,7 @@ type CardsSteps() =
                 | other -> failwith $"Unknown monster type: {other}"
 
             Assert.Equal(expected, monster.MonsterType)
-        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+        | CardDefinition.Spell _ | CardDefinition.Trap _ -> failwith $"Expected monster definition for key {key}"
 
     [<Then>]
     member _.``card definition "(.*)" has attribute (.*)`` (key, attributeName) =
@@ -205,38 +205,38 @@ type CardsSteps() =
                 | other -> failwith $"Unknown attribute: {other}"
 
             Assert.Equal(expected, monster.Attribute)
-        | CardDefinition.Spell _ -> failwith $"Expected monster definition for key {key}"
+        | CardDefinition.Spell _ | CardDefinition.Trap _ -> failwith $"Expected monster definition for key {key}"
 
     [<Then>]
     member _.``card definition "(.*)" is a normal spell named "(.*)"`` (key, expectedName) =
         match findDefinition key with
         | CardDefinition.Spell spell ->
-            Assert.Equal(Normal, spell.SpellType)
+            Assert.Equal(SpellType.Normal, spell.SpellType)
             Assert.Equal(expectedName, spell.Name)
-        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+        | CardDefinition.Monster _ | CardDefinition.Trap _ -> failwith $"Expected spell definition for key {key}"
 
     [<Then>]
     member _.``card definition "(.*)" is a field spell named "(.*)"`` (key, expectedName) =
         match findDefinition key with
         | CardDefinition.Spell spell ->
-            Assert.Equal(Field, spell.SpellType)
+            Assert.Equal(SpellType.Field, spell.SpellType)
             Assert.Equal(expectedName, spell.Name)
-        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+        | CardDefinition.Monster _ | CardDefinition.Trap _ -> failwith $"Expected spell definition for key {key}"
 
     [<Then>]
     member _.``card definition "(.*)" is an equip spell named "(.*)"`` (key, expectedName) =
         match findDefinition key with
         | CardDefinition.Spell spell ->
-            Assert.Equal(Equip, spell.SpellType)
+            Assert.Equal(SpellType.Equip, spell.SpellType)
             Assert.Equal(expectedName, spell.Name)
-        | CardDefinition.Monster _ -> failwith $"Expected spell definition for key {key}"
+        | CardDefinition.Monster _ | CardDefinition.Trap _ -> failwith $"Expected spell definition for key {key}"
 
     [<Then>]
     member _.``the instantiated card is a normal spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->
             match card.info with
-            | CardInfo.Spell (name, Normal) -> Assert.Equal(expectedName, name)
+            | CardInfo.Spell (name, SpellType.Normal) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated normal spell"
         | None -> failwith "No instantiated card in context"
 
@@ -245,7 +245,7 @@ type CardsSteps() =
         match instantiatedCard with
         | Some card ->
             match card.info with
-            | CardInfo.Spell (name, Field) -> Assert.Equal(expectedName, name)
+            | CardInfo.Spell (name, SpellType.Field) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated field spell"
         | None -> failwith "No instantiated card in context"
 
@@ -254,7 +254,7 @@ type CardsSteps() =
         match instantiatedCard with
         | Some card ->
             match card.info with
-            | CardInfo.Spell (name, Equip) -> Assert.Equal(expectedName, name)
+            | CardInfo.Spell (name, SpellType.Equip) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated equip spell"
         | None -> failwith "No instantiated card in context"
 

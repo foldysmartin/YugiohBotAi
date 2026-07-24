@@ -46,7 +46,7 @@ module Spell =
         /// <returns>A new draft with the swap layer appended.</returns>
         /// <remarks>
         /// Delegates to internal spell builder implementation. Modifications are removed at turn end.
-        /// Continuous effects must return <see cref="T:YugiohBot.Duel.ActionResolution"/> cases in the <c>Resolved</c> form only; any <c>AwaitingInput</c> result is ignored by the engine.
+        /// Continuous effects must return <see cref="T:YugiohBot.Duel.ActionResolution"/> cases in the <c>Resolvable</c> form only; any <c>AwaitingInput</c> result is ignored by the engine.
         /// </remarks>
         /// <seealso cref="T:YugiohBot.Duel.Modification"/>
         /// <seealso cref="M:YugiohBot.CardEffects.Spell.Normal.build(YugiohBot.CardEffects.Spell.Normal.T)"/>

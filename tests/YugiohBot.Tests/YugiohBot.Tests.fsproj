@@ -50,6 +50,7 @@
     <EmbeddedResource Include="Features\SpellActivatedOnTurn.feature" />
     <EmbeddedResource Include="Features\MothEvolution.feature" />
     <EmbeddedResource Include="Features\CocoonOfEvolution.feature" />
+    <EmbeddedResource Include="Features\ChainAndPass.feature" />
   </ItemGroup>
 
   <ItemGroup>

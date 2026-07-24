@@ -12,11 +12,11 @@ module internal SpellCards =
             | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
             | InHand player when player = GameQueries.playerTurn state ->
                 match card.info with
-                | CardInfo.Spell (_, Normal) | CardInfo.Spell (_, Equip) ->
+                | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
                     GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
                     |> List.isEmpty
                     |> not
-                | CardInfo.Spell (_, Field) -> true
+                | CardInfo.Spell (_, SpellType.Field) -> true
                 | _ -> false
             | _ -> false
 
@@ -25,18 +25,18 @@ module internal SpellCards =
             false
         else
             match card.info with
-            | CardInfo.Spell (_, Normal) | CardInfo.Spell (_, Equip) ->
+            | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
                 GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
                 |> List.isEmpty
                 |> not
-            | CardInfo.Spell (_, Field) -> true
+            | CardInfo.Spell (_, SpellType.Field) -> true
             | _ -> false
 
     let defaultTriggerEffect (_state: GameState) (_event: GameEvent) (_card: Card) : ActionResolution =
-        ActionResolution.Resolved []
+        ActionResolution.Resolvable (fun _ -> [])
 
     let noContinuousEffect (_state: GameState) (_card: Card) : ActionResolution =
-        ActionResolution.Resolved []
+        ActionResolution.Resolvable (fun _ -> [])
 
     let private spellCard
         (spellType: SpellType)
@@ -64,11 +64,11 @@ module internal SpellCards =
         (triggerEffect: GameState -> GameEvent -> Card -> ActionResolution)
         (continuousEffect: GameState -> Card -> ActionResolution)
         : Card =
-        spellCard Normal name triggerEffect continuousEffect
+        spellCard SpellType.Normal name triggerEffect continuousEffect
 
     let fieldSpellCard
         (name: string)
         (triggerEffect: GameState -> GameEvent -> Card -> ActionResolution)
         (continuousEffect: GameState -> Card -> ActionResolution)
         : Card =
-        spellCard Field name triggerEffect continuousEffect
+        spellCard SpellType.Field name triggerEffect continuousEffect

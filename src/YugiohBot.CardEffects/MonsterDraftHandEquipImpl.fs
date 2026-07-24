@@ -31,7 +31,7 @@ module internal MonsterDraftHandEquipImpl =
         : Result<ActionResolution, GameError> =
         match action with
         | SelectTarget (Target.Card monsterCardId) when isValidEquipTarget filter activationState monsterCardId ->
-            Ok (ActionResolution.Resolved [ Equipped (card.id, monsterCardId) ])
+            Ok (ActionResolution.Resolvable (fun _ -> [ Equipped (card.id, monsterCardId) ]))
         | SelectTarget (Target.Card monsterCardId) -> Error (InvalidSelectTarget (Target.Card monsterCardId))
         | other -> Error (ActionNotAvailable other)
 
@@ -40,7 +40,7 @@ module internal MonsterDraftHandEquipImpl =
             filter state
             |> List.map (fun fieldMonster -> SelectTarget (Target.Card fieldMonster.Card.id))
 
-        ActionResolution.AwaitingInput ([], choices, continueWith state card filter)
+        ActionResolution.AwaitingInput (choices, continueWith state card filter)
 
     let private onDestroyedTrigger (state: GameState) (card: Card) : ActionResolution =
         let monstersWithMods =
@@ -48,9 +48,9 @@ module internal MonsterDraftHandEquipImpl =
             |> BuffBehaviourCore.monstersWithModificationsFrom card.id
 
         if List.isEmpty monstersWithMods then
-            ActionResolution.Resolved []
+            ActionResolution.Resolvable (fun _ -> [])
         else
-            ActionResolution.Resolved (BuffBehaviourCore.removalEventsForSource card.id monstersWithMods)
+            ActionResolution.Resolvable (fun _ -> (BuffBehaviourCore.removalEventsForSource card.id monstersWithMods))
 
     let handEquipLayer (filter: Filter) (card: Card) : Card =
         let innerTrigger = card.triggerEffect
@@ -60,7 +60,9 @@ module internal MonsterDraftHandEquipImpl =
             | Activated cardId when cardId = card.id -> activateTrigger state card filter
             | Destroyed cardId when cardId = card.id ->
                 match onDestroyedTrigger state card with
-                | ActionResolution.Resolved removalEvents ->
+                | ActionResolution.Resolvable resolve ->
+                    let removalEvents = resolve state
+
                     innerTrigger state event
                     |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                 | other -> other
@@ -91,7 +93,7 @@ module internal MonsterDraftHandEquipImpl =
     let private printedAttackDefense (card: Card) =
         match card.info with
         | CardInfo.Monster (_, attack, defense, _, _, _) -> attack, defense
-        | CardInfo.Spell _ -> 0, 0
+        | CardInfo.Spell _ | CardInfo.Trap _ -> 0, 0
 
     let private hasOriginalAttackDefenseFromSource (sourceCardId: CardId) (fieldMonster: FieldMonster) =
         fieldMonster.Modifications

@@ -39,6 +39,9 @@ type SpellType =
     | Field
     | Equip
 
+type TrapType =
+    | Normal
+
 type SpellTrapPosition =
     | FaceDown
     | FaceUp
@@ -62,6 +65,7 @@ type CardInfo =
     | Monster of
         name: string * attack: int * defense: int * level: int * monsterType: MonsterType * attribute: Attribute
     | Spell of name: string * spellType: SpellType
+    | Trap of name: string * trapType: TrapType
 
 type AttackTarget =
     | Monster of defenderCardId: CardId
@@ -110,6 +114,7 @@ type GameAction =
     | Activate of cardId: CardId
     | SpecialSummon of handCardId: CardId
     | SelectSummonPosition of position: Position
+    | Pass
 
 type GameEndReason =
     | DeckOut of Loser: PlayerId
@@ -162,7 +167,7 @@ type GameError =
     | DefenderNotFound of cardId: CardId
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
-    | NotASpell of cardId: CardId
+    | CannotActivate of cardId: CardId
     | NoEmptySpellTrapZone
     | SpellTrapZoneOccupied of zoneIndex: int
     | SpellTrapZoneEmpty of zoneIndex: int

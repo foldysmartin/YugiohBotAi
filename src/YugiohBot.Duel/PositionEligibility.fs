@@ -26,7 +26,7 @@ module internal PositionEligibility =
                 Error (PositionAlreadyChanged cardId)
             else
                 match monster.Position with
-                | FaceDownDefense -> Ok (ActionResolution.Resolved [ FlipSummoned cardId ])
+                | FaceDownDefense -> Ok (ActionResolution.Resolvable (fun _ -> [ FlipSummoned cardId ]))
                 | _ -> Error (InvalidPositionForFlip cardId)
 
     let validateChangePosition (state: GameState) (cardId: CardId) : Result<ActionResolution, GameError> =
@@ -39,7 +39,7 @@ module internal PositionEligibility =
                 Error (PositionAlreadyChanged cardId)
             else
                 match monster.Position with
-                | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolved [ ChangedPosition cardId ])
+                | FaceUpAttack | FaceUpDefense -> Ok (ActionResolution.Resolvable (fun _ -> [ ChangedPosition cardId ]))
                 | FaceDownDefense -> Error (InvalidPositionForChange cardId)
 
     let canFlipSummon (state: GameState) (cardId: CardId) : bool =

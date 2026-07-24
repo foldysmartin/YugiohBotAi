@@ -9,10 +9,10 @@ module internal SpellDraftNormalImpl =
             match event with
             | Activated cardId when cardId = card.id ->
                 Some (
-                    ActionResolution.Resolved [
+                    ActionResolution.Resolvable (fun _ -> [
                         LifePointsGained (state.ActivePlayer, amount)
                         Destroyed card.id
-                    ]
+                    ])
                 )
             | _ -> None) card
 
@@ -21,10 +21,10 @@ module internal SpellDraftNormalImpl =
             match action with
             | SelectTarget (Target.Player player) ->
                 Ok (
-                    ActionResolution.Resolved [
+                    ActionResolution.Resolvable (fun _ -> [
                         LifePointsGained (player, amount)
                         Destroyed card.id
-                    ]
+                    ])
                 )
             | other -> Error (ActionNotAvailable other)
 
@@ -33,7 +33,6 @@ module internal SpellDraftNormalImpl =
             | Activated cardId when cardId = card.id ->
                 Some (
                     ActionResolution.AwaitingInput (
-                        [],
                         [ SelectTarget (Target.Player Player1); SelectTarget (Target.Player Player2) ],
                         continueWith
                     )
@@ -53,7 +52,7 @@ module internal SpellDraftNormalImpl =
                             |> List.map (fun fieldMonster ->
                                 ModificationApplied (fieldMonster.Card.id, SwapAttackAndDefense card.id))
 
-                        ActionResolution.Resolved (swapEvents @ [ Destroyed card.id ])
+                        ActionResolution.Resolvable (fun _ -> (swapEvents @ [ Destroyed card.id ]))
                     | TurnEnded ->
                         let removalEvents =
                             BuffBehaviourCore.allMonstersOnField state

@@ -15,6 +15,8 @@ type CardDefinition =
            Attribute: Attribute |}
     /// <summary>Spell card definition with printed name and spell type.</summary>
     | Spell of {| Key: string; Name: string; SpellType: SpellType |}
+    /// <summary>Trap card definition with printed name and trap type.</summary>
+    | Trap of {| Key: string; Name: string; TrapType: TrapType |}
 
 /// <summary>Deck validation failure reported when building a deck.</summary>
 type DeckError =

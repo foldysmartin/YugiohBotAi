@@ -39,6 +39,7 @@ module internal FiltersImpl =
         match card.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) -> name
+        | CardInfo.Trap (name, _) -> name
 
     let private byCardId (monsters: FieldMonster list) =
         monsters |> List.map (fun fieldMonster -> fieldMonster.Card.id) |> Set.ofList

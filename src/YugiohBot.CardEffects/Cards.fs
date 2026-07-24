@@ -15,7 +15,7 @@ module internal Cards =
                 canActivate = fun _ -> false
                 canSpecialSummon = fun _ -> false
                 specialSummonTributes = fun _ -> []
-                triggerEffect = fun _ _ -> ActionResolution.Resolved []
-                continuousEffect = fun _ -> ActionResolution.Resolved []
+                triggerEffect = fun _ _ -> ActionResolution.Resolvable (fun _ -> [])
+                continuousEffect = fun _ -> ActionResolution.Resolvable (fun _ -> [])
             }
         )

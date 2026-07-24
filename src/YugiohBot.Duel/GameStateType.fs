@@ -8,20 +8,18 @@ type CardLocation =
     | NotFound
 
 and [<NoEquality; NoComparison>] ActionResolution =
-    | Resolved of events: Events
+    | Resolvable of resolve: (GameState -> Events)
     | AwaitingInput of
-        events: Events *
         choices: GameAction list *
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
-and [<NoEquality; NoComparison>] PendingResolution = {
-    sourceCardId: CardId
-    choices: GameAction list
-    continueWith: GameAction -> Result<ActionResolution, GameError>
-}
+and [<NoEquality; NoComparison>] PendingResolution =
+    | CardInput of
+        sourceCardId: CardId *
+        choices: GameAction list *
+        continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
-[<NoEquality; NoComparison>]
-type Card = {
+and [<NoEquality; NoComparison>] Card = {
     id: CardId
     info: CardInfo
 
@@ -77,5 +75,6 @@ and [<NoEquality; NoComparison>] GameState = {
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
+    Chain: CardId list
     AdditionalVisibility: AdditionalVisibility option
 }

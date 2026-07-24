@@ -42,9 +42,9 @@ module internal EquipBaseImpl =
             match action with
             | SelectTarget (Target.Card monsterCardId) when isValidTarget monsterCardId ->
                 Ok (
-                    ActionResolution.Resolved [
+                    ActionResolution.Resolvable (fun _ -> [
                         Equipped (card.id, monsterCardId)
-                    ]
+                    ])
                 )
             | SelectTarget (Target.Card monsterCardId) -> Error (InvalidSelectTarget (Target.Card monsterCardId))
             | other -> Error (ActionNotAvailable other)
@@ -55,7 +55,6 @@ module internal EquipBaseImpl =
                 |> List.map (fun fieldMonster -> SelectTarget (Target.Card fieldMonster.Card.id))
 
             ActionResolution.AwaitingInput (
-                [],
                 choices,
                 continueWith state card
             )
@@ -66,14 +65,14 @@ module internal EquipBaseImpl =
                 |> BuffBehaviourCore.monstersWithModificationsFrom card.id
 
             if List.isEmpty monstersWithEquipMods then
-                ActionResolution.Resolved []
+                ActionResolution.Resolvable (fun _ -> [])
             else
-                ActionResolution.Resolved (
+                ActionResolution.Resolvable (fun _ -> (
                     BuffBehaviourCore.removalEventsForSource card.id monstersWithEquipMods
-                )
+                ))
 
         let equipContinuousEffect (state: GameState) (card: Card) : ActionResolution =
-            ActionResolution.Resolved []
+            ActionResolution.Resolvable (fun _ -> [])
 
         let equipTriggerEffect (state: GameState) (event: GameEvent) (card: Card) : ActionResolution =
             match event with
@@ -82,20 +81,20 @@ module internal EquipBaseImpl =
             | Destroyed monsterCardId ->
                 match GameQueries.equippedTo state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                    ActionResolution.Resolved [
+                    ActionResolution.Resolvable (fun _ -> [
                         ModificationRemoved (monsterCardId, card.id)
                         Destroyed card.id
-                    ]
-                | _ -> ActionResolution.Resolved []
+                    ])
+                | _ -> ActionResolution.Resolvable (fun _ -> [])
             | Tributed monsterCardId ->
                 match GameQueries.equippedTo state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                    ActionResolution.Resolved [
+                    ActionResolution.Resolvable (fun _ -> [
                         ModificationRemoved (monsterCardId, card.id)
                         Destroyed card.id
-                    ]
-                | _ -> ActionResolution.Resolved []
-            | _ -> ActionResolution.Resolved []
+                    ])
+                | _ -> ActionResolution.Resolvable (fun _ -> [])
+            | _ -> ActionResolution.Resolvable (fun _ -> [])
 
         CardSelfRef.build (fun self ->
             {

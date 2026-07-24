@@ -34,18 +34,17 @@ module internal TargetSelectionEffects =
         (state: GameState)
         : Result<ActionResolution, GameError> =
         match opponentMonsterTargetActions state with
-        | [] -> Ok (ActionResolution.Resolved [])
+        | [] -> Ok (ActionResolution.Resolvable (fun _ -> []))
         | choices ->
             Ok (
                 ActionResolution.AwaitingInput (
-                    [],
                     choices,
                     fun action -> continueSelectOpponentMonster state resolveTarget action
                 )
             )
 
     let returnOpponentMonsterToHand (state: GameState) : Result<ActionResolution, GameError> =
-        selectOpponentMonster (fun targetId -> ActionResolution.Resolved [ ReturnedToHand targetId ]) state
+        selectOpponentMonster (fun targetId -> ActionResolution.Resolvable (fun _ -> [ ReturnedToHand targetId ])) state
 
     let destroyOpponentMonster (state: GameState) : Result<ActionResolution, GameError> =
-        selectOpponentMonster (fun targetId -> ActionResolution.Resolved [ Destroyed targetId ]) state
+        selectOpponentMonster (fun targetId -> ActionResolution.Resolvable (fun _ -> [ Destroyed targetId ])) state

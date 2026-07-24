@@ -7,9 +7,9 @@ module internal TriggerComposition =
     let resultToResolution (result: Result<ActionResolution, GameError>) : ActionResolution =
         match result with
         | Ok resolution -> resolution
-        | Error _ -> ActionResolution.Resolved []
+        | Error _ -> ActionResolution.Resolvable (fun _ -> [])
 
-    // Outer layer runs first; empty Resolved [] falls through to the inner trigger.
+    // Outer layer runs first; empty Resolvable [] falls through to the inner trigger.
     let wrapTrigger (outer: GameState -> GameEvent -> ActionResolution option) (card: Card) : Card =
         let inner = card.triggerEffect
 
@@ -18,6 +18,8 @@ module internal TriggerComposition =
                 fun state event ->
                     match outer state event with
                     | Some (ActionResolution.AwaitingInput _) as awaiting -> awaiting.Value
-                    | Some (ActionResolution.Resolved []) -> inner state event
-                    | Some resolution -> resolution
+                    | Some (ActionResolution.Resolvable resolve) ->
+                        match resolve state with
+                        | [] -> inner state event
+                        | events -> ActionResolution.Resolvable (fun _ -> events)
                     | None -> inner state event }

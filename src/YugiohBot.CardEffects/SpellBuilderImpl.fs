@@ -14,30 +14,30 @@ module internal SpellBuilderImpl =
     let field name : Draft =
         {
             name = name
-            spellType = Field
+            spellType = SpellType.Field
             applyBehaviours = []
         }
 
     let equip name : Draft =
         {
             name = name
-            spellType = Equip
+            spellType = SpellType.Equip
             applyBehaviours = []
         }
 
     let normal name : Draft =
         {
             name = name
-            spellType = Normal
+            spellType = SpellType.Normal
             applyBehaviours = []
         }
 
     let buff (filter: Filter) (buff: Buff) (draft: Draft) : Draft =
         let layer =
             match draft.spellType with
-            | Field -> SpellDraftBuffImpl.fieldBuffLayer filter buff
-            | Equip -> SpellDraftBuffImpl.equipBuffLayer filter buff
-            | Normal -> failwith "internal invariant: buff layer applies only to field and equip spells"
+            | SpellType.Field -> SpellDraftBuffImpl.fieldBuffLayer filter buff
+            | SpellType.Equip -> SpellDraftBuffImpl.equipBuffLayer filter buff
+            | SpellType.Normal -> failwith "internal invariant: buff layer applies only to field and equip spells"
 
         { draft with applyBehaviours = draft.applyBehaviours @ [ layer ] }
 

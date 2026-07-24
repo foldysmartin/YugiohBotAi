@@ -75,8 +75,8 @@ type GameSteps() =
 
     let rec completeLeftmostSpellTrapZoneSelection (gameState: GameState) =
         match gameState.PendingResolution with
-        | Some pending ->
-            match leftmostSpellTrapZoneIndex pending.choices with
+        | Some (CardInput (_, choices, _)) ->
+            match leftmostSpellTrapZoneIndex choices with
             | Some zoneIndex ->
                 match Duel.apply gameState (SelectTarget (Target.SpellTrapZone zoneIndex)) with
                 | Ok next -> completeLeftmostSpellTrapZoneSelection next
@@ -1623,6 +1623,14 @@ type GameSteps() =
         Assert.Contains(enterMainPhase2, Duel.actions (requireState ()))
 
     [<Then>]
+    member _.``the chain is empty`` () =
+        Assert.Equal<CardId list>([], (requireState ()).Chain)
+
+    [<Then>]
+    member _.``available actions do not include Pass`` () =
+        Assert.DoesNotContain(Pass, Duel.actions (requireState ()))
+
+    [<Then>]
     member _.``EnterBattlePhase is not available`` () =
         Assert.DoesNotContain(enterBattlePhase, Duel.actions (requireState ()))
 
@@ -2539,7 +2547,7 @@ type GameSteps() =
         | card :: _ ->
             match card.info with
             | CardInfo.Monster (cardName, _, _, _, _, _) -> Assert.Equal(name, cardName)
-            | CardInfo.Spell (cardName, _) -> Assert.Equal(name, cardName)
+            | CardInfo.Spell (cardName, _) | CardInfo.Trap (cardName, _) -> Assert.Equal(name, cardName)
         | [] -> failwith $"Expected graveyard top for {player}, got empty graveyard"
 
     [<Then>]

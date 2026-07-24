@@ -44,6 +44,11 @@ type SpellType =
     | Field
     | Equip
 
+/// <summary>Trap card category.</summary>
+type TrapType =
+    /// <summary>Normal trap (spell speed 2).</summary>
+    | Normal
+
 /// <summary>Face-up or face-down state of a spell or trap on the field.</summary>
 type SpellTrapPosition =
     | FaceDown
@@ -71,11 +76,12 @@ type Modification =
     /// </summary>
     | OriginalAttackDefense of attack: int * defense: int * sourceCard: CardId
 
-/// <summary>Printed card data for monsters and spells.</summary>
+/// <summary>Printed card data for monsters, spells, and traps.</summary>
 type CardInfo =
     | Monster of
         name: string * attack: int * defense: int * level: int * monsterType: MonsterType * attribute: Attribute
     | Spell of name: string * spellType: SpellType
+    | Trap of name: string * trapType: TrapType
 
 /// <summary>Attack declaration target: a defending monster or a direct attack.</summary>
 type AttackTarget =
@@ -153,6 +159,11 @@ type GameAction =
     | SpecialSummon of handCardId: CardId
     /// <summary>Choose face-up attack or face-up defense during a special summon chain.</summary>
     | SelectSummonPosition of position: Position
+    /// <summary>
+    /// Decline to activate a fast effect during a response window.
+    /// Not legal while idle; rejected with <see cref="F:YugiohBot.Duel.GameError.ActionNotAvailable"/>.
+    /// </summary>
+    | Pass
 
 /// <summary>Reason the duel ended.</summary>
 type GameEndReason =
@@ -242,7 +253,9 @@ type GameError =
     | DefenderNotFound of cardId: CardId
     | CannotAttackOwnMonster of cardId: CardId
     | CardNotOnField of cardId: CardId
-    | NotASpell of cardId: CardId
+    /// <summary>The card cannot be activated in the current state.</summary>
+    /// <param name="cardId">The card that was illegally activated.</param>
+    | CannotActivate of cardId: CardId
     | NoEmptySpellTrapZone
     | SpellTrapZoneOccupied of zoneIndex: int
     | SpellTrapZoneEmpty of zoneIndex: int

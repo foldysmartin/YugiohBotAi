@@ -102,6 +102,7 @@ let buildMainPhase1State
         LifePoints = defaultLifePoints
         GameOver = None
         PendingResolution = None
+        Chain = []
         AdditionalVisibility = None
     }
 
@@ -136,7 +137,7 @@ let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Ca
     |> List.find (fun card ->
         match card.info with
         | CardInfo.Monster (cardName, _, _, _, _, _) -> cardName = name
-        | CardInfo.Spell (cardName, _) -> cardName = name)
+        | CardInfo.Spell (cardName, _) | CardInfo.Trap (cardName, _) -> cardName = name)
 
 let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
     let card = vanillaMonster name 100 100 1 Warrior Earth
@@ -322,6 +323,8 @@ let private withDisplayName (displayName: string) (card: Card) : Card =
         { card with info = CardInfo.Monster (displayName, attack, defense, level, monsterType, attribute) }
     | CardInfo.Spell (_, spellType) ->
         { card with info = CardInfo.Spell (displayName, spellType) }
+    | CardInfo.Trap (_, trapType) ->
+        { card with info = CardInfo.Trap (displayName, trapType) }
 
 let catalogCard (key: string) (displayName: string) : Card =
     catalogDefinition key |> Cards.instantiate |> withDisplayName displayName
@@ -1037,7 +1040,7 @@ let countSetMonsterActions (state: GameState) =
             |> Option.exists (fun card ->
                 match card.info with
                 | CardInfo.Monster _ -> true
-                | CardInfo.Spell _ -> false)
+                | CardInfo.Spell _ | CardInfo.Trap _ -> false)
         | _ -> false)
     |> List.length
 
@@ -1054,7 +1057,7 @@ let mutable randomDeckForTests: Card list = []
 let cardName (card: Card) =
     match card.info with
     | CardInfo.Monster (name, _, _, _, _, _) -> name
-    | CardInfo.Spell (name, _) -> name
+    | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
 let parseQuotedCardNames (spec: string) : string list =
     if System.String.IsNullOrWhiteSpace spec then
@@ -1129,7 +1132,7 @@ let placeBigEyeMonsterWithStats
         if monster.Attack <> attack || monster.Defense <> defense then
             failwith
                 $"Big Eye catalog stats are {monster.Attack}/{monster.Defense}, got {attack}/{defense}"
-    | CardDefinition.Spell _ -> failwith "Expected Big Eye monster definition"
+    | CardDefinition.Spell _ | CardDefinition.Trap _ -> failwith "Expected Big Eye monster definition"
 
     placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
 
@@ -1227,7 +1230,7 @@ let battleResolvingCardId (state: GameState) : CardId option =
 
 let currentResolvingCardId (state: GameState) : CardId option =
     match state.PendingResolution with
-    | Some pending -> Some pending.sourceCardId
+    | Some (CardInput (sourceCardId, _, _)) -> Some sourceCardId
     | None -> battleResolvingCardId state
 
 let buildMainPhaseGame
@@ -1278,7 +1281,7 @@ let buildDeckFeaturing (featuredKey: string) : Card list * Card =
             |> List.find (fun card ->
                 match card.info with
                 | CardInfo.Monster (name, _, _, _, _, _) -> name = featuredName
-                | CardInfo.Spell (name, _) -> name = featuredName)
+                | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name = featuredName)
 
         (deck, featuredCard)
     | Error error -> failwith $"buildDeckFeaturing failed: {error}"
@@ -1326,5 +1329,6 @@ let buildGameOverState (winner: PlayerId) : GameState =
         LifePoints = defaultLifePoints
         GameOver = Some (winner, DeckOut loser)
         PendingResolution = None
+        Chain = []
         AdditionalVisibility = None
     }

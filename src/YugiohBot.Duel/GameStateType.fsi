@@ -10,23 +10,29 @@ type CardLocation =
 
 /// <summary>Outcome of applying a card action or resolving an effect chain.</summary>
 and [<NoEquality; NoComparison>] ActionResolution =
-    | Resolved of events: Events
+    /// <summary>
+    /// Effect body that produces events when applied to a <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// The engine invokes <c>resolve</c> immediately when no response window is open.
+    /// </summary>
+    | Resolvable of resolve: (GameState -> Events)
+    /// <summary>
+    /// Pause for a player choice; events that must occur before this pause are applied via
+    /// <see cref="F:YugiohBot.Duel.ActionResolution.Resolvable"/> first.
+    /// </summary>
     | AwaitingInput of
-        events: Events *
         choices: GameAction list *
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
 /// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.GameAction"/> choice.</summary>
-and [<NoEquality; NoComparison>] PendingResolution = {
-    /// <summary>Card that opened the pending input chain (effect owner).</summary>
-    sourceCardId: CardId
-    choices: GameAction list
-    continueWith: GameAction -> Result<ActionResolution, GameError>
-}
+and [<NoEquality; NoComparison>] PendingResolution =
+    /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
+    | CardInput of
+        sourceCardId: CardId *
+        choices: GameAction list *
+        continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
 /// <summary>Card behaviour bundle: identity, printed info, eligibility, and effect hooks.</summary>
-[<NoEquality; NoComparison>]
-type Card = {
+and [<NoEquality; NoComparison>] Card = {
     id: CardId
     info: CardInfo
 
@@ -81,7 +87,7 @@ type Card = {
 
     /// <summary>
     /// Ongoing buff reconciliation pass.
-    /// Must return <see cref="F:YugiohBot.Duel.ActionResolution.Resolved"/> only;
+    /// Must return <see cref="F:YugiohBot.Duel.ActionResolution.Resolvable"/> only;
     /// <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> is ignored during the continuous pass.
     /// </summary>
     /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing continuous effect outcomes.</returns>
@@ -142,5 +148,10 @@ and [<NoEquality; NoComparison>] GameState = {
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
+    /// <summary>
+    /// Activation order of unresolved chain links; index 0 is Chain Link 1.
+    /// Empty when no activations are pending resolution.
+    /// </summary>
+    Chain: CardId list
     AdditionalVisibility: AdditionalVisibility option
 }
