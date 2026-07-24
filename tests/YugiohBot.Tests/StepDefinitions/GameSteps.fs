@@ -58,6 +58,15 @@ type GameSteps() =
             applyError <- None
         | Error e -> failwith $"Expected Ok from {action}, got Error {e}"
 
+    let applyActionExpectOkPassingWindows (action: GameAction) =
+        let current = requireState ()
+
+        match Duel.apply current action with
+        | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from {action}, got Error {e}"
+
     let applyActionExpectError (action: GameAction) =
         let current = requireState ()
 
@@ -83,9 +92,19 @@ type GameSteps() =
                 | Error e ->
                     failwith $"Expected Ok from SelectTarget spell/trap zone {zoneIndex}, got Error {e}"
             | None -> gameState
+        | Some (FastActionWindow _)
         | None -> gameState
 
     let applyActivateFromHandCompletingZone (cardId: CardId) =
+        let current = requireState ()
+
+        match Duel.apply current (Activate cardId) with
+        | Error e -> failwith $"Expected Ok from Activate, got Error {e}"
+        | Ok afterActivate ->
+            state <- Some (afterActivate |> completeLeftmostSpellTrapZoneSelection |> passThroughFastActionWindows)
+            applyError <- None
+
+    let applyActivateFromHandCompletingZoneWithoutResolving (cardId: CardId) =
         let current = requireState ()
 
         match Duel.apply current (Activate cardId) with
@@ -805,7 +824,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player equips to "(.*)"`` (monsterName) =
         let monsterCardId = lookupCardId monsterName
-        applyActionExpectOk (SelectTarget (Target.Card monsterCardId))
+        applyActionExpectOkPassingWindows (SelectTarget (Target.Card monsterCardId))
 
     [<Then>]
     member _.``"(.*)" is equipped to "(.*)"`` (equipName, monsterName) =
@@ -1627,8 +1646,36 @@ type GameSteps() =
         Assert.Equal<CardId list>([], (requireState ()).Chain)
 
     [<Then>]
+    member _.``the chain is not empty`` () =
+        Assert.NotEmpty((requireState ()).Chain)
+
+    [<Then>]
     member _.``available actions do not include Pass`` () =
         Assert.DoesNotContain(Pass, Duel.actions (requireState ()))
+
+    [<Then>]
+    member _.``available actions include Pass`` () =
+        Assert.Contains(Pass, Duel.actions (requireState ()))
+
+    [<Then>]
+    member _.``a fast-action window is open`` () =
+        match (requireState ()).PendingResolution with
+        | Some (FastActionWindow _) -> ()
+        | other -> failwith $"Expected FastActionWindow, got {other}"
+
+    [<When>]
+    member _.``the active player passes`` () =
+        applyActionExpectOk Pass
+
+    [<When>]
+    member _.``the active player attempts to pass`` () =
+        applyActionExpectError Pass
+
+    [<When>]
+    member _.``the active player activates "(.*)" from hand without resolving the chain`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyActivateFromHandCompletingZoneWithoutResolving card.id
 
     [<Then>]
     member _.``EnterBattlePhase is not available`` () =
@@ -1807,7 +1854,7 @@ type GameSteps() =
     member _.``the active player activates "(.*)" from set zone`` (name) =
         let current = requireState ()
         let card = findCardByName current name
-        applyActionExpectOk (Activate card.id)
+        applyActionExpectOkPassingWindows (Activate card.id)
 
     [<When>]
     member _.``the active player activates "(.*)" from hand`` (name) =
@@ -1951,7 +1998,7 @@ type GameSteps() =
 
         match Duel.apply afterSet (Activate card.id) with
         | Ok next ->
-            state <- Some next
+            state <- Some (passThroughFastActionWindows next)
             applyError <- None
         | Error e -> failwith $"Expected Ok from activating Wasteland, got Error {e}"
 
@@ -2062,7 +2109,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player selects player (.*)`` (playerName) =
         let player = parsePlayer playerName
-        applyActionExpectOk (SelectTarget (Target.Player player))
+        applyActionExpectOkPassingWindows (SelectTarget (Target.Player player))
 
     [<Then>]
     member _.``pending player selection is required`` () =
@@ -2478,6 +2525,12 @@ type GameSteps() =
         match applyError with
         | Some (ActionNotAvailable (Activate _)) -> ()
         | _ -> failwith $"Expected ActionNotAvailable Activate, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with ActionNotAvailable Pass`` () =
+        match applyError with
+        | Some (ActionNotAvailable Pass) -> ()
+        | _ -> failwith $"Expected ActionNotAvailable Pass, got {applyError}"
 
     [<Then>]
     member _.``the action fails with BattlePhaseNotAllowedOnTurnOne`` () =

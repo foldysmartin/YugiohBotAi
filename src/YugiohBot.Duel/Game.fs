@@ -712,12 +712,21 @@ module internal Game =
             { stateWithOwner with
                 PendingResolution = Some (CardInput (sourceCardId, choices, continueWith)) }
 
+        and private isActivatedSubject (event: GameEvent) (cardId: CardId) =
+            match event with
+            | Activated activatedId when activatedId = cardId -> true
+            | _ -> false
+
         and private processTriggerResolution
             (sourceCardId: CardId)
+            (event: GameEvent)
             (state: GameState)
             (resolution: ActionResolution)
             : TriggerPassResult option =
             match resolution with
+            | ActionResolution.Resolvable resolve when isActivatedSubject event sourceCardId ->
+                let stateWithLink = ChainController.registerActivation state sourceCardId resolve
+                Some (TriggerComplete stateWithLink)
             | ActionResolution.Resolvable resolve ->
                 match resolve state with
                 | [] -> None
@@ -744,15 +753,26 @@ module internal Game =
                 | card :: rest ->
                     let resolution = invokeTrigger card currentState event
 
-                    match processTriggerResolution card.id currentState resolution with
+                    match processTriggerResolution card.id event currentState resolution with
                         | None -> loop rest currentState
                         | Some (TriggerPaused pausedState) -> TriggerPaused pausedState
                         | Some (TriggerComplete stateAfterEvents) -> loop rest stateAfterEvents
 
             loop cards state
 
+        and private finishDeclaredChain (state: GameState) : GameState =
+            if state.Chain <> [] && state.PendingResolution.IsNone then
+                ChainController.afterChainLinkDeclared state
+            else
+                state
+
         and private runTriggerEffects (state: GameState) (event: GameEvent) : TriggerPassResult =
-            runTriggerEffectsForCards state event (collectTriggerCards state)
+            match runTriggerEffectsForCards state event (collectTriggerCards state) with
+            | TriggerPaused paused -> TriggerPaused paused
+            | TriggerComplete completed ->
+                match event with
+                | Activated _ -> TriggerComplete (finishDeclaredChain completed)
+                | _ -> TriggerComplete completed
 
         and private runContinuousEffects (state: GameState) : GameState =
             collectContinuousCards state
@@ -776,7 +796,7 @@ module internal Game =
                 let stateForEffect = withEffectOwnerActivePlayer state cardId
                 let resolution = monster.Card.triggerEffect stateForEffect (Flipped cardId)
 
-                match processTriggerResolution cardId stateForEffect resolution with
+                match processTriggerResolution cardId (Flipped cardId) stateForEffect resolution with
                     | None -> state, false
                     | Some (TriggerPaused pausedState) -> pausedState, true
                     | Some (TriggerComplete stateAfterEvents) -> stateAfterEvents, false
@@ -1190,11 +1210,22 @@ module internal Game =
                     PendingResolution = Some (CardInput (sourceCardId, choices, continueWith)) }
             | ActionResolution.Resolvable resolve ->
                 let stateAfterContinue = { state with PendingResolution = None }
-                let events = resolve stateAfterContinue
 
-                match foldEvents stateAfterContinue events |> tryResumeBattleDamage with
-                | stateAfterEvents when stateAfterEvents.PendingResolution.IsSome -> stateAfterEvents
-                | stateAfterEvents -> { stateAfterEvents with PendingResolution = None })
+                if ChainController.isFaceUpSpellOrTrap stateAfterContinue sourceCardId then
+                    let registered =
+                        ChainController.registerActivation stateAfterContinue sourceCardId resolve
+
+                    let afterDeclare = ChainController.afterChainLinkDeclared registered
+
+                    match tryResumeBattleDamage afterDeclare with
+                    | stateAfter when stateAfter.PendingResolution.IsSome -> stateAfter
+                    | stateAfter -> stateAfter
+                else
+                    let events = resolve stateAfterContinue
+
+                    match foldEvents stateAfterContinue events |> tryResumeBattleDamage with
+                    | stateAfterEvents when stateAfterEvents.PendingResolution.IsSome -> stateAfterEvents
+                    | stateAfterEvents -> { stateAfterEvents with PendingResolution = None })
 
     let private resolveAttack
         (state: GameState)
@@ -1304,6 +1335,7 @@ module internal Game =
         | None ->
             match state.PendingResolution with
             | Some (CardInput (_, choices, _)) -> choices
+            | Some (FastActionWindow (choices, _)) -> choices
             | None ->
                 match state.Phase with
                 | MainPhase1 ->
@@ -1315,6 +1347,41 @@ module internal Game =
                 | BattlePhase BattleStep.Battle -> battlePhaseActions state
                 | BattlePhase _ -> []
                 | DrawPhase | StandbyPhase | EndPhase -> []
+
+    let private applyActivate (state: GameState) (cardId: CardId) : Result<GameState, GameError> =
+        match GameQueriesImpl.findCardLocation state cardId with
+        | InHand player when player = state.PlayerTurn ->
+            let zones = state.Zones.[player]
+
+            match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
+            | None -> Error (CardNotInHand cardId)
+            | Some handCard ->
+                if not (handCard.canActivate state) then
+                    Error (CannotActivate cardId)
+                else
+                    match spellTypeOf handCard with
+                    | Some SpellType.Field ->
+                        resolveActivateFieldSpellFromHand state handCard.id
+                        |> handleCardApplyResult handCard.id state
+                    | Some SpellType.Normal | Some SpellType.Equip | None ->
+                        let emptyZones = emptySpellTrapZoneIndices zones
+
+                        resolveActivateFromHandIntoSpellTrapZone handCard.id emptyZones
+                        |> handleCardApplyResult handCard.id state
+        | OnField (player, zone) ->
+            match findCardOnField state cardId with
+            | None -> Error (CardNotOnField cardId)
+            | Some fieldCard ->
+                if not (fieldCard.canActivate state) then
+                    Error (CannotActivate cardId)
+                else
+                    match activateFromFieldEvents state fieldCard player zone with
+                    | Error error -> Error error
+                    | Ok events ->
+                        ChainController.resetPassStreak ()
+                        handleCardApplyResult fieldCard.id state (Ok (ActionResolution.Resolvable (fun _ -> events)))
+        | InHand _ -> Error (CardNotOnField cardId)
+        | _ -> Error (CardNotOnField cardId)
 
     let apply (state: GameState) (action: GameAction) : Result<GameState, GameError> =
         if state.GameOver.IsSome then
@@ -1329,6 +1396,16 @@ module internal Game =
                 else
                     continueWith action
                     |> handleCardApplyResult sourceCardId state
+            | Some (FastActionWindow (choices, _)) ->
+                if not (List.contains action choices) then
+                    Error (ActionNotAvailable action)
+                else
+                    match action with
+                    | Pass -> Ok (ChainController.handlePass foldEvents state)
+                    | Activate cardId ->
+                        ChainController.resetPassStreak ()
+                        applyActivate state cardId
+                    | _ -> Error (ActionNotAvailable action)
             | None ->
                 match action with
                 | NormalSummon handCardId ->
@@ -1443,38 +1520,7 @@ module internal Game =
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
                     else
-                        match GameQueriesImpl.findCardLocation state cardId with
-                        | InHand player when player = state.PlayerTurn ->
-                            let zones = state.Zones.[player]
-
-                            match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
-                            | None -> Error (CardNotInHand cardId)
-                            | Some handCard ->
-                                if not (handCard.canActivate state) then
-                                    Error (CannotActivate cardId)
-                                else
-                                    match spellTypeOf handCard with
-                                    | Some SpellType.Field ->
-                                        resolveActivateFieldSpellFromHand state handCard.id
-                                        |> handleCardApplyResult handCard.id state
-                                    | Some SpellType.Normal | Some SpellType.Equip | None ->
-                                        let emptyZones = emptySpellTrapZoneIndices zones
-
-                                        resolveActivateFromHandIntoSpellTrapZone handCard.id emptyZones
-                                        |> handleCardApplyResult handCard.id state
-                        | OnField (player, zone) ->
-                            match findCardOnField state cardId with
-                            | None -> Error (CardNotOnField cardId)
-                            | Some fieldCard ->
-                                if not (fieldCard.canActivate state) then
-                                    Error (CannotActivate cardId)
-                                else
-                                    match activateFromFieldEvents state fieldCard player zone with
-                                    | Error error -> Error error
-                                    | Ok events ->
-                                        handleCardApplyResult fieldCard.id state (Ok (ActionResolution.Resolvable (fun _ -> events)))
-                        | InHand _ -> Error (CardNotOnField cardId)
-                        | _ -> Error (CardNotOnField cardId)
+                        applyActivate state cardId
                 | SpecialSummon handCardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)

@@ -5,20 +5,27 @@ module internal SpellCards =
     open YugiohBot.Duel
 
     let private canActivateSpell (card: Card) (state: GameState) =
-        if not (GameQueries.isMainPhase state) then
-            false
-        else
-            match GameQueries.findCardLocation state card.id with
-            | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
-            | InHand player when player = GameQueries.playerTurn state ->
-                match card.info with
-                | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
-                    GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
-                    |> List.isEmpty
-                    |> not
-                | CardInfo.Spell (_, SpellType.Field) -> true
+        // Spell Speed 1: cannot extend a chain or activate inside a fast-action window.
+        match state.PendingResolution with
+        | Some (FastActionWindow _) -> false
+        | Some (CardInput _)
+        | None ->
+            if not (List.isEmpty state.Chain) then
+                false
+            elif not (GameQueries.isMainPhase state) then
+                false
+            else
+                match GameQueries.findCardLocation state card.id with
+                | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
+                | InHand player when player = GameQueries.playerTurn state ->
+                    match card.info with
+                    | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
+                        GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+                        |> List.isEmpty
+                        |> not
+                    | CardInfo.Spell (_, SpellType.Field) -> true
+                    | _ -> false
                 | _ -> false
-            | _ -> false
 
     let private canSetSpell (card: Card) (state: GameState) =
         if not (GameQueries.isMainPhase state) then

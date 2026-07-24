@@ -946,6 +946,19 @@ let hasSelectSpellTrapZoneChoice (state: GameState) (zoneIndex: int) =
 let pendingResolutionHasChoices (state: GameState) =
     state.PendingResolution.IsSome
 
+/// <summary>Apply Pass until no FastActionWindow remains (leaves CardInput targeting alone).</summary>
+let passThroughFastActionWindows (state: GameState) : GameState =
+    let rec loop (current: GameState) =
+        match current.PendingResolution with
+        | Some (FastActionWindow _) ->
+            match Duel.apply current Pass with
+            | Ok next -> loop next
+            | Error e -> failwith $"Expected Ok from Pass during fast-action window, got Error {e}"
+        | Some (CardInput _)
+        | None -> current
+
+    loop state
+
 let spellTrapZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : SpellTrapPosition option =
     spellTrapZoneAt state player zoneIndex |> Option.map (fun spellTrap -> spellTrap.Position)
 
@@ -1231,6 +1244,7 @@ let battleResolvingCardId (state: GameState) : CardId option =
 let currentResolvingCardId (state: GameState) : CardId option =
     match state.PendingResolution with
     | Some (CardInput (sourceCardId, _, _)) -> Some sourceCardId
+    | Some (FastActionWindow _)
     | None -> battleResolvingCardId state
 
 let buildMainPhaseGame

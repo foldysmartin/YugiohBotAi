@@ -51,6 +51,7 @@
     <EmbeddedResource Include="Features\MothEvolution.feature" />
     <EmbeddedResource Include="Features\CocoonOfEvolution.feature" />
     <EmbeddedResource Include="Features\ChainAndPass.feature" />
+    <EmbeddedResource Include="Features\ChainPriority.feature" />
   </ItemGroup>
 
   <ItemGroup>

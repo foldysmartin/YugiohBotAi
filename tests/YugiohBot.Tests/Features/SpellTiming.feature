@@ -36,8 +36,14 @@ Scenario: Activate in Main Phase 1 succeeds
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player has spell "BlueMedicine" in hand
-    When the active player activates "BlueMedicine" from hand
+    When the active player activates "BlueMedicine" from hand without resolving the chain
+    Then a fast-action window is open
+    And the active player is player 2
+    And available actions include Pass
+    When the active player passes
+    And the active player passes
     Then player 1 has 8400 life points
+    And the chain is empty
 
 Scenario: Activate in Battle Phase fails
     Given player 1 has a deck of 10 cards

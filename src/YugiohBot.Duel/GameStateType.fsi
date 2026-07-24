@@ -12,7 +12,8 @@ type CardLocation =
 and [<NoEquality; NoComparison>] ActionResolution =
     /// <summary>
     /// Effect body that produces events when applied to a <see cref="T:YugiohBot.Duel.GameState"/>.
-    /// The engine invokes <c>resolve</c> immediately when no response window is open.
+    /// For chain links, the engine stores <c>resolve</c> and invokes it at LIFO resolution;
+    /// continuous effects still apply <c>resolve</c> immediately.
     /// </summary>
     | Resolvable of resolve: (GameState -> Events)
     /// <summary>
@@ -28,6 +29,13 @@ and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
     | CardInput of
         sourceCardId: CardId *
+        choices: GameAction list *
+        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+    /// <summary>
+    /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.GameAction.Activate"/> choices for
+    /// <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/> plus <see cref="F:YugiohBot.Duel.GameAction.Pass"/>.
+    /// </summary>
+    | FastActionWindow of
         choices: GameAction list *
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
 

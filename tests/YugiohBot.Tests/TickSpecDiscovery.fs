@@ -139,3 +139,7 @@ let ``Cocoon of Evolution`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ChainAndPass.feature")>]
 let ``Chain and Pass`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ChainPriority.feature")>]
+let ``Chain Priority`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

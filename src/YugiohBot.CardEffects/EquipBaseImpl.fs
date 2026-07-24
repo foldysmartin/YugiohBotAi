@@ -14,16 +14,22 @@ module internal EquipBaseImpl =
             |> not
 
         let canActivateEquip (card: Card) (state: GameState) =
-            if not (GameQueries.isMainPhase state) then
-                false
-            elif faceUpEligibleMonsters state |> List.isEmpty then
-                false
-            else
-                match GameQueries.findCardLocation state card.id with
-                | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state ->
-                    true
-                | InHand player when player = GameQueries.playerTurn state -> hasEmptySpellTrapZone state
-                | _ -> false
+            match state.PendingResolution with
+            | Some (FastActionWindow _) -> false
+            | Some (CardInput _)
+            | None ->
+                if not (List.isEmpty state.Chain) then
+                    false
+                elif not (GameQueries.isMainPhase state) then
+                    false
+                elif faceUpEligibleMonsters state |> List.isEmpty then
+                    false
+                else
+                    match GameQueries.findCardLocation state card.id with
+                    | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state ->
+                        true
+                    | InHand player when player = GameQueries.playerTurn state -> hasEmptySpellTrapZone state
+                    | _ -> false
 
         let canSetEquip (card: Card) (state: GameState) =
             if not (GameQueries.isMainPhase state) then

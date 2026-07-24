@@ -18,6 +18,9 @@ and [<NoEquality; NoComparison>] PendingResolution =
         sourceCardId: CardId *
         choices: GameAction list *
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
+    | FastActionWindow of
+        choices: GameAction list *
+        continueWith: (GameAction -> Result<ActionResolution, GameError>)
 
 and [<NoEquality; NoComparison>] Card = {
     id: CardId
