@@ -343,6 +343,12 @@ let buffFlipLookReorderCard (name: string) : Card =
     |> build
     |> withDisplayName name
 
+let selfReturnerCard (name: string) : Card =
+    create "Self Returner" 2 500 500 Warrior Earth
+    |> withFlip (returnOneMatching (Field.allOf [ self; Field.faceUp ]))
+    |> build
+    |> withDisplayName name
+
 let blueMedicineCard (name: string) : Card =
     catalogCard "BlueMedicine" name
 
@@ -1510,6 +1516,16 @@ let placeBuffFlipLookReorderMonsterInZone
     (summonedOnTurn: int)
     : GameState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (buffFlipLookReorderCard name)
+
+let placeSelfReturnerInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (selfReturnerCard name)
 
 let playerHasCardInHand (state: GameState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName

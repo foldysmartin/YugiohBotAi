@@ -76,8 +76,8 @@ module Filters =
     /// <remarks>Delegates to internal filter implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val opponentMonster: FieldTargetFilter
 
     /// <summary>
@@ -91,7 +91,7 @@ module Filters =
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val monster: FieldTargetFilter
 
     /// <summary>

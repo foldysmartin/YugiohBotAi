@@ -2932,6 +2932,25 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``zone (.*) already has a face-down defense self-returner monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Self Returner" then
+            failwith $"Expected Self Returner monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeSelfReturnerInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    monsterName
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (playerName, zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
         let player = parsePlayer playerName

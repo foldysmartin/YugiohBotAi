@@ -91,26 +91,32 @@ module Monster =
             -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
-    /// <param name="resolveChangeToAttack">Resolution function invoked after a flip summon or defense-to-attack position change.</param>
+    /// <param name="resolveChangeToAttack">
+    /// Resolution function invoked after a flip summon or defense-to-attack position change; receives this card's
+    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the attack-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val withChangeToAttack:
-        (GameState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Defense Position.</summary>
-    /// <param name="resolveChangeToDefense">Resolution function invoked after an attack-to-defense position change.</param>
+    /// <param name="resolveChangeToDefense">
+    /// Resolution function invoked after an attack-to-defense position change; receives this card's
+    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the defense-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val withChangeToDefense:
-        (GameState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>
     /// Appends a hand-activation layer that places this monster into a spell/trap zone as an equip

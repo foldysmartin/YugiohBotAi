@@ -45,12 +45,12 @@ module internal MonsterDefinitions =
 
     let manEaterBug () =
         create "Man-Eater Bug" 2 450 600 Insect Earth
-        |> withFlip (fun _ -> destroyOneMatching None monster)
+        |> withFlip (destroyOneMatching None monster)
         |> build
 
     let reaperOfTheCards () =
         create "Reaper of the Cards" 5 1380 1930 Fiend Dark
-        |> withFlip (fun _ ->
+        |> withFlip (
             destroyOneMatching
                 (Some Field.isTrap)
                 (Field.anyOf [

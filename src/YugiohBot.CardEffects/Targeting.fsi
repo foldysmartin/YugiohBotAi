@@ -14,7 +14,8 @@ module Targeting =
     /// <c>Revealed</c>+<c>Destroyed</c>; face-down fail → <c>Revealed</c>+<c>Unrevealed</c>;
     /// face-up pass → <c>Destroyed</c>; face-up fail → none.
     /// </param>
-    /// <param name="selectFilter">Legal targets offered for selection.</param>
+    /// <param name="selectFilter">Legal targets offered for selection; receives <paramref name="sourceCardId"/>.</param>
+    /// <param name="sourceCardId">Effect source used by filters such as <see cref="P:YugiohBot.CardEffects.Filters.self"/>.</param>
     /// <param name="state">Current duel state when the effect resolves.</param>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
@@ -26,17 +27,19 @@ module Targeting =
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val destroyOneMatching:
         FieldTargetFilter option
             -> FieldTargetFilter
+            -> CardId
             -> GameState
             -> Result<ActionResolution, GameError>
 
     /// <summary>
     /// Prompts to select one card matching <paramref name="selectFilter"/>, then returns it to hand if still legal.
     /// </summary>
-    /// <param name="selectFilter">Legal targets offered for selection.</param>
+    /// <param name="selectFilter">Legal targets offered for selection; receives <paramref name="sourceCardId"/>.</param>
+    /// <param name="sourceCardId">Effect source used by filters such as <see cref="P:YugiohBot.CardEffects.Filters.self"/>.</param>
     /// <param name="state">Current duel state when the effect resolves.</param>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
@@ -48,9 +51,9 @@ module Targeting =
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val returnOneMatching:
-        FieldTargetFilter -> GameState -> Result<ActionResolution, GameError>
+        FieldTargetFilter -> CardId -> GameState -> Result<ActionResolution, GameError>
 
     /// <summary>
     /// Returns every card currently matching <paramref name="selectFilter"/> to hand (no selection input).
@@ -71,7 +74,7 @@ module Targeting =
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
     val returnAllMatching:
         FieldTargetFilter -> CardId -> GameState -> Result<ActionResolution, GameError>
 
@@ -99,14 +102,16 @@ module Targeting =
         int -> CardId -> GameState -> Result<ActionResolution, GameError>
 
     /// <summary>
-    /// Draws <paramref name="count"/> cards for the field controller of <paramref name="sourceCardId"/>.
+    /// Draws <paramref name="count"/> cards for the controller of <paramref name="sourceCardId"/>
+    /// when that card is on the field or in the graveyard.
     /// </summary>
     /// <param name="count">Number of cards to draw.</param>
     /// <param name="sourceCardId">Effect source whose controller receives the draw.</param>
     /// <param name="state">Current duel state when the effect resolves.</param>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/> emitting
-    /// <c>Drawn</c> for the controller, or <c>Resolvable</c> with no events if the source is not on the field.
+    /// <c>Drawn</c> for the controller, or <c>Resolvable</c> with no events if the source is neither
+    /// on the field nor in the graveyard.
     /// Empty deck at draw time sets <c>GameOver</c> via <c>DeckOut</c> when events apply.
     /// </returns>
     /// <remarks>Delegates to internal target selection implementation. Bind <paramref name="sourceCardId"/> via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.</remarks>

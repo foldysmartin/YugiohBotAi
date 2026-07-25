@@ -136,6 +136,10 @@ let ``Reaper of the Cards`` (scenario: XunitSerializableScenario) =
 let ``Skelengel`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.SelfReturner.feature")>]
+let ``Self Returner`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.WickedWormBeast.feature")>]
 let ``The Wicked Worm Beast`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
