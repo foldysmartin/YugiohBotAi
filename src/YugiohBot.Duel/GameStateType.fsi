@@ -30,14 +30,17 @@ and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
         choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        continueWith: (GameAction -> Result<GameState, GameError>)
     /// <summary>
     /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.GameAction.Activate"/> choices for
     /// <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/> plus <see cref="F:YugiohBot.Duel.GameAction.Pass"/>.
+    /// <paramref name="passStreak"/> counts consecutive Passes; <paramref name="onClose"/> runs once when the window
+    /// closes (e.g. deferred phase change) and is not re-opened.
     /// </summary>
     | FastActionWindow of
         choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        passStreak: int *
+        onClose: (GameState -> GameState) option
 
 /// <summary>Card behaviour bundle: identity, printed info, eligibility, and effect hooks.</summary>
 and [<NoEquality; NoComparison>] Card = {
@@ -157,9 +160,10 @@ and [<NoEquality; NoComparison>] GameState = {
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
     /// <summary>
-    /// Activation order of unresolved chain links; index 0 is Chain Link 1.
+    /// Unresolved chain links in activation order; index 0 is Chain Link 1.
+    /// Each link pairs the activating <see cref="T:YugiohBot.Duel.CardId"/> with its LIFO resolve body.
     /// Empty when no activations are pending resolution.
     /// </summary>
-    Chain: CardId list
+    Chain: (CardId * (GameState -> Events)) list
     AdditionalVisibility: AdditionalVisibility option
 }

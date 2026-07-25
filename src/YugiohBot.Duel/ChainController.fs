@@ -1,16 +1,10 @@
 namespace YugiohBot.Duel
 
 /// <summary>
-/// Internal chain link resolve storage and fast-action window control.
-/// Resolve functions stay length-aligned with <see cref="T:YugiohBot.Duel.GameState"/>.Chain via card id keys.
+/// Pure chain and fast-action window control. Window scratch lives on
+/// <see cref="F:YugiohBot.Duel.PendingResolution.FastActionWindow"/>.
 /// </summary>
 module internal ChainController =
-
-    open System.Collections.Concurrent
-
-    let private resolveByCardId = ConcurrentDictionary<CardId, GameState -> Events>()
-
-    let mutable private consecutivePasses = 0
 
     let private opponentOf = function
         | Player1 -> Player2
@@ -25,32 +19,40 @@ module internal ChainController =
         | NotFound -> None
 
     let registerActivation (state: GameState) (cardId: CardId) (resolve: GameState -> Events) : GameState =
-        resolveByCardId.[cardId] <- resolve
-        { state with Chain = state.Chain @ [ cardId ] }
+        { state with Chain = state.Chain @ [ cardId, resolve ] }
 
-    let private clearResolves (cardIds: CardId list) =
-        for cardId in cardIds do
-            resolveByCardId.TryRemove(cardId) |> ignore
-
-    let private dropLastLink (chain: CardId list) : CardId list =
+    let private dropLastLink (chain: (CardId * (GameState -> Events)) list) =
         match List.rev chain with
         | [] -> []
         | _ :: rest -> List.rev rest
+
+    let private currentOnClose (state: GameState) : (GameState -> GameState) option =
+        match state.PendingResolution with
+        | Some (FastActionWindow (_, _, onClose)) -> onClose
+        | _ -> None
+
+    let private clearWindowShell (state: GameState) : GameState =
+        { state with
+            PendingResolution = None
+            ActivePlayer = state.PlayerTurn }
+
+    let private finishWindow (state: GameState) : GameState =
+        let onClose = currentOnClose state
+        let cleared = clearWindowShell state
+
+        match onClose with
+        | Some apply -> apply cleared
+        | None -> cleared
+
+    let private discardWindowContinuation (state: GameState) : GameState =
+        clearWindowShell state
 
     /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
     let resolveLIFO (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
         let rec loop (current: GameState) : GameState =
             match List.rev current.Chain with
-            | [] ->
-                { current with
-                    PendingResolution = None
-                    ActivePlayer = current.PlayerTurn }
-            | cardId :: _ ->
-                let resolve =
-                    match resolveByCardId.TryRemove(cardId) with
-                    | true, r -> r
-                    | false, _ -> fun _ -> []
-
+            | [] -> finishWindow current
+            | (_, resolve) :: _ ->
                 let stateWithoutLink = { current with Chain = dropLastLink current.Chain }
                 let events = resolve stateWithoutLink
                 let afterEvents =
@@ -60,15 +62,15 @@ module internal ChainController =
                         foldEvents stateWithoutLink events
 
                 if afterEvents.GameOver.IsSome then
-                    clearResolves afterEvents.Chain
-                    { afterEvents with
+                    let cleared = discardWindowContinuation afterEvents
+
+                    { cleared with
                         Chain = []
                         PendingResolution = None
-                        ActivePlayer = afterEvents.PlayerTurn }
+                        ActivePlayer = cleared.PlayerTurn }
                 else
                     loop afterEvents
 
-        consecutivePasses <- 0
         loop state
 
     let private activateActionsFor (state: GameState) (player: PlayerId) : GameAction list =
@@ -99,48 +101,75 @@ module internal ChainController =
     let private windowChoices (state: GameState) (answering: PlayerId) : GameAction list =
         Pass :: activateActionsFor state answering
 
+    let private withFastActionWindow
+        (state: GameState)
+        (answering: PlayerId)
+        (passStreak: int)
+        (onClose: (GameState -> GameState) option)
+        : GameState =
+        // Marker FastActionWindow so SS1 canActivate stays false while building choices.
+        let stateForChoices =
+            { state with
+                ActivePlayer = answering
+                PendingResolution = Some (FastActionWindow ([], passStreak, onClose)) }
+
+        let choices = windowChoices stateForChoices answering
+
+        { state with
+            ActivePlayer = answering
+            PendingResolution = Some (FastActionWindow (choices, passStreak, onClose)) }
+
     /// <summary>
     /// Open a response window after a chain link was declared.
     /// Priority goes to the opponent of the controller of the newest link.
+    /// Preserves <c>onClose</c> from an existing opportunity window (e.g. phase exit).
     /// </summary>
     let openResponseWindow (state: GameState) : GameState =
-        consecutivePasses <- 0
+        let onClose = currentOnClose state
 
         let answering =
             match List.tryLast state.Chain with
-            | Some cardId ->
+            | Some (cardId, _) ->
                 match controllerOf state cardId with
                 | Some controller -> opponentOf controller
                 | None -> opponentOf state.PlayerTurn
             | None -> state.PlayerTurn
 
-        let stateForChoices = { state with ActivePlayer = answering; PendingResolution = None }
-        let choices = windowChoices stateForChoices answering
-
-        { state with
-            ActivePlayer = answering
-            PendingResolution = Some (FastActionWindow (choices, fun _ -> Error (ActionNotAvailable Pass))) }
+        withFastActionWindow state answering 0 onClose
 
     /// <summary>After declare: open a fast-action window for responses.</summary>
     let afterChainLinkDeclared (state: GameState) : GameState =
         openResponseWindow state
 
+    /// <summary>
+    /// Open an opportunity window (phase exit, post-summon/set/position) with turn player priority.
+    /// Optional <paramref name="onClose"/> runs once when the window closes without re-opening.
+    /// </summary>
+    let openOpportunityWindow (state: GameState) (onClose: (GameState -> GameState) option) : GameState =
+        withFastActionWindow state state.PlayerTurn 0 onClose
+
     let handlePass (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
-        consecutivePasses <- consecutivePasses + 1
+        match state.PendingResolution with
+        | Some (FastActionWindow (_, passStreak, onClose)) ->
+            let streak = passStreak + 1
 
-        if consecutivePasses >= 2 then
-            resolveLIFO foldEvents state
-        else
-            let answering = opponentOf state.ActivePlayer
-            let stateForChoices = { state with ActivePlayer = answering; PendingResolution = None }
-            let choices = windowChoices stateForChoices answering
+            if streak >= 2 then
+                let state = { state with PendingResolution = Some (FastActionWindow ([], streak, onClose)) }
 
-            { state with
-                ActivePlayer = answering
-                PendingResolution = Some (FastActionWindow (choices, fun _ -> Error (ActionNotAvailable Pass))) }
+                if not (List.isEmpty state.Chain) then
+                    resolveLIFO foldEvents state
+                else
+                    finishWindow state
+            else
+                let answering = opponentOf state.ActivePlayer
+                withFastActionWindow state answering streak onClose
+        | _ -> state
 
-    let resetPassStreak () =
-        consecutivePasses <- 0
+    let resetPassStreak (state: GameState) : GameState =
+        match state.PendingResolution with
+        | Some (FastActionWindow (choices, _, onClose)) ->
+            { state with PendingResolution = Some (FastActionWindow (choices, 0, onClose)) }
+        | _ -> state
 
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
         match GameQueriesImpl.findCardLocation state cardId with

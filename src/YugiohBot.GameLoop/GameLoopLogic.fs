@@ -4,13 +4,6 @@ open YugiohBot.Duel
 
 module internal GameLoopLogic =
 
-    let private applicableActions (state: GameState) : GameAction list =
-        Duel.actions state
-        |> List.filter (fun action ->
-            match Duel.apply state action with
-            | Ok _ -> true
-            | Error _ -> false)
-
     let rec pickLegalAction (player: Player) (state: GameState) (legal: GameAction list) : GameAction =
         let action = player state legal
 
@@ -24,7 +17,7 @@ module internal GameLoopLogic =
             match state.GameOver with
             | Some _ -> state
             | None ->
-                let legal = applicableActions state
+                let legal = Duel.actions state
                 let player = resolvePlayer state.ActivePlayer
                 let action = pickLegalAction player state legal
                 let newState =

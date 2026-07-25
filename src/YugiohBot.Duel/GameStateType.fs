@@ -17,10 +17,11 @@ and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
         choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        continueWith: (GameAction -> Result<GameState, GameError>)
     | FastActionWindow of
         choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        passStreak: int *
+        onClose: (GameState -> GameState) option
 
 and [<NoEquality; NoComparison>] Card = {
     id: CardId
@@ -78,6 +79,6 @@ and [<NoEquality; NoComparison>] GameState = {
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
-    Chain: CardId list
+    Chain: (CardId * (GameState -> Events)) list
     AdditionalVisibility: AdditionalVisibility option
 }

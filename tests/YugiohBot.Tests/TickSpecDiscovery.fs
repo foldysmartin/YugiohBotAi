@@ -143,3 +143,7 @@ let ``Chain and Pass`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ChainPriority.feature")>]
 let ``Chain Priority`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FastActionWindows.feature")>]
+let ``Fast Action Windows`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

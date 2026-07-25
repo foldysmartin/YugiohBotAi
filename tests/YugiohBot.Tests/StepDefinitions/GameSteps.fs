@@ -129,7 +129,7 @@ type GameSteps() =
 
             match Duel.apply currentState (SelectTarget (Target.MonsterZone zoneIndex)) with
             | Ok next ->
-                state <- Some next
+                state <- Some (passThroughFastActionWindows next)
                 applyError <- None
             | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
@@ -149,11 +149,23 @@ type GameSteps() =
 
             match Duel.apply currentState (SelectTarget (Target.MonsterZone zoneIndex)) with
             | Ok next ->
-                state <- Some next
+                state <- Some (passThroughFastActionWindows next)
                 applyError <- None
             | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
     let applyDeclareAndSelectZone (declare: GameAction) (zoneIndex: int) =
+        let current = requireState ()
+
+        match Duel.apply current declare with
+        | Error e -> failwith $"Expected Ok from {declare}, got Error {e}"
+        | Ok afterDeclare ->
+            match Duel.apply afterDeclare (SelectTarget (Target.MonsterZone zoneIndex)) with
+            | Ok next ->
+                state <- Some (passThroughFastActionWindows next)
+                applyError <- None
+            | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
+
+    let applyDeclareAndSelectZoneWithoutResolving (declare: GameAction) (zoneIndex: int) =
         let current = requireState ()
 
         match Duel.apply current declare with
@@ -1390,7 +1402,17 @@ type GameSteps() =
         | Error e -> applyError <- Some e
 
     [<When>]
-    member _.``the active player changes position of monster in zone (.*)`` (zoneIndex) =
+    member _.``the active player changes position of monster in zone (\d+)`` (zoneIndex) =
+        let current = requireState ()
+
+        match Duel.apply current (changePositionForZone current (int zoneIndex)) with
+        | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from ChangePosition, got Error {e}"
+
+    [<When>]
+    member _.``the active player changes position of monster in zone (\d+) allowing for fastActions`` (zoneIndex) =
         let current = requireState ()
 
         match Duel.apply current (changePositionForZone current (int zoneIndex)) with
@@ -1411,21 +1433,21 @@ type GameSteps() =
     member _.``the active player normal summons "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (NormalSummon card.id)
+        applyActionExpectOkPassingWindows (NormalSummon card.id)
 
     [<When>]
     member _.``the active player sets "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (GameAction.Set card.id)
+        applyActionExpectOkPassingWindows (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player tributes "(.*)"`` (name) =
-        applyActionExpectOk (SelectTarget (Target.Card (lookupCardId name)))
+        applyActionExpectOkPassingWindows (SelectTarget (Target.Card (lookupCardId name)))
 
     [<When>]
     member _.``the active player selects zone (.*)`` (zoneIndex) =
-        applyActionExpectOk (SelectTarget (Target.MonsterZone (int zoneIndex)))
+        applyActionExpectOkPassingWindows (SelectTarget (Target.MonsterZone (int zoneIndex)))
 
     [<When>]
     member _.``the active player attempts to tribute "(.*)"`` (name) =
@@ -1442,16 +1464,28 @@ type GameSteps() =
         applyActionExpectError (GameAction.Set card.id)
 
     [<When>]
-    member _.``the active player normal summons "(.*)" to zone (.*)`` (name, zoneIndex) =
+    member _.``the active player normal summons "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
         applyDeclareAndSelectZone (NormalSummon card.id) (int zoneIndex)
 
     [<When>]
-    member _.``the active player sets "(.*)" to zone (.*)`` (name, zoneIndex) =
+    member _.``the active player normal summons "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyDeclareAndSelectZoneWithoutResolving (NormalSummon card.id) (int zoneIndex)
+
+    [<When>]
+    member _.``the active player sets "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
         applyDeclareAndSelectZone (GameAction.Set card.id) (int zoneIndex)
+
+    [<When>]
+    member _.``the active player sets "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+        applyDeclareAndSelectZoneWithoutResolving (GameAction.Set card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)"`` (name) =
@@ -1509,6 +1543,14 @@ type GameSteps() =
     member _.``the active player enters Battle Phase`` () =
         match Duel.apply (requireState ()) enterBattlePhase with
         | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from ChangePhase BattlePhase, got Error {e}"
+
+    [<When>]
+    member _.``the active player enters Battle Phase allowing for fastActions`` () =
+        match Duel.apply (requireState ()) enterBattlePhase with
+        | Ok next ->
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePhase BattlePhase, got Error {e}"
@@ -1523,7 +1565,7 @@ type GameSteps() =
     member _.``the active player enters Main Phase 2`` () =
         match Duel.apply (requireState ()) enterMainPhase2 with
         | Ok next ->
-            state <- Some next
+            state <- Some (passThroughFastActionWindows next)
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePhase MainPhase2, got Error {e}"
 
@@ -1561,6 +1603,14 @@ type GameSteps() =
     member _.``the active player ends their turn`` () =
         match Duel.apply (requireState ()) endTurn with
         | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from ChangePhase EndPhase, got Error {e}"
+
+    [<When>]
+    member _.``the active player ends their turn allowing for fastActions`` () =
+        match Duel.apply (requireState ()) endTurn with
+        | Ok next ->
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from ChangePhase EndPhase, got Error {e}"
@@ -1573,7 +1623,7 @@ type GameSteps() =
 
         while current.TurnNumber < target do
             match Duel.apply current endTurn with
-            | Ok next -> current <- next
+            | Ok next -> current <- passThroughFastActionWindows next
             | Error e -> failwith $"Expected Ok from ChangePhase EndPhase while advancing to turn {target}, got Error {e}"
 
         if current.TurnNumber <> target then
@@ -1643,11 +1693,11 @@ type GameSteps() =
 
     [<Then>]
     member _.``the chain is empty`` () =
-        Assert.Equal<CardId list>([], (requireState ()).Chain)
+        Assert.True(List.isEmpty (requireState ()).Chain)
 
     [<Then>]
     member _.``the chain is not empty`` () =
-        Assert.NotEmpty((requireState ()).Chain)
+        Assert.False(List.isEmpty (requireState ()).Chain)
 
     [<Then>]
     member _.``available actions do not include Pass`` () =
@@ -1834,10 +1884,24 @@ type GameSteps() =
     member _.``the active player sets spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
-        applyActionExpectOk (GameAction.Set card.id)
+        applyActionExpectOkPassingWindows (GameAction.Set card.id)
 
     [<When>]
-    member _.``the active player sets spell trap "(.*)" to zone (.*)`` (name, zoneIndex) =
+    member _.``the active player sets spell trap "(.*)" to zone (\d+)`` (name, zoneIndex) =
+        let current = requireState ()
+        let card = findHandCardByName current current.ActivePlayer name
+
+        match Duel.apply current (GameAction.Set card.id) with
+        | Error e -> failwith $"Expected Ok from Set, got Error {e}"
+        | Ok afterDeclare ->
+            match Duel.apply afterDeclare (SelectTarget (Target.SpellTrapZone (int zoneIndex))) with
+            | Ok next ->
+                state <- Some (passThroughFastActionWindows next)
+                applyError <- None
+            | Error e -> failwith $"Expected Ok from SelectTarget spell/trap zone {zoneIndex}, got Error {e}"
+
+    [<When>]
+    member _.``the active player sets spell trap "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
 
@@ -3050,7 +3114,7 @@ type GameSteps() =
 
         match Duel.apply current (SelectTarget (Target.Card targetCardId)) with
         | Ok next ->
-            state <- Some next
+            state <- Some (passThroughFastActionWindows next)
             applyError <- None
         | Error e -> failwith $"Expected Ok from SelectTarget card {targetName}, got Error {e}"
 

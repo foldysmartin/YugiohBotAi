@@ -16,6 +16,10 @@ module internal Game =
 
     let private opponentOf = GameQueriesImpl.opponent
 
+    type private AfterIdle =
+        | RemainIdle
+        | OpenOpportunityWindow
+
     let private attackContext attackerId target = {
         attackerId = attackerId
         target = target
@@ -710,7 +714,24 @@ module internal Game =
             let stateWithOwner = withEffectOwnerActivePlayer state sourceCardId
 
             { stateWithOwner with
-                PendingResolution = Some (CardInput (sourceCardId, choices, continueWith)) }
+                PendingResolution =
+                    Some (
+                        CardInput (
+                            sourceCardId,
+                            choices,
+                            fun action ->
+                                match continueWith action with
+                                | Error e -> Error e
+                                | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
+                                    Ok (pauseOnAwaitingInput sourceCardId stateWithOwner nestedChoices nestedContinue)
+                                | Ok (ActionResolution.Resolvable resolve) ->
+                                    let cleared = { stateWithOwner with PendingResolution = None }
+
+                                    match resolve cleared with
+                                    | [] -> Ok cleared
+                                    | events -> Ok (foldResolvedEvents cleared events)
+                        )
+                    ) }
 
         and private isActivatedSubject (event: GameEvent) (cardId: CardId) =
             match event with
@@ -761,7 +782,7 @@ module internal Game =
             loop cards state
 
         and private finishDeclaredChain (state: GameState) : GameState =
-            if state.Chain <> [] && state.PendingResolution.IsNone then
+            if not (List.isEmpty state.Chain) && state.PendingResolution.IsNone then
                 ChainController.afterChainLinkDeclared state
             else
                 state
@@ -1201,13 +1222,23 @@ module internal Game =
     and private handleCardApplyResult
         (sourceCardId: CardId)
         (state: GameState)
+        (afterIdle: AfterIdle)
         (result: Result<ActionResolution, GameError>)
         : Result<GameState, GameError> =
         result
         |> Result.map (function
             | ActionResolution.AwaitingInput (choices, continueWith) ->
                 { state with
-                    PendingResolution = Some (CardInput (sourceCardId, choices, continueWith)) }
+                    PendingResolution =
+                        Some (
+                            CardInput (
+                                sourceCardId,
+                                choices,
+                                fun action ->
+                                    continueWith action
+                                    |> handleCardApplyResult sourceCardId state afterIdle
+                            )
+                        ) }
             | ActionResolution.Resolvable resolve ->
                 let stateAfterContinue = { state with PendingResolution = None }
 
@@ -1225,7 +1256,14 @@ module internal Game =
 
                     match foldEvents stateAfterContinue events |> tryResumeBattleDamage with
                     | stateAfterEvents when stateAfterEvents.PendingResolution.IsSome -> stateAfterEvents
-                    | stateAfterEvents -> { stateAfterEvents with PendingResolution = None })
+                    | stateAfterEvents ->
+                        let idle = { stateAfterEvents with PendingResolution = None }
+
+                        match afterIdle with
+                        | OpenOpportunityWindow when List.isEmpty idle.Chain && idle.GameOver.IsNone ->
+                            ChainController.openOpportunityWindow idle None
+                        | OpenOpportunityWindow
+                        | RemainIdle -> idle)
 
     let private resolveAttack
         (state: GameState)
@@ -1335,7 +1373,7 @@ module internal Game =
         | None ->
             match state.PendingResolution with
             | Some (CardInput (_, choices, _)) -> choices
-            | Some (FastActionWindow (choices, _)) -> choices
+            | Some (FastActionWindow (choices, _, _)) -> choices
             | None ->
                 match state.Phase with
                 | MainPhase1 ->
@@ -1362,12 +1400,12 @@ module internal Game =
                     match spellTypeOf handCard with
                     | Some SpellType.Field ->
                         resolveActivateFieldSpellFromHand state handCard.id
-                        |> handleCardApplyResult handCard.id state
+                        |> handleCardApplyResult handCard.id state RemainIdle
                     | Some SpellType.Normal | Some SpellType.Equip | None ->
                         let emptyZones = emptySpellTrapZoneIndices zones
 
                         resolveActivateFromHandIntoSpellTrapZone handCard.id emptyZones
-                        |> handleCardApplyResult handCard.id state
+                        |> handleCardApplyResult handCard.id state RemainIdle
         | OnField (player, zone) ->
             match findCardOnField state cardId with
             | None -> Error (CardNotOnField cardId)
@@ -1378,8 +1416,10 @@ module internal Game =
                     match activateFromFieldEvents state fieldCard player zone with
                     | Error error -> Error error
                     | Ok events ->
-                        ChainController.resetPassStreak ()
-                        handleCardApplyResult fieldCard.id state (Ok (ActionResolution.Resolvable (fun _ -> events)))
+                        let afterReset = ChainController.resetPassStreak state
+                        handleCardApplyResult fieldCard.id afterReset RemainIdle (
+                            Ok (ActionResolution.Resolvable (fun _ -> events))
+                        )
         | InHand _ -> Error (CardNotOnField cardId)
         | _ -> Error (CardNotOnField cardId)
 
@@ -1388,23 +1428,23 @@ module internal Game =
             Error GameIsOver
         else
             match state.PendingResolution with
-            | Some (CardInput (sourceCardId, choices, continueWith)) ->
+            | Some (CardInput (_sourceCardId, choices, continueWith)) ->
                 if not (List.contains action choices) then
                     match action with
                     | SelectTarget target -> Error (InvalidSelectTarget target)
                     | _ -> Error (ActionNotAvailable action)
                 else
                     continueWith action
-                    |> handleCardApplyResult sourceCardId state
-            | Some (FastActionWindow (choices, _)) ->
+                    |> Result.map tryResumeBattleDamage
+            | Some (FastActionWindow (choices, _, _)) ->
                 if not (List.contains action choices) then
                     Error (ActionNotAvailable action)
                 else
                     match action with
                     | Pass -> Ok (ChainController.handlePass foldEvents state)
                     | Activate cardId ->
-                        ChainController.resetPassStreak ()
-                        applyActivate state cardId
+                        let afterReset = ChainController.resetPassStreak state
+                        applyActivate afterReset cardId
                     | _ -> Error (ActionNotAvailable action)
             | None ->
                 match action with
@@ -1417,8 +1457,10 @@ module internal Game =
                         match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCard ->
-                            SummonPipeline.declareNormalSummon state handCard
-                            |> handleCardApplyResult handCard.id state
+                            match SummonPipeline.declareNormalSummon state handCard with
+                            | Error e -> Error e
+                            | Ok resolution ->
+                                handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
                 | GameAction.Set handCardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
@@ -1430,8 +1472,10 @@ module internal Game =
                         | Some handCard ->
                             match handCard.info with
                             | CardInfo.Monster _ ->
-                                SummonPipeline.declareNormalSet state handCard
-                                |> handleCardApplyResult handCard.id state
+                                match SummonPipeline.declareNormalSet state handCard with
+                                | Error e -> Error e
+                                | Ok resolution ->
+                                    handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
                             | CardInfo.Spell _ ->
                                 if not (handCard.canSet state) then
                                     Error (CannotActivate handCardId)
@@ -1439,22 +1483,24 @@ module internal Game =
                                     match spellTypeOf handCard with
                                     | None -> Error (CannotActivate handCardId)
                                     | Some SpellType.Normal | Some SpellType.Equip ->
-                                        let emptyZones = emptySpellTrapZoneIndices zones
-                                        resolveSetNormalSpellTrap handCard.id emptyZones
-                                        |> handleCardApplyResult handCard.id state
+                                        match resolveSetNormalSpellTrap handCard.id (emptySpellTrapZoneIndices zones) with
+                                        | Error e -> Error e
+                                        | Ok resolution ->
+                                            handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
                                     | Some SpellType.Field ->
                                         let stateAfterDestroy = destroyOwnFieldZoneOccupant state
 
-                                        handleCardApplyResult handCard.id stateAfterDestroy (
+                                        handleCardApplyResult handCard.id stateAfterDestroy OpenOpportunityWindow (
                                             Ok (ActionResolution.Resolvable (fun _ -> [ FieldSpellSet (handCard.id, FaceDown) ]))
                                         )
                             | CardInfo.Trap _ ->
                                 if not (handCard.canSet state) then
                                     Error (ActionNotAvailable action)
                                 else
-                                    let emptyZones = emptySpellTrapZoneIndices zones
-                                    resolveSetNormalSpellTrap handCard.id emptyZones
-                                    |> handleCardApplyResult handCard.id state
+                                    match resolveSetNormalSpellTrap handCard.id (emptySpellTrapZoneIndices zones) with
+                                    | Error e -> Error e
+                                    | Ok resolution ->
+                                        handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
                 | SelectTarget _ ->
                     Error (ActionNotAvailable action)
                 | FlipSummon cardId ->
@@ -1467,7 +1513,7 @@ module internal Game =
                             Error (CardNotOnField cardId)
                         | Some (_, _, fieldMonster) ->
                             PositionEligibility.validateFlipSummon state fieldMonster.Card.id
-                            |> handleCardApplyResult fieldMonster.Card.id state
+                            |> handleCardApplyResult fieldMonster.Card.id state RemainIdle
                 | ChangePosition cardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
@@ -1477,38 +1523,51 @@ module internal Game =
                         | Some (player, _, _) when player <> state.PlayerTurn ->
                             Error (CardNotOnField cardId)
                         | Some (_, _, fieldMonster) ->
-                            PositionEligibility.validateChangePosition state fieldMonster.Card.id
-                            |> handleCardApplyResult fieldMonster.Card.id state
+                            match PositionEligibility.validateChangePosition state fieldMonster.Card.id with
+                            | Error e -> Error e
+                            | Ok resolution ->
+                                handleCardApplyResult fieldMonster.Card.id state OpenOpportunityWindow (Ok resolution)
                 | ChangePhase (BattlePhase BattleStep.Battle) ->
                     match state.Phase with
                     | MainPhase1 when state.TurnNumber = 1 -> Error BattlePhaseNotAllowedOnTurnOne
-                    | MainPhase1 -> Ok (EventResolver.resolveEvent state (PhaseChanged (BattlePhase BattleStep.Battle)))
+                    | MainPhase1 ->
+                        Ok (
+                            ChainController.openOpportunityWindow state (Some (fun s ->
+                                EventResolver.resolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))))
+                        )
                     | _ -> Error (ActionNotAvailable action)
                 | ChangePhase MainPhase2 ->
                     match state.Phase with
-                    | BattlePhase BattleStep.Battle -> Ok (EventResolver.resolveEvent state (PhaseChanged MainPhase2))
+                    | BattlePhase BattleStep.Battle ->
+                        Ok (
+                            ChainController.openOpportunityWindow state (Some (fun s ->
+                                EventResolver.resolveEvent s (PhaseChanged MainPhase2)))
+                        )
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
                 | ChangePhase EndPhase ->
                     match state.Phase with
                     | MainPhase1 | MainPhase2 | BattlePhase BattleStep.Battle ->
-                        let afterTurnEnded = EventResolver.foldEvents state [ TurnEnded ]
+                        Ok (
+                            ChainController.openOpportunityWindow state (Some (fun s ->
+                                let afterTurnEnded = EventResolver.foldEvents s [ TurnEnded ]
 
-                        if afterTurnEnded.GameOver.IsSome then
-                            Ok afterTurnEnded
-                        else
-                            let afterEndPhase = EventResolver.resolveEvent afterTurnEnded (PhaseChanged EndPhase)
-
-                            if afterEndPhase.GameOver.IsSome then
-                                Ok afterEndPhase
-                            else
-                                let afterDraw = EventResolver.resolveEvent afterEndPhase (PhaseChanged DrawPhase)
-
-                                if afterDraw.GameOver.IsSome then
-                                    Ok afterDraw
+                                if afterTurnEnded.GameOver.IsSome then
+                                    afterTurnEnded
                                 else
-                                    Ok (EventResolver.resolveEvent afterDraw (PhaseChanged MainPhase1))
+                                    let afterEndPhase = EventResolver.resolveEvent afterTurnEnded (PhaseChanged EndPhase)
+
+                                    if afterEndPhase.GameOver.IsSome then
+                                        afterEndPhase
+                                    else
+                                        let afterDraw = EventResolver.resolveEvent afterEndPhase (PhaseChanged DrawPhase)
+
+                                        if afterDraw.GameOver.IsSome then
+                                            afterDraw
+                                        else
+                                            EventResolver.resolveEvent afterDraw (PhaseChanged MainPhase1)))
+                        )
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
@@ -1534,7 +1593,7 @@ module internal Game =
                                 Error (ActionNotAvailable action)
                             else
                                 SummonPipeline.declareSpecialSummon state handCard
-                                |> handleCardApplyResult handCard.id state
+                                |> handleCardApplyResult handCard.id state RemainIdle
                 | SelectSummonPosition _ ->
                     Error (ActionNotAvailable action)
                 | Pass ->

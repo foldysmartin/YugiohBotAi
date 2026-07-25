@@ -43,6 +43,7 @@ module DemoCommon =
         fun _ legal ->
             legal
             |> List.tryPick (function
+                | Pass -> Some Pass
                 | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
                 | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
                 | _ -> None)
