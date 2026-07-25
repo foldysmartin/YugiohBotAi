@@ -20,6 +20,20 @@ type Filter = GameState -> FieldMonster list
 /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasEquip(YugiohBot.CardEffects.EquipFilter)"/>
 type EquipFilter = GameState -> FieldSpellTrap list
 
+/// <summary>
+/// Selects legal field targets (monster and/or spell/trap zones) for matching effect factories.
+/// </summary>
+/// <remarks>
+/// Given the current <see cref="T:YugiohBot.Duel.GameState"/> and effect-source <see cref="T:YugiohBot.Duel.CardId"/>,
+/// returns the list of legal target card ids. Atoms that do not need the source ignore that argument.
+/// </remarks>
+/// <seealso cref="T:YugiohBot.Duel.GameState"/>
+/// <seealso cref="T:YugiohBot.Duel.CardId"/>
+/// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+type FieldTargetFilter = GameState -> CardId -> CardId list
+
 /// <summary>Stat modification applied by a buff layer to filtered monsters.</summary>
 /// <seealso cref="M:YugiohBot.CardEffects.Spell.Field.withBuff(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Spell.Field.T)"/>
 /// <seealso cref="M:YugiohBot.CardEffects.Spell.Equip.withBuff(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Spell.Equip.T)"/>

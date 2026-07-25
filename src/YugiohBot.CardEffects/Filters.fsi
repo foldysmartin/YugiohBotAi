@@ -67,6 +67,19 @@ module Filters =
     val controlledByActivePlayer: Filter
 
     /// <summary>
+    /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/>'s monster zones.
+    /// </summary>
+    /// <returns>
+    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets.
+    /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+    /// </returns>
+    /// <remarks>Delegates to internal filter implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    val opponentMonster: FieldTargetFilter
+
+    /// <summary>
     /// Returns field monsters that have at least one equip matching <paramref name="equipFilter"/>.
     /// </summary>
     /// <param name="equipFilter">Equip attachment predicate.</param>

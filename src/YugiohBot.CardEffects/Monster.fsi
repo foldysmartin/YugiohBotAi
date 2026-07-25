@@ -64,7 +64,7 @@ module Monster =
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOpponentToHand(YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
     val withChangeToAttack:
         (GameState -> Result<ActionResolution, GameError>) -> T -> T
 
@@ -75,7 +75,7 @@ module Monster =
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOpponentMonster(YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
     val withChangeToDefense:
         (GameState -> Result<ActionResolution, GameError>) -> T -> T
 

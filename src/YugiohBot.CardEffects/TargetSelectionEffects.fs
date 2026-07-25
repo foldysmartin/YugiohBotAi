@@ -4,47 +4,79 @@ module internal TargetSelectionEffects =
 
     open YugiohBot.Duel
 
-    let private opponentOf = function
-        | Player1 -> Player2
-        | Player2 -> Player1
+    /// Source id for filters that ignore it (e.g. <c>opponentMonster</c>) until <c>self</c> exists.
+    let private unusedSourceId: CardId = System.Guid.Empty
 
-    let private opponentMonsterTargetActions (state: GameState) : GameAction list =
-        let opponent = opponentOf state.ActivePlayer
+    let private legalTargetIds (selectFilter: FieldTargetFilter) (state: GameState) : CardId list =
+        selectFilter state unusedSourceId
 
-        state.Zones.[opponent].MonsterZones
-        |> List.choose id
-        |> List.map (fun fieldMonster -> SelectTarget (Target.Card fieldMonster.Card.id))
-
-    let private continueSelectOpponentMonster
-        (activationState: GameState)
-        (resolveTarget: CardId -> ActionResolution)
-        (action: GameAction)
-        : Result<ActionResolution, GameError> =
-        match action with
-        | SelectTarget (Target.Card targetId) ->
-            match GameQueries.findFieldMonsterByCardId activationState targetId with
-            | Some (player, _, _) when player = opponentOf activationState.ActivePlayer ->
-                Ok (resolveTarget targetId)
-            | _ -> Error (InvalidSelectTarget (Target.Card targetId))
-        | SelectTarget target -> Error (InvalidSelectTarget target)
-        | action -> Error (ActionNotAvailable action)
-
-    let selectOpponentMonster
+    let private selectOneMatching
+        (selectFilter: FieldTargetFilter)
         (resolveTarget: CardId -> ActionResolution)
         (state: GameState)
         : Result<ActionResolution, GameError> =
-        match opponentMonsterTargetActions state with
+        match legalTargetIds selectFilter state with
         | [] -> Ok (ActionResolution.Resolvable (fun _ -> []))
-        | choices ->
+        | targetIds ->
+            let choices =
+                targetIds |> List.map (fun targetId -> SelectTarget (Target.Card targetId))
+
             Ok (
                 ActionResolution.AwaitingInput (
                     choices,
-                    fun action -> continueSelectOpponentMonster state resolveTarget action
+                    fun action ->
+                        match action with
+                        | SelectTarget (Target.Card targetId) when List.contains targetId targetIds ->
+                            Ok (resolveTarget targetId)
+                        | SelectTarget target -> Error (InvalidSelectTarget target)
+                        | action -> Error (ActionNotAvailable action)
                 )
             )
 
-    let returnOpponentMonsterToHand (state: GameState) : Result<ActionResolution, GameError> =
-        selectOpponentMonster (fun targetId -> ActionResolution.Resolvable (fun _ -> [ ReturnedToHand targetId ])) state
+    let private stillLegalSelect
+        (selectFilter: FieldTargetFilter)
+        (resolveState: GameState)
+        (targetId: CardId)
+        : bool =
+        legalTargetIds selectFilter resolveState |> List.contains targetId
 
-    let destroyOpponentMonster (state: GameState) : Result<ActionResolution, GameError> =
-        selectOpponentMonster (fun targetId -> ActionResolution.Resolvable (fun _ -> [ Destroyed targetId ])) state
+    let destroyOneMatching
+        (destroyFilter: FieldTargetFilter option)
+        (selectFilter: FieldTargetFilter)
+        (state: GameState)
+        : Result<ActionResolution, GameError> =
+        selectOneMatching
+            selectFilter
+            (fun targetId ->
+                ActionResolution.Resolvable (fun resolveState ->
+                    match destroyFilter with
+                    | None ->
+                        if stillLegalSelect selectFilter resolveState targetId then
+                            [ Destroyed targetId ]
+                        else
+                            []
+                    | Some destroyFilter ->
+                        // Reveal matrix for Some destroyFilter is added with Reaper; until then:
+                        // still-legal select + passes destroyFilter → Destroyed, else [].
+                        if
+                            stillLegalSelect selectFilter resolveState targetId
+                            && (destroyFilter resolveState unusedSourceId |> List.contains targetId)
+                        then
+                            [ Destroyed targetId ]
+                        else
+                            []))
+            state
+
+    let returnOneMatching
+        (selectFilter: FieldTargetFilter)
+        (state: GameState)
+        : Result<ActionResolution, GameError> =
+        selectOneMatching
+            selectFilter
+            (fun targetId ->
+                ActionResolution.Resolvable (fun resolveState ->
+                    if stillLegalSelect selectFilter resolveState targetId then
+                        [ ReturnedToHand targetId ]
+                    else
+                        []))
+            state

@@ -3,9 +3,8 @@ namespace YugiohBot.CardEffects
 open YugiohBot.Duel
 
 module Targeting =
-    let selectOpponentMonster resolveTarget state =
-        TargetSelectionEffects.selectOpponentMonster resolveTarget state
+    let destroyOneMatching destroyFilter selectFilter state =
+        TargetSelectionEffects.destroyOneMatching destroyFilter selectFilter state
 
-    let returnOpponentToHand state = TargetSelectionEffects.returnOpponentMonsterToHand state
-
-    let destroyOpponentMonster state = TargetSelectionEffects.destroyOpponentMonster state
+    let returnOneMatching selectFilter state =
+        TargetSelectionEffects.returnOneMatching selectFilter state

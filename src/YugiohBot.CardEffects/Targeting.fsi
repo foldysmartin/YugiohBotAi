@@ -2,51 +2,50 @@ namespace YugiohBot.CardEffects
 
 open YugiohBot.Duel
 
-/// <summary>Reusable opponent-monster target selection for card effect resolution.</summary>
+/// <summary>Composable field-target matching factories for card effect resolution.</summary>
 module Targeting =
     /// <summary>
-    /// Prompts the active player to select one opponent monster, then resolves with the chosen target.
+    /// Prompts to select one card matching <paramref name="selectFilter"/>, then destroys it if still legal.
     /// </summary>
-    /// <param name="resolveTarget">Resolution applied after a valid opponent monster is selected.</param>
+    /// <param name="destroyFilter">
+    /// When <c>None</c>, emits <c>Destroyed</c> only if the target still matches <paramref name="selectFilter"/>
+    /// (never <c>Revealed</c>/<c>Unrevealed</c>).
+    /// When <c>Some</c>, emits <c>Destroyed</c> only if the target still matches both filters.
+    /// </param>
+    /// <param name="selectFilter">Legal targets offered for selection.</param>
     /// <param name="state">Current duel state when the effect resolves.</param>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
     /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
+    /// Empty <paramref name="selectFilter"/> yields <c>Resolvable</c> with no events (no chain link).
     /// </returns>
     /// <remarks>Delegates to internal target selection implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOpponentToHand(YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOpponentMonster(YugiohBot.Duel.GameState)"/>
-    val selectOpponentMonster:
-        (CardId -> ActionResolution) -> GameState -> Result<ActionResolution, GameError>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    val destroyOneMatching:
+        FieldTargetFilter option
+            -> FieldTargetFilter
+            -> GameState
+            -> Result<ActionResolution, GameError>
 
     /// <summary>
-    /// Prompts to return one opponent monster to the hand.
-    /// Use with <see cref="M:YugiohBot.CardEffects.Monster.withChangeToAttack(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}},YugiohBot.CardEffects.Monster.T)"/>.
+    /// Prompts to select one card matching <paramref name="selectFilter"/>, then returns it to hand if still legal.
     /// </summary>
-    /// <param name="state">Current duel state when the position change resolves.</param>
+    /// <param name="selectFilter">Legal targets offered for selection.</param>
+    /// <param name="state">Current duel state when the effect resolves.</param>
     /// <returns>
     /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
     /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
+    /// Empty <paramref name="selectFilter"/> yields <c>Resolvable</c> with no events (no chain link).
     /// </returns>
     /// <remarks>Delegates to internal target selection implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.selectOpponentMonster(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,YugiohBot.Duel.ActionResolution},YugiohBot.Duel.GameState)"/>
-    val returnOpponentToHand: GameState -> Result<ActionResolution, GameError>
-
-    /// <summary>
-    /// Prompts to destroy one opponent monster.
-    /// Use with <see cref="M:YugiohBot.CardEffects.Monster.withChangeToDefense(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}},YugiohBot.CardEffects.Monster.T)"/>.
-    /// </summary>
-    /// <param name="state">Current duel state when the position change resolves.</param>
-    /// <returns>
-    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
-    /// </returns>
-    /// <remarks>Delegates to internal target selection implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.selectOpponentMonster(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,YugiohBot.Duel.ActionResolution},YugiohBot.Duel.GameState)"/>
-    val destroyOpponentMonster: GameState -> Result<ActionResolution, GameError>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    val returnOneMatching:
+        FieldTargetFilter -> GameState -> Result<ActionResolution, GameError>

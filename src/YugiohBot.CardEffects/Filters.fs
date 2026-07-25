@@ -10,6 +10,7 @@ module Filters =
     let faceUp = FiltersImpl.faceUp
     let hasName name = FiltersImpl.hasName name
     let controlledByActivePlayer = FiltersImpl.controlledByActivePlayer
+    let opponentMonster = FiltersImpl.opponentMonster
     let hasEquip equipFilter = FiltersImpl.hasEquip equipFilter
     let equipHasName name = FiltersImpl.equipHasName name
     let turnsSinceActivatedAtLeast minimum = FiltersImpl.turnsSinceActivatedAtLeast minimum

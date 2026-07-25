@@ -77,6 +77,15 @@ module internal FiltersImpl =
             | Some zones -> zones.MonsterZones |> List.choose id
             | None -> []
 
+    let opponentMonster : FieldTargetFilter =
+        fun state _source ->
+            match state.Zones |> Map.tryFind (opponentOf state.ActivePlayer) with
+            | Some zones ->
+                zones.MonsterZones
+                |> List.choose id
+                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+            | None -> []
+
     let allOf (filters: Filter list) : Filter =
         fun state ->
             match filters with

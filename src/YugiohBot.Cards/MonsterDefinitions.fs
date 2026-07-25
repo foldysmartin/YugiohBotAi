@@ -35,12 +35,12 @@ module internal MonsterDefinitions =
 
     let crassClown () =
         create "Crass Clown" 4 1350 1400 Fiend Dark
-        |> withChangeToAttack Targeting.returnOpponentToHand
+        |> withChangeToAttack (returnOneMatching opponentMonster)
         |> build
 
     let dreamClown () =
         create "Dream Clown" 3 1200 900 Warrior Earth
-        |> withChangeToDefense Targeting.destroyOpponentMonster
+        |> withChangeToDefense (destroyOneMatching None opponentMonster)
         |> build
 
     let cocoonOfEvolution () =

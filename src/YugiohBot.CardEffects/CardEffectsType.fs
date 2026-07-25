@@ -6,6 +6,8 @@ type Filter = GameState -> FieldMonster list
 
 type EquipFilter = GameState -> FieldSpellTrap list
 
+type FieldTargetFilter = GameState -> CardId -> CardId list
+
 type Buff =
     | IncreaseAttack of amount: int
     | IncreaseDefense of amount: int
