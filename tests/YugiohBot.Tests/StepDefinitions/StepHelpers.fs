@@ -372,6 +372,135 @@ let swordOfDarkDestructionCard (name: string) : Card =
 let justDessertsCard (name: string) : Card =
     catalogCard "JustDesserts" name
 
+/// <summary>
+/// Test-only Normal Trap: on resolve looks at the controller's deck and pauses for reorder
+/// (mirrors Big Eye look-reorder events so mid-chain CardInput can be exercised via the public API).
+/// </summary>
+let deckPeekTrapCard (name: string) (lookCount: int) : Card =
+    let baseCard = Trap.Normal.create name |> Trap.Normal.build
+    let cardId = baseCard.id
+
+    let rec buildPlaceDeckContinueWith
+        (remainingLooked: Card list)
+        (placedSoFar: CardId list)
+        : GameAction -> Result<ActionResolution, GameError> =
+        fun action ->
+            match action with
+            | SelectTarget (Target.Card selectedId) ->
+                if not (remainingLooked |> List.exists (fun card -> card.id = selectedId)) then
+                    Error (InvalidSelectTarget (Target.Card selectedId))
+                else
+                    let remainingAfter =
+                        remainingLooked |> List.filter (fun card -> card.id <> selectedId)
+
+                    let placedAfter = placedSoFar @ [ selectedId ]
+
+                    if List.isEmpty remainingAfter then
+                        Ok (
+                            ActionResolution.Resolvable (fun _ ->
+                                placedAfter |> List.map PlacedOnDeckTop)
+                        )
+                    else
+                        let choices =
+                            remainingAfter |> List.map (fun card -> SelectTarget (Target.Card card.id))
+
+                        Ok (
+                            ActionResolution.AwaitingInput (
+                                choices,
+                                buildPlaceDeckContinueWith remainingAfter placedAfter
+                            )
+                        )
+            | other -> Error (ActionNotAvailable other)
+
+    let awaitReorderFromVisibility (state: GameState) : ActionResolution =
+        match state.AdditionalVisibility with
+        | None -> ActionResolution.Resolvable (fun _ -> [])
+        | Some { lookedCards = looked } when List.isEmpty looked ->
+            ActionResolution.Resolvable (fun _ -> [])
+        | Some { lookedCards = looked } ->
+            ActionResolution.AwaitingInput (
+                looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),
+                buildPlaceDeckContinueWith looked []
+            )
+
+    let card = {
+        baseCard with
+            triggerEffect =
+                fun state event ->
+                    match event with
+                    | Activated activatedId when activatedId = cardId ->
+                        ActionResolution.Resolvable (fun resolveState ->
+                            let player = resolveState.ActivePlayer
+                            let deck = resolveState.Zones.[player].Deck
+                            let count = min lookCount (List.length deck)
+
+                            if count = 0 then
+                                [ Destroyed cardId ]
+                            else
+                                let lookedIds =
+                                    deck
+                                    |> List.take count
+                                    |> List.map (fun looked -> looked.id)
+
+                                [ Destroyed cardId; LookedAtDeck (player, lookedIds) ])
+                    | LookedAtDeck (player, _) when
+                        player = state.ActivePlayer
+                        && match GameQueries.findCardLocation state cardId with
+                           | OnField (owner, _) -> owner = player
+                           | InGraveyard owner -> owner = player
+                           | _ -> false
+                        ->
+                        awaitReorderFromVisibility state
+                    | _ -> ActionResolution.Resolvable (fun _ -> [])
+    }
+
+    registerCard name card.id
+    card
+
+/// <summary>Test-only Normal Trap: destroys a named monster (via card registry) then itself.</summary>
+let testDestroyTrapCard (name: string) (targetMonsterName: string) : Card =
+    let baseCard = Trap.Normal.create name |> Trap.Normal.build
+    let cardId = baseCard.id
+
+    let card = {
+        baseCard with
+            triggerEffect =
+                fun _state event ->
+                    match event with
+                    | Activated activatedId when activatedId = cardId ->
+                        ActionResolution.Resolvable (fun _ ->
+                            [
+                                Destroyed (lookupCardId targetMonsterName)
+                                Destroyed cardId
+                            ])
+                    | _ -> ActionResolution.Resolvable (fun _ -> [])
+    }
+
+    registerCard name card.id
+    card
+
+/// <summary>Test-only Normal Trap: flips a named face-down monster face-up, then destroys itself.</summary>
+let testRevealTrapCard (name: string) (targetMonsterName: string) : Card =
+    let baseCard = Trap.Normal.create name |> Trap.Normal.build
+    let cardId = baseCard.id
+
+    let card = {
+        baseCard with
+            triggerEffect =
+                fun _state event ->
+                    match event with
+                    | Activated activatedId when activatedId = cardId ->
+                        ActionResolution.Resolvable (fun _ ->
+                            [
+                                Flipped (lookupCardId targetMonsterName)
+                                Destroyed cardId
+                            ])
+                    | _ -> ActionResolution.Resolvable (fun _ -> [])
+    }
+
+    registerCard name card.id
+    card
+
 let private findSpellCatalogKey (name: string) : string option =
     Cards.all
     |> List.tryPick (function
@@ -411,7 +540,10 @@ let spellCardForHand (name: string) : Card =
 let trapCardForHand (name: string) : Card =
     match findTrapCatalogKey name with
     | Some key -> catalogCard key name
-    | None -> justDessertsCard name
+    | None ->
+        match name with
+        | "Deck Peek" -> deckPeekTrapCard name 5
+        | _ -> justDessertsCard name
 
 let normalSpellCard (name: string) : Card =
     blueMedicineCard name
@@ -927,6 +1059,39 @@ let placeFaceDownTrapInZone
     (setOnTurn: int)
     : GameState =
     let card = trapCardForHand name
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = FaceDown
+        SetOnTurn = Some setOnTurn
+        EquippedTo = None
+        ActivatedOnTurn = None
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedSpellTrapZones =
+        zones.SpellTrapZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
+let placeFaceDownTestTrapInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (trapName: string)
+    (targetMonsterName: string)
+    (setOnTurn: int)
+    : GameState =
+    let card =
+        match trapName with
+        | "Test Destroy" -> testDestroyTrapCard trapName targetMonsterName
+        | "Test Reveal" -> testRevealTrapCard trapName targetMonsterName
+        | _ -> failwith $"Unknown test trap: {trapName}"
 
     let fieldSpellTrap = {
         Card = card

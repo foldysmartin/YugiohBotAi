@@ -770,9 +770,9 @@ module internal Game =
             | ActionResolution.Resolvable resolve when isFlipSummonedSubject event sourceCardId ->
                 match resolve state with
                 | [] -> None
-                | events ->
+                | _ ->
                     let stateWithLink =
-                        ChainController.registerActivation state sourceCardId (fun _ -> events)
+                        ChainController.registerActivation state sourceCardId resolve
 
                     Some (TriggerComplete stateWithLink)
             | ActionResolution.Resolvable resolve ->
@@ -1478,7 +1478,18 @@ module internal Game =
                     | _ -> Error (ActionNotAvailable action)
                 else
                     continueWith action
-                    |> Result.map tryResumeBattleDamage
+                    |> Result.map (fun stateAfterInput ->
+                        let afterLifo =
+                            if
+                                stateAfterInput.GameOver.IsNone
+                                && stateAfterInput.PendingResolution.IsNone
+                                && not (List.isEmpty stateAfterInput.Chain)
+                            then
+                                ChainController.resolveLIFO foldEvents stateAfterInput
+                            else
+                                stateAfterInput
+
+                        tryResumeBattleDamage afterLifo)
             | Some (FastActionWindow (choices, _, _)) ->
                 if not (List.contains action choices) then
                     Error (ActionNotAvailable action)

@@ -10,6 +10,8 @@ module internal TriggerComposition =
         | Error _ -> ActionResolution.Resolvable (fun _ -> [])
 
     // Outer layer runs first; empty Resolvable [] falls through to the inner trigger.
+    // Non-empty Resolvable bodies are not frozen — the resolve function is returned as-is
+    // so chain links can read the board at LIFO resolve time.
     let wrapTrigger (outer: GameState -> GameEvent -> ActionResolution option) (card: Card) : Card =
         let inner = card.triggerEffect
 
@@ -21,5 +23,5 @@ module internal TriggerComposition =
                     | Some (ActionResolution.Resolvable resolve) ->
                         match resolve state with
                         | [] -> inner state event
-                        | events -> ActionResolution.Resolvable (fun _ -> events)
+                        | _ -> ActionResolution.Resolvable resolve
                     | None -> inner state event }

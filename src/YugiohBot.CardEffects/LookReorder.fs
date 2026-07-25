@@ -49,15 +49,17 @@ module internal LookReorder =
                 )
             )
 
-    let resolve (lookCount: int) (state: GameState) : Result<ActionResolution, GameError> =
-        let player = state.ActivePlayer
-        let deck = state.Zones.[player].Deck
-        let count = min lookCount (List.length deck)
+    let resolve (lookCount: int) (_state: GameState) : Result<ActionResolution, GameError> =
+        Ok (
+            ActionResolution.Resolvable (fun resolveState ->
+                let player = resolveState.ActivePlayer
+                let deck = resolveState.Zones.[player].Deck
+                let count = min lookCount (List.length deck)
 
-        if count = 0 then
-            Ok (ActionResolution.Resolvable (fun _ -> []))
-        else
-            let looked, _rest = List.splitAt count deck
-            let lookedIds = looked |> List.map (fun card -> card.id)
-
-            Ok (ActionResolution.Resolvable (fun _ -> [ LookedAtDeck (player, lookedIds) ]))
+                if count = 0 then
+                    []
+                else
+                    let looked, _rest = List.splitAt count deck
+                    let lookedIds = looked |> List.map (fun card -> card.id)
+                    [ LookedAtDeck (player, lookedIds) ])
+        )

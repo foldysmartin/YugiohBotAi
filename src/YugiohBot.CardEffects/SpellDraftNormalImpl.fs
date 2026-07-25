@@ -47,12 +47,13 @@ module internal SpellDraftNormalImpl =
                 fun state event ->
                     match event with
                     | Activated cardId when cardId = card.id ->
-                        let swapEvents =
-                            BuffBehaviourCore.faceUpMonstersOnField state
-                            |> List.map (fun fieldMonster ->
-                                ModificationApplied (fieldMonster.Card.id, SwapAttackAndDefense card.id))
+                        ActionResolution.Resolvable (fun resolveState ->
+                            let swapEvents =
+                                BuffBehaviourCore.faceUpMonstersOnField resolveState
+                                |> List.map (fun fieldMonster ->
+                                    ModificationApplied (fieldMonster.Card.id, SwapAttackAndDefense card.id))
 
-                        ActionResolution.Resolvable (fun _ -> (swapEvents @ [ Destroyed card.id ]))
+                            swapEvents @ [ Destroyed card.id ])
                     | TurnEnded ->
                         let removalEvents =
                             BuffBehaviourCore.allMonstersOnField state

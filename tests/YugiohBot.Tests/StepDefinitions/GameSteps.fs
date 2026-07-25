@@ -1848,6 +1848,25 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-down test trap "(.*)" for monster "(.*)" set on turn (.*)``
+        (playerName, zoneIndex, trapName, targetMonsterName, setOnTurn)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceDownTestTrapInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    trapName
+                    targetMonsterName
+                    (int setOnTurn)
+            )
+
+    [<Given>]
+    [<When>]
     member _.``the active player has field spell "(.*)" in hand`` (name) =
         let current = requireState ()
         state <- Some (addFieldSpellToHand current current.ActivePlayer name)
@@ -2851,6 +2870,22 @@ type GameSteps() =
                     ActivePlayer = player
                     TurnNumber = turn
                     Phase = BattlePhase BattleStep.Battle
+            }
+
+    [<Given>]
+    [<When>]
+    member _.``it is player (.*)'s turn in Main Phase 1 on turn (.*)`` (playerName, turnNumber) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let turn = int turnNumber
+
+        state <-
+            Some {
+                current with
+                    PlayerTurn = player
+                    ActivePlayer = player
+                    TurnNumber = turn
+                    Phase = MainPhase1
             }
 
     [<Given>]
