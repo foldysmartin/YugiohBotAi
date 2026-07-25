@@ -19,7 +19,8 @@ module internal MonsterDefinitions =
                 monster.MonsterType
                 monster.Attribute
             |> build
-        | CardDefinition.Spell _ -> failwith "Expected monster definition for vanilla"
+        | CardDefinition.Spell _
+        | CardDefinition.Trap _ -> failwith "Expected monster definition for vanilla"
 
     let bladefly () =
         create "Bladefly" 2 600 350 Insect Wind

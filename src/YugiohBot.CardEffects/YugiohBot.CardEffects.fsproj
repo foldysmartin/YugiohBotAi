@@ -129,10 +129,15 @@
 
     <Compile Include="Spell.fs" />
 
+    <Compile Include="TrapCards.fs" />
 
+    <Compile Include="TrapDraftNormalImpl.fs" />
 
+    <Compile Include="TrapBuilderImpl.fs" />
 
+    <Compile Include="Trap.fsi" />
 
+    <Compile Include="Trap.fs" />
 
     <Compile Include="MonsterBuilderImpl.fs" />
 

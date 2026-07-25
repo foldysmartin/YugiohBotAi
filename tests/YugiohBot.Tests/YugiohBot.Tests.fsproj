@@ -53,6 +53,10 @@
     <EmbeddedResource Include="Features\ChainAndPass.feature" />
     <EmbeddedResource Include="Features\ChainPriority.feature" />
     <EmbeddedResource Include="Features\FastActionWindows.feature" />
+    <EmbeddedResource Include="Features\TrapCards.feature" />
+    <EmbeddedResource Include="Features\TrapTiming.feature" />
+    <EmbeddedResource Include="Features\JustDesserts.feature" />
+    <EmbeddedResource Include="Features\ChainResolve.feature" />
   </ItemGroup>
 
   <ItemGroup>

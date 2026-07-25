@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 39 definitions
+Scenario: Card pool contains exactly 40 definitions
 
-    Then the card pool contains 39 definitions
+    Then the card pool contains 40 definitions
 
 
 
@@ -221,6 +221,12 @@ Scenario: Silver Bow and Arrow is an equip spell in the pool
 Scenario: Sword of Dark Destruction is an equip spell in the pool
 
     Then card definition "SwordOfDarkDestruction" is an equip spell named "Sword of Dark Destruction"
+
+
+
+Scenario: Just Desserts is a normal trap in the pool
+
+    Then card definition "JustDesserts" is a normal trap named "Just Desserts"
 
 
 

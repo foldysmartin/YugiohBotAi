@@ -588,7 +588,7 @@ module internal Game =
                     let updatedSpellTrap =
                         fieldSpellTrapFaceUp
                             spellTrap.Card
-                            None
+                            spellTrap.SetOnTurn
                             spellTrap.EquippedTo
                             (Some state.TurnNumber)
 
@@ -609,7 +609,7 @@ module internal Game =
                     let updatedFieldSpell =
                         fieldSpellTrapFaceUp
                             fieldSpell.Card
-                            None
+                            fieldSpell.SetOnTurn
                             fieldSpell.EquippedTo
                             (Some state.TurnNumber)
 
@@ -782,10 +782,14 @@ module internal Game =
             loop cards state
 
         and private finishDeclaredChain (state: GameState) : GameState =
-            if not (List.isEmpty state.Chain) && state.PendingResolution.IsNone then
-                ChainController.afterChainLinkDeclared state
-            else
+            if List.isEmpty state.Chain then
                 state
+            else
+                match state.PendingResolution with
+                | None
+                | Some (FastActionWindow _) ->
+                    ChainController.afterChainLinkDeclared state
+                | Some (CardInput _) -> state
 
         and private runTriggerEffects (state: GameState) (event: GameEvent) : TriggerPassResult =
             match runTriggerEffectsForCards state event (collectTriggerCards state) with
@@ -923,7 +927,7 @@ module internal Game =
         )
 
     let private activateFromFieldEvents (state: GameState) (card: Card) (player: PlayerId) (zone: FieldZone) : Result<Events, GameError> =
-        if player <> state.PlayerTurn then
+        if player <> state.ActivePlayer then
             Error (CardNotOnField card.id)
         else
             match zone with
@@ -1240,11 +1244,17 @@ module internal Game =
                             )
                         ) }
             | ActionResolution.Resolvable resolve ->
-                let stateAfterContinue = { state with PendingResolution = None }
+                let stateAfterContinue =
+                    match state.PendingResolution with
+                    | Some (FastActionWindow _) -> state
+                    | Some (CardInput _)
+                    | None -> { state with PendingResolution = None }
 
                 if ChainController.isFaceUpSpellOrTrap stateAfterContinue sourceCardId then
+                    let cleared = { stateAfterContinue with PendingResolution = None }
+
                     let registered =
-                        ChainController.registerActivation stateAfterContinue sourceCardId resolve
+                        ChainController.registerActivation cleared sourceCardId resolve
 
                     let afterDeclare = ChainController.afterChainLinkDeclared registered
 

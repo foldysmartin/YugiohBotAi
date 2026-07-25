@@ -36,7 +36,7 @@ Scenario: Activate in Main Phase 1 succeeds
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player has spell "BlueMedicine" in hand
-    When the active player activates "BlueMedicine" from hand without resolving the chain
+    When the active player activates "BlueMedicine" from hand allowing for fastActions
     Then a fast-action window is open
     And the active player is player 2
     And available actions include Pass

@@ -232,6 +232,14 @@ type CardsSteps() =
         | CardDefinition.Monster _ | CardDefinition.Trap _ -> failwith $"Expected spell definition for key {key}"
 
     [<Then>]
+    member _.``card definition "(.*)" is a normal trap named "(.*)"`` (key, expectedName) =
+        match findDefinition key with
+        | CardDefinition.Trap trap ->
+            Assert.Equal(TrapType.Normal, trap.TrapType)
+            Assert.Equal(expectedName, trap.Name)
+        | CardDefinition.Monster _ | CardDefinition.Spell _ -> failwith $"Expected trap definition for key {key}"
+
+    [<Then>]
     member _.``the instantiated card is a normal spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->

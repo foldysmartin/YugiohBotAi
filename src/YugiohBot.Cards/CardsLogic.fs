@@ -35,8 +35,10 @@ module internal CardsLogic =
             | "SilverBowAndArrow" -> SpellDefinitions.silverBowAndArrow ()
             | "SwordOfDarkDestruction" -> SpellDefinitions.swordOfDarkDestruction ()
             | _ -> failwith $"Unknown spell definition key: {spell.Key}"
-        | CardDefinition.Trap _ ->
-            failwith "Trap definitions not implemented"
+        | CardDefinition.Trap trap ->
+            match trap.Key with
+            | "JustDesserts" -> TrapDefinitions.justDesserts ()
+            | _ -> failwith $"Unknown trap definition key: {trap.Key}"
 
     let validateEntries (entries: CardDefinition list) : Result<unit, DeckError> =
         let actual = entries.Length

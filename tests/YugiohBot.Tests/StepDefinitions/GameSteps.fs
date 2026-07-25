@@ -1570,6 +1570,14 @@ type GameSteps() =
         | Error e -> failwith $"Expected Ok from ChangePhase MainPhase2, got Error {e}"
 
     [<When>]
+    member _.``the active player enters Main Phase 2 allowing for fastActions`` () =
+        match Duel.apply (requireState ()) enterMainPhase2 with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from ChangePhase MainPhase2, got Error {e}"
+
+    [<When>]
     member _.``the active player attempts to enter Main Phase 2`` () =
         match Duel.apply (requireState ()) enterMainPhase2 with
         | Ok _ -> failwith "Expected Error from ChangePhase MainPhase2, got Ok"
@@ -1722,7 +1730,7 @@ type GameSteps() =
         applyActionExpectError Pass
 
     [<When>]
-    member _.``the active player activates "(.*)" from hand without resolving the chain`` (name) =
+    member _.``the active player activates "(.*)" from hand allowing for fastActions`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
         applyActivateFromHandCompletingZoneWithoutResolving card.id
@@ -1794,6 +1802,39 @@ type GameSteps() =
         let current = requireState ()
         let card = spellCardForHand name
         state <- Some (addSpellToHand current current.ActivePlayer card)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) has spell "(.*)" in hand`` (playerName, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+        let card = spellCardForHand name
+        state <- Some (addSpellToHand current player card)
+
+    [<Given>]
+    [<When>]
+    member _.``the active player has trap "(.*)" in hand`` (name) =
+        let current = requireState ()
+        let card = trapCardForHand name
+        state <- Some (addSpellToHand current current.ActivePlayer card)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-down trap "(.*)" set on turn (.*)``
+        (playerName, zoneIndex, name, setOnTurn)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceDownTrapInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    name
+                    (int setOnTurn)
+            )
 
     [<Given>]
     [<When>]
@@ -1919,6 +1960,17 @@ type GameSteps() =
         let current = requireState ()
         let card = findCardByName current name
         applyActionExpectOkPassingWindows (Activate card.id)
+
+    [<When>]
+    member _.``the active player activates "(.*)" from set zone allowing for fastActions`` (name) =
+        let current = requireState ()
+        let card = findCardByName current name
+
+        match Duel.apply current (Activate card.id) with
+        | Ok next ->
+            state <- Some next
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from Activate, got Error {e}"
 
     [<When>]
     member _.``the active player activates "(.*)" from hand`` (name) =
@@ -2184,6 +2236,18 @@ type GameSteps() =
         let current = requireState ()
         let cardId = lookupCardId name
         Assert.False(hasActivateAction current cardId)
+
+    [<Then>]
+    member _.``Activate is available for "(.*)"`` (name) =
+        let current = requireState ()
+        let cardId = lookupCardId name
+        Assert.True(hasActivateAction current cardId)
+
+    [<Then>]
+    member _.``available actions include Activate for "(.*)"`` (name) =
+        let current = requireState ()
+        let cardId = lookupCardId name
+        Assert.Contains(Activate cardId, Duel.actions current)
 
     [<Then>]
     member _.``SpecialSummon is not available for "(.*)"`` (name) =

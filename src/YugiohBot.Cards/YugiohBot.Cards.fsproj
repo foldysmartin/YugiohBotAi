@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Compile Include="SpellDefinitions.fs" />
+    <Compile Include="TrapDefinitions.fs" />
     <Compile Include="CardsType.fsi" />
     <Compile Include="CardsType.fs" />
     <Compile Include="MonsterDefinitions.fs" />

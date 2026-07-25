@@ -369,10 +369,19 @@ let silverBowAndArrowCard (name: string) : Card =
 let swordOfDarkDestructionCard (name: string) : Card =
     catalogCard "SwordOfDarkDestruction" name
 
+let justDessertsCard (name: string) : Card =
+    catalogCard "JustDesserts" name
+
 let private findSpellCatalogKey (name: string) : string option =
     Cards.all
     |> List.tryPick (function
         | CardDefinition.Spell spell when spell.Key = name || spell.Name = name -> Some spell.Key
+        | _ -> None)
+
+let private findTrapCatalogKey (name: string) : string option =
+    Cards.all
+    |> List.tryPick (function
+        | CardDefinition.Trap trap when trap.Key = name || trap.Name = name -> Some trap.Key
         | _ -> None)
 
 let private fieldSpellCatalogKey (name: string) : string option =
@@ -398,6 +407,11 @@ let spellCardForHand (name: string) : Card =
         match name with
         | "BlueMed" -> blueMedicineCard name
         | _ -> failwith $"Unknown spell name for hand: {name}"
+
+let trapCardForHand (name: string) : Card =
+    match findTrapCatalogKey name with
+    | Some key -> catalogCard key name
+    | None -> justDessertsCard name
 
 let normalSpellCard (name: string) : Card =
     blueMedicineCard name
@@ -890,6 +904,34 @@ let placeSpellTrapInZone
         Card = card
         Position = position
         SetOnTurn = Some state.TurnNumber
+        EquippedTo = None
+        ActivatedOnTurn = None
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedSpellTrapZones =
+        zones.SpellTrapZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
+let placeFaceDownTrapInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (name: string)
+    (setOnTurn: int)
+    : GameState =
+    let card = trapCardForHand name
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = FaceDown
+        SetOnTurn = Some setOnTurn
         EquippedTo = None
         ActivatedOnTurn = None
     }

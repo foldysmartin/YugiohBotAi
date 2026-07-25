@@ -147,3 +147,19 @@ let ``Chain Priority`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FastActionWindows.feature")>]
 let ``Fast Action Windows`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.TrapCards.feature")>]
+let ``Trap Cards`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.TrapTiming.feature")>]
+let ``Trap Timing`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.JustDesserts.feature")>]
+let ``Just Desserts`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ChainResolve.feature")>]
+let ``Chain Resolve`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

@@ -17,6 +17,9 @@ module internal CardsData =
     let private spell key name spellType =
         CardDefinition.Spell {| Key = key; Name = name; SpellType = spellType |}
 
+    let private trap key name trapType =
+        CardDefinition.Trap {| Key = key; Name = name; TrapType = trapType |}
+
     let all =
         [ monster "BasicInsect" "Basic Insect" 500 700 2 Insect Earth
           monster "BeaverWarrior" "Beaver Warrior" 1200 1500 4 BeastWarrior Earth
@@ -56,4 +59,5 @@ module internal CardsData =
           spell "PowerOfKaishin" "Power of Kaishin" SpellType.Equip
           spell "RaiseBodyHeat" "Raise Body Heat" SpellType.Equip
           spell "SilverBowAndArrow" "Silver Bow and Arrow" SpellType.Equip
-          spell "SwordOfDarkDestruction" "Sword of Dark Destruction" SpellType.Equip ]
+          spell "SwordOfDarkDestruction" "Sword of Dark Destruction" SpellType.Equip
+          trap "JustDesserts" "Just Desserts" TrapType.Normal ]
