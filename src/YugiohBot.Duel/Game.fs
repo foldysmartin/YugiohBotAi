@@ -710,6 +710,7 @@ module internal Game =
             (state: GameState)
             (choices: GameAction list)
             (continueWith: GameAction -> Result<ActionResolution, GameError>)
+            (declareFlipSummonChain: bool)
             : GameState =
             let stateWithOwner = withEffectOwnerActivePlayer state sourceCardId
 
@@ -723,19 +724,37 @@ module internal Game =
                                 match continueWith action with
                                 | Error e -> Error e
                                 | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
-                                    Ok (pauseOnAwaitingInput sourceCardId stateWithOwner nestedChoices nestedContinue)
+                                    Ok (
+                                        pauseOnAwaitingInput
+                                            sourceCardId
+                                            stateWithOwner
+                                            nestedChoices
+                                            nestedContinue
+                                            declareFlipSummonChain
+                                    )
                                 | Ok (ActionResolution.Resolvable resolve) ->
                                     let cleared = { stateWithOwner with PendingResolution = None }
 
-                                    match resolve cleared with
-                                    | [] -> Ok cleared
-                                    | events -> Ok (foldResolvedEvents cleared events)
+                                    if declareFlipSummonChain then
+                                        let registered =
+                                            ChainController.registerActivation cleared sourceCardId resolve
+
+                                        Ok (ChainController.afterChainLinkDeclared registered)
+                                    else
+                                        match resolve cleared with
+                                        | [] -> Ok cleared
+                                        | events -> Ok (foldResolvedEvents cleared events)
                         )
                     ) }
 
         and private isActivatedSubject (event: GameEvent) (cardId: CardId) =
             match event with
             | Activated activatedId when activatedId = cardId -> true
+            | _ -> false
+
+        and private isFlipSummonedSubject (event: GameEvent) (cardId: CardId) =
+            match event with
+            | FlipSummoned flipSummonedId when flipSummonedId = cardId -> true
             | _ -> false
 
         and private processTriggerResolution
@@ -748,6 +767,14 @@ module internal Game =
             | ActionResolution.Resolvable resolve when isActivatedSubject event sourceCardId ->
                 let stateWithLink = ChainController.registerActivation state sourceCardId resolve
                 Some (TriggerComplete stateWithLink)
+            | ActionResolution.Resolvable resolve when isFlipSummonedSubject event sourceCardId ->
+                match resolve state with
+                | [] -> None
+                | events ->
+                    let stateWithLink =
+                        ChainController.registerActivation state sourceCardId (fun _ -> events)
+
+                    Some (TriggerComplete stateWithLink)
             | ActionResolution.Resolvable resolve ->
                 match resolve state with
                 | [] -> None
@@ -761,7 +788,12 @@ module internal Game =
             | ActionResolution.AwaitingInput (choices, continueWith) ->
                 Some (
                     TriggerPaused (
-                        pauseOnAwaitingInput sourceCardId state choices continueWith
+                        pauseOnAwaitingInput
+                            sourceCardId
+                            state
+                            choices
+                            continueWith
+                            (isFlipSummonedSubject event sourceCardId)
                     )
                 )
 
@@ -796,7 +828,8 @@ module internal Game =
             | TriggerPaused paused -> TriggerPaused paused
             | TriggerComplete completed ->
                 match event with
-                | Activated _ -> TriggerComplete (finishDeclaredChain completed)
+                | Activated _
+                | FlipSummoned _ -> TriggerComplete (finishDeclaredChain completed)
                 | _ -> TriggerComplete completed
 
         and private runContinuousEffects (state: GameState) : GameState =
@@ -1523,7 +1556,7 @@ module internal Game =
                             Error (CardNotOnField cardId)
                         | Some (_, _, fieldMonster) ->
                             PositionEligibility.validateFlipSummon state fieldMonster.Card.id
-                            |> handleCardApplyResult fieldMonster.Card.id state RemainIdle
+                            |> handleCardApplyResult fieldMonster.Card.id state OpenOpportunityWindow
                 | ChangePosition cardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)

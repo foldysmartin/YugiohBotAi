@@ -38,6 +38,26 @@ module DemoCommon =
 
         { zones with MonsterZones = updated }
 
+    let placeFaceDownSpellTrap
+        (zones: PlayerZones)
+        (zoneIndex: int)
+        (card: Card)
+        (setOnTurn: int)
+        : PlayerZones =
+        let fieldSpellTrap = {
+            Card = card
+            Position = FaceDown
+            SetOnTurn = Some setOnTurn
+            EquippedTo = None
+            ActivatedOnTurn = None
+        }
+
+        let updated =
+            zones.SpellTrapZones
+            |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+        { zones with SpellTrapZones = updated }
+
     /// Ends the turn quickly so you stay in control of the practice duel.
     let passiveOpponent : Player =
         fun _ legal ->
@@ -47,6 +67,22 @@ module DemoCommon =
                 | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
                 | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
                 | _ -> None)
+            |> Option.defaultValue legal.[0]
+
+    /// Prefer activating a legal trap when available; otherwise behave like <c>passiveOpponent</c>.
+    let trapResponseOpponent : Player =
+        fun _ legal ->
+            legal
+            |> List.tryFind (function
+                | Activate _ -> true
+                | _ -> false)
+            |> Option.orElseWith (fun () ->
+                legal
+                |> List.tryPick (function
+                    | Pass -> Some Pass
+                    | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
+                    | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
+                    | _ -> None))
             |> Option.defaultValue legal.[0]
 
     let freshMainPhase1State (player1Zones: PlayerZones) (player2Zones: PlayerZones) : GameState =
@@ -63,7 +99,12 @@ module DemoCommon =
             AdditionalVisibility = None
         }
 
-    let runDemo (io: ConsoleIO) (printIntro: ConsoleIO -> unit) (initialState: GameState) : int =
+    let runDemoWithOpponent
+        (io: ConsoleIO)
+        (printIntro: ConsoleIO -> unit)
+        (initialState: GameState)
+        (opponent: Player)
+        : int =
         printIntro io
 
         let humanPlayer = ConsolePlayer.create io Player1
@@ -72,7 +113,7 @@ module DemoCommon =
             GameLoop.runDuel
                 (function
                 | Player1 -> humanPlayer
-                | Player2 -> passiveOpponent)
+                | Player2 -> opponent)
                 initialState
 
         io.WriteLine ""
@@ -82,3 +123,6 @@ module DemoCommon =
         match finalState.GameOver with
         | Some _ -> 0
         | None -> 1
+
+    let runDemo (io: ConsoleIO) (printIntro: ConsoleIO -> unit) (initialState: GameState) : int =
+        runDemoWithOpponent io printIntro initialState passiveOpponent

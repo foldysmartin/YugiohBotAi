@@ -51,15 +51,25 @@ module internal ChainController =
     let resolveLIFO (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
         let rec loop (current: GameState) : GameState =
             match List.rev current.Chain with
-            | [] -> finishWindow current
-            | (_, resolve) :: _ ->
+            | [] ->
+                match current.PendingResolution with
+                | Some (CardInput _) -> current
+                | Some (FastActionWindow _)
+                | None -> finishWindow current
+            | (cardId, resolve) :: _ ->
                 let stateWithoutLink = { current with Chain = dropLastLink current.Chain }
-                let events = resolve stateWithoutLink
+
+                let stateForResolve =
+                    match controllerOf stateWithoutLink cardId with
+                    | Some owner -> { stateWithoutLink with ActivePlayer = owner }
+                    | None -> stateWithoutLink
+
+                let events = resolve stateForResolve
                 let afterEvents =
                     if List.isEmpty events then
-                        stateWithoutLink
+                        stateForResolve
                     else
-                        foldEvents stateWithoutLink events
+                        foldEvents stateForResolve events
 
                 if afterEvents.GameOver.IsSome then
                     let cleared = discardWindowContinuation afterEvents
@@ -69,7 +79,10 @@ module internal ChainController =
                         PendingResolution = None
                         ActivePlayer = cleared.PlayerTurn }
                 else
-                    loop afterEvents
+                    match afterEvents.PendingResolution with
+                    | Some (CardInput _) -> afterEvents
+                    | Some (FastActionWindow _)
+                    | None -> loop afterEvents
 
         loop state
 

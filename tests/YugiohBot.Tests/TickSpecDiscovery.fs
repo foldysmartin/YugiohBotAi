@@ -163,3 +163,11 @@ let ``Just Desserts`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ChainResolve.feature")>]
 let ``Chain Resolve`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FlipSummonWindows.feature")>]
+let ``Flip Summon Windows`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MidChainGameOver.feature")>]
+let ``Mid-chain Game Over`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

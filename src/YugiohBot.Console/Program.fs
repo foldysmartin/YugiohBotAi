@@ -115,5 +115,7 @@ let main argv =
         EquipSpellDemo.run io
     elif hasFlag argv "moth-demo" then
         MothEvolutionDemo.run io
+    elif hasFlag argv "trap-demo" then
+        TrapDemo.run io
     else
         runStandardDuel io

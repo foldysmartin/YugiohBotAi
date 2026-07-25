@@ -161,6 +161,52 @@ module internal Display =
         | Some { lookedCards = lookedCards; visibleTo = _ } ->
             [ $"  Opponent is reordering {lookedCards.Length} looked card(s)" ]
 
+    let private findCardById (state: GameState) (cardId: CardId) : Card option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (_, zones) ->
+            zones.Hand
+            |> List.tryFind (fun card -> card.id = cardId)
+            |> Option.orElse (
+                zones.Deck |> List.tryFind (fun card -> card.id = cardId)
+            )
+            |> Option.orElse (
+                zones.Graveyard |> List.tryFind (fun card -> card.id = cardId)
+            )
+            |> Option.orElse (
+                zones.MonsterZones
+                |> List.tryPick (function
+                    | Some monster when monster.Card.id = cardId -> Some monster.Card
+                    | _ -> None)
+            )
+            |> Option.orElse (
+                zones.SpellTrapZones
+                |> List.tryPick (function
+                    | Some spellTrap when spellTrap.Card.id = cardId -> Some spellTrap.Card
+                    | _ -> None)
+            )
+            |> Option.orElse (
+                match zones.FieldZone with
+                | Some field when field.Card.id = cardId -> Some field.Card
+                | _ -> None
+            ))
+
+    let private formatChain (state: GameState) : string list =
+        match state.Chain with
+        | [] -> []
+        | links ->
+            let linkLines =
+                links
+                |> List.mapi (fun index (cardId, _) ->
+                    let name =
+                        match findCardById state cardId with
+                        | Some card -> cardDisplayName card
+                        | None -> "Unknown"
+
+                    $"  CL{index + 1}: \"{name}\"")
+
+            [ ""; $"Chain ({links.Length} link(s), resolve last first):"; yield! linkLines ]
+
     let formatBoard (humanPlayer: PlayerId) (state: GameState) : string =
         let opponentPlayer = opponentOf humanPlayer
         let humanZones = state.Zones.[humanPlayer]
@@ -202,7 +248,8 @@ module internal Display =
               $"Your deck: {humanZones.Deck.Length} | Opponent deck: {opponentZones.Deck.Length}"
               yield! formatLookedCards humanPlayer state
               $"Your graveyard: {formatGraveyard humanZones}"
-              $"Opponent graveyard: {formatGraveyard opponentZones}" ]
+              $"Opponent graveyard: {formatGraveyard opponentZones}"
+              yield! formatChain state ]
 
         lines |> String.concat Environment.NewLine
 

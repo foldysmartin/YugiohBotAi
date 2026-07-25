@@ -65,9 +65,14 @@ and [<NoEquality; NoComparison>] Card = {
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
     canAttack: GameState -> bool
 
-    /// <summary>Whether this card may be activated in the current state.</summary>
+    /// <summary>
+    /// Whether this card may be activated in the current state.
+    /// Spells and traps both use this hook; traps additionally enforce set-turn lock, never-from-hand,
+    /// and spell-speed / Battle Phase window rules inside their card-effects implementation.
+    /// </summary>
     /// <returns><c>true</c> when activation is legal; otherwise <c>false</c>.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="F:YugiohBot.Duel.PendingResolution.FastActionWindow"/>
     canActivate: GameState -> bool
 
     /// <summary>Whether this card may be special summoned in the current state.</summary>

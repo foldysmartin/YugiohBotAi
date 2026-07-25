@@ -1376,7 +1376,17 @@ type GameSteps() =
         | Error e -> applyError <- Some e
 
     [<When>]
-    member _.``the active player flips monster in zone (.*)`` (zoneIndex) =
+    member _.``the active player flips monster in zone (\d+)`` (zoneIndex) =
+        let current = requireState ()
+
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
+        | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
+
+    [<When>]
+    member _.``the active player flips monster in zone (\d+) allowing for fastActions`` (zoneIndex) =
         let current = requireState ()
 
         match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
@@ -2930,7 +2940,17 @@ type GameSteps() =
         | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
 
     [<When>]
-    member _.``player (.*) flips monster in zone (.*)`` (playerName, zoneIndex) =
+    member _.``player (.*) flips monster in zone (\d+)`` (playerName, zoneIndex) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+
+        match Duel.apply current (flipSummonForZone current (int zoneIndex)) with
+        | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from FlipSummon, got Error {e}"
+
+    [<When>]
+    member _.``player (.*) flips monster in zone (\d+) allowing for fastActions`` (playerName, zoneIndex) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
 
         match Duel.apply current (flipSummonForZone current (int zoneIndex)) with

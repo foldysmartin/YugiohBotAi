@@ -15,6 +15,7 @@
     <Compile Include="FieldSpellDemo.fs" />
     <Compile Include="EquipSpellDemo.fs" />
     <Compile Include="MothEvolutionDemo.fs" />
+    <Compile Include="TrapDemo.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
