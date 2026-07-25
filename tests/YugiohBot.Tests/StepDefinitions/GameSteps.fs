@@ -1853,6 +1853,21 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up trap "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeFaceUpTrapInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    name
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) spell trap zone (.*) has face-down test trap "(.*)" for monster "(.*)" set on turn (.*)``
         (playerName, zoneIndex, trapName, targetMonsterName, setOnTurn)
         =
@@ -3260,9 +3275,180 @@ type GameSteps() =
         | Error e -> failwith $"Expected Ok from SelectTarget card {targetName}, got Error {e}"
 
     [<When>]
+    member _.``the active player selects target "(.*)"`` (targetName) =
+        let current = requireState ()
+        let targetCardId = lookupCardId targetName
+
+        match Duel.apply current (SelectTarget (Target.Card targetCardId)) with
+        | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from SelectTarget card {targetName}, got Error {e}"
+
+    [<When>]
+    member _.``the active player selects target "(.*)" allowing for fastActions`` (targetName) =
+        applyActionExpectOk (SelectTarget (Target.Card (lookupCardId targetName)))
+
+    [<When>]
     member _.``the active player attempts to select opponent target "(.*)"`` (targetName) =
         let targetCardId = lookupCardId targetName
         applyActionExpectError (SelectTarget (Target.Card targetCardId))
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense man-eater bug monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Man-Eater Bug" then
+            failwith $"Expected Man-Eater Bug monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeManEaterBugInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense man-eater bug monster "(.*)" with (.*) atk and (.*) def``
+        (zoneIndex, monsterName, attack, defense)
+        =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Man-Eater Bug" then
+            failwith $"Expected Man-Eater Bug monster, got \"{monsterName}\""
+
+        validateCatalogMonsterStats "ManEaterBug" (int attack) (int defense)
+
+        state <-
+            Some(
+                placeManEaterBugInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense reaper of the cards monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Reaper of the Cards" then
+            failwith $"Expected Reaper of the Cards monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeReaperOfTheCardsInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense reaper of the cards monster "(.*)" with (.*) atk and (.*) def``
+        (zoneIndex, monsterName, attack, defense)
+        =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Reaper of the Cards" then
+            failwith $"Expected Reaper of the Cards monster, got \"{monsterName}\""
+
+        validateCatalogMonsterStats "ReaperOfTheCards" (int attack) (int defense)
+
+        state <-
+            Some(
+                placeReaperOfTheCardsInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense skelengel monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Skelengel" then
+            failwith $"Expected Skelengel monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeSkelengelInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense skelengel monster "(.*)"``
+        (playerName, zoneIndex, monsterName)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        if monsterName <> "Skelengel" then
+            failwith $"Expected Skelengel monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeSkelengelInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``opponent zone (.*) already has a face-down defense skelengel monster "(.*)" with (.*) atk and (.*) def``
+        (zoneIndex, monsterName, attack, defense)
+        =
+        let current = requireState ()
+        let opponent = opponentOf current.ActivePlayer
+
+        if monsterName <> "Skelengel" then
+            failwith $"Expected Skelengel monster, got \"{monsterName}\""
+
+        validateCatalogMonsterStats "Skelengel" (int attack) (int defense)
+
+        state <-
+            Some(
+                placeSkelengelInZone
+                    current
+                    opponent
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Then>]
+    member _.``select target "(.*)" is not available`` (targetName) =
+        let current = requireState ()
+        let targetCardId = lookupCardId targetName
+        Assert.False(Duel.actions current |> List.contains (SelectTarget (Target.Card targetCardId)))
+
+    [<Then>]
+    member _.``select target "(.*)" is available`` (targetName) =
+        let current = requireState ()
+        let targetCardId = lookupCardId targetName
+        Assert.True(Duel.actions current |> List.contains (SelectTarget (Target.Card targetCardId)))
 
     [<Then>]
     member _.``only clown target actions are available for player (.*)`` (playerName) =

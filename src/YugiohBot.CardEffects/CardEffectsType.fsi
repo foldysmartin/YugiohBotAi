@@ -30,6 +30,7 @@ type EquipFilter = GameState -> FieldSpellTrap list
 /// <seealso cref="T:YugiohBot.Duel.GameState"/>
 /// <seealso cref="T:YugiohBot.Duel.CardId"/>
 /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
+/// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
 /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
 /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
 type FieldTargetFilter = GameState -> CardId -> CardId list

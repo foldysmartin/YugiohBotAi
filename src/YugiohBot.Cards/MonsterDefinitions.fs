@@ -30,7 +30,7 @@ module internal MonsterDefinitions =
 
     let bigEye () =
         create "Big Eye" 4 1200 1000 Fiend Dark
-        |> withFlipLookReorder 5
+        |> withFlip (lookReorder 5)
         |> build
 
     let crassClown () =
@@ -41,6 +41,27 @@ module internal MonsterDefinitions =
     let dreamClown () =
         create "Dream Clown" 3 1200 900 Warrior Earth
         |> withChangeToDefense (destroyOneMatching None opponentMonster)
+        |> build
+
+    let manEaterBug () =
+        create "Man-Eater Bug" 2 450 600 Insect Earth
+        |> withFlip (fun _ -> destroyOneMatching None monster)
+        |> build
+
+    let reaperOfTheCards () =
+        create "Reaper of the Cards" 5 1380 1930 Fiend Dark
+        |> withFlip (fun _ ->
+            destroyOneMatching
+                (Some Field.isTrap)
+                (Field.anyOf [
+                    Field.allOf [ Field.faceUp; Field.isTrap; Field.inSpellTrapZone ]
+                    Field.allOf [ Field.faceDown; Field.inSpellTrapZone ]
+                ]))
+        |> build
+
+    let skelengel () =
+        create "Skelengel" 2 900 400 Fairy Light
+        |> withFlip (drawForController 1)
         |> build
 
     let cocoonOfEvolution () =

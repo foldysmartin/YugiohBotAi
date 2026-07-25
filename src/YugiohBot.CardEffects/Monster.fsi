@@ -42,20 +42,22 @@ module Monster =
     val withBuff: Filter -> Buff -> T -> T
 
     /// <summary>Appends a flip-effect behaviour layer that resolves when the monster is flipped face-up.</summary>
-    /// <param name="resolveFlip">Resolution function invoked on battle or manual flip.</param>
+    /// <param name="resolveFlip">
+    /// Resolution function invoked on battle or manual flip; receives this card's
+    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the flip layer appended.</returns>
-    /// <remarks>Delegates to internal monster builder implementation.</remarks>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// The flip layer also handles <c>LookedAtDeck</c> follow-up reorder input when a look-reorder
+    /// resolve marks this card as the pending source.
+    /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlipLookReorder(System.Int32,YugiohBot.CardEffects.Monster.T)"/>
-    val withFlip: (GameState -> Result<ActionResolution, GameError>) -> T -> T
-
-    /// <summary>Appends a flip effect that reveals and reorders the top deck cards.</summary>
-    /// <param name="lookCount">Maximum number of top deck cards to reveal.</param>
-    /// <param name="builder">Monster builder to extend.</param>
-    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the look-and-reorder flip layer appended.</returns>
-    /// <remarks>Delegates to <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}},YugiohBot.CardEffects.Monster.T)"/> with internal look-reorder resolution.</remarks>
-    val withFlipLookReorder: int -> T -> T
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    val withFlip:
+        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
     /// <param name="resolveChangeToAttack">Resolution function invoked after a flip summon or defense-to-attack position change.</param>

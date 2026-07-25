@@ -5,6 +5,7 @@ open YugiohBot.Duel
 open YugiohBot.CardEffects
 open YugiohBot.CardEffects.Filters
 open YugiohBot.CardEffects.Monster
+open YugiohBot.CardEffects.Targeting
 open YugiohBot.CardEffects.Spell
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
@@ -338,7 +339,7 @@ let cocoonOfEvolutionCard (name: string) : Card =
 let buffFlipLookReorderCard (name: string) : Card =
     create "BuffFlipLookReorder" 2 600 350 Insect Wind
     |> withBuff (hasAttribute Wind) (IncreaseAttack 500)
-    |> withFlipLookReorder 5
+    |> withFlip (lookReorder 5)
     |> build
     |> withDisplayName name
 
@@ -1085,6 +1086,33 @@ let placeFaceDownTrapInZone
             state.Zones
             |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
 
+let placeFaceUpTrapInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (name: string)
+    : GameState =
+    let card = trapCardForHand name
+
+    let fieldSpellTrap = {
+        Card = card
+        Position = FaceUp
+        SetOnTurn = None
+        EquippedTo = None
+        ActivatedOnTurn = Some state.TurnNumber
+    }
+
+    let zones = state.Zones.[player]
+
+    let updatedSpellTrapZones =
+        zones.SpellTrapZones
+        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+
+    { state with
+        Zones =
+            state.Zones
+            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+
 let placeFaceDownTestTrapInZone
     (state: GameState)
     (player: PlayerId)
@@ -1423,6 +1451,42 @@ let placeDreamClownInZone
     (summonedOnTurn: int)
     : GameState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (dreamClownCard ())
+
+let manEaterBugCard () : Card =
+    catalogCard "ManEaterBug" "Man-Eater Bug"
+
+let placeManEaterBugInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (manEaterBugCard ())
+
+let reaperOfTheCardsCard () : Card =
+    catalogCard "ReaperOfTheCards" "Reaper of the Cards"
+
+let placeReaperOfTheCardsInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (reaperOfTheCardsCard ())
+
+let skelengelCard () : Card =
+    catalogCard "Skelengel" "Skelengel"
+
+let placeSkelengelInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (skelengelCard ())
 
 let placeBuffFlipLookReorderMonsterInZone
     (state: GameState)

@@ -86,6 +86,118 @@ module internal FiltersImpl =
                 |> List.map (fun fieldMonster -> fieldMonster.Card.id)
             | None -> []
 
+    let monster : FieldTargetFilter =
+        fun state _source ->
+            allFieldMonsters state
+            |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+
+    let private allSpellTrapZoneOccupants (state: GameState) : FieldSpellTrap list =
+        state.Zones
+        |> Map.toList
+        |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> List.choose id)
+
+    let private fieldTargetIds (spellTraps: FieldSpellTrap list) =
+        spellTraps |> List.map (fun spellTrap -> spellTrap.Card.id)
+
+    let private isSpellTrapFaceUp (spellTrap: FieldSpellTrap) =
+        match spellTrap.Position with
+        | FaceUp -> true
+        | FaceDown -> false
+
+    let private isSpellTrapFaceDown (spellTrap: FieldSpellTrap) =
+        match spellTrap.Position with
+        | FaceDown -> true
+        | FaceUp -> false
+
+    let private isTrapCard (card: Card) =
+        match card.info with
+        | CardInfo.Trap _ -> true
+        | _ -> false
+
+    let private fieldFaceUp : FieldTargetFilter =
+        fun state _source ->
+            let monsterIds =
+                allFieldMonsters state
+                |> List.filter isFaceUp
+                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+
+            let spellTrapIds =
+                allFieldSpellTrapsWithController state
+                |> List.map snd
+                |> List.filter isSpellTrapFaceUp
+                |> fieldTargetIds
+
+            monsterIds @ spellTrapIds
+
+    let private fieldFaceDown : FieldTargetFilter =
+        fun state _source ->
+            let monsterIds =
+                allFieldMonsters state
+                |> List.filter (fun fieldMonster -> not (isFaceUp fieldMonster))
+                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+
+            let spellTrapIds =
+                allFieldSpellTrapsWithController state
+                |> List.map snd
+                |> List.filter isSpellTrapFaceDown
+                |> fieldTargetIds
+
+            monsterIds @ spellTrapIds
+
+    let private isTrap : FieldTargetFilter =
+        fun state _source ->
+            let monsterIds =
+                allFieldMonsters state
+                |> List.filter (fun fieldMonster -> isTrapCard fieldMonster.Card)
+                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+
+            let spellTrapIds =
+                allFieldSpellTrapsWithController state
+                |> List.map snd
+                |> List.filter (fun spellTrap -> isTrapCard spellTrap.Card)
+                |> fieldTargetIds
+
+            monsterIds @ spellTrapIds
+
+    let private inSpellTrapZone : FieldTargetFilter =
+        fun state _source ->
+            allSpellTrapZoneOccupants state |> fieldTargetIds
+
+    let private fieldAllOf (filters: FieldTargetFilter list) : FieldTargetFilter =
+        fun state source ->
+            match filters with
+            | [] ->
+                let monsterIds = allFieldMonsters state |> List.map (fun m -> m.Card.id)
+
+                let spellTrapIds =
+                    allFieldSpellTrapsWithController state
+                    |> List.map (fun (_, spellTrap) -> spellTrap.Card.id)
+
+                monsterIds @ spellTrapIds
+            | first :: rest ->
+                let intersection =
+                    rest
+                    |> List.fold
+                        (fun acc filter -> Set.intersect acc (Set.ofList (filter state source)))
+                        (Set.ofList (first state source))
+
+                first state source
+                |> List.filter (fun cardId -> Set.contains cardId intersection)
+
+    let private fieldAnyOf (filters: FieldTargetFilter list) : FieldTargetFilter =
+        fun state source ->
+            filters
+            |> List.collect (fun filter -> filter state source)
+            |> List.distinct
+
+    module Field =
+        let faceUp = fieldFaceUp
+        let faceDown = fieldFaceDown
+        let isTrap = isTrap
+        let inSpellTrapZone = inSpellTrapZone
+        let allOf = fieldAllOf
+        let anyOf = fieldAnyOf
+
     let allOf (filters: Filter list) : Filter =
         fun state ->
             match filters with

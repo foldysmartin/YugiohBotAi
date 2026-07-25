@@ -124,6 +124,18 @@ let ``Crass Clown`` (scenario: XunitSerializableScenario) =
 let ``Dream Clown`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ManEaterBug.feature")>]
+let ``Man-Eater Bug`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ReaperOfTheCards.feature")>]
+let ``Reaper of the Cards`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.Skelengel.feature")>]
+let ``Skelengel`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.OriginalAttackDefense.feature")>]
 let ``Original Attack Defense`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)

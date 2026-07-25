@@ -11,6 +11,16 @@ module Filters =
     let hasName name = FiltersImpl.hasName name
     let controlledByActivePlayer = FiltersImpl.controlledByActivePlayer
     let opponentMonster = FiltersImpl.opponentMonster
+    let monster = FiltersImpl.monster
+
+    module Field =
+        let faceUp = FiltersImpl.Field.faceUp
+        let faceDown = FiltersImpl.Field.faceDown
+        let isTrap = FiltersImpl.Field.isTrap
+        let inSpellTrapZone = FiltersImpl.Field.inSpellTrapZone
+        let allOf filters = FiltersImpl.Field.allOf filters
+        let anyOf filters = FiltersImpl.Field.anyOf filters
+
     let hasEquip equipFilter = FiltersImpl.hasEquip equipFilter
     let equipHasName name = FiltersImpl.equipHasName name
     let turnsSinceActivatedAtLeast minimum = FiltersImpl.turnsSinceActivatedAtLeast minimum

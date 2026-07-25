@@ -40,6 +40,43 @@ module internal TargetSelectionEffects =
         : bool =
         legalTargetIds selectFilter resolveState |> List.contains targetId
 
+    let private isFaceDownOnField (state: GameState) (cardId: CardId) : bool option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (_, zones) ->
+            zones.MonsterZones
+            |> List.tryPick (function
+                | Some monster when monster.Card.id = cardId ->
+                    match monster.Position with
+                    | FaceDownDefense -> Some true
+                    | FaceUpAttack
+                    | FaceUpDefense -> Some false
+                | _ -> None)
+            |> Option.orElse (
+                zones.SpellTrapZones
+                |> List.tryPick (function
+                    | Some spellTrap when spellTrap.Card.id = cardId ->
+                        match spellTrap.Position with
+                        | FaceDown -> Some true
+                        | FaceUp -> Some false
+                    | _ -> None)
+            )
+            |> Option.orElse (
+                match zones.FieldZone with
+                | Some fieldSpell when fieldSpell.Card.id = cardId ->
+                    match fieldSpell.Position with
+                    | FaceDown -> Some true
+                    | FaceUp -> Some false
+                | _ -> None
+            ))
+
+    let private passesDestroyFilter
+        (destroyFilter: FieldTargetFilter)
+        (resolveState: GameState)
+        (targetId: CardId)
+        : bool =
+        destroyFilter resolveState unusedSourceId |> List.contains targetId
+
     let destroyOneMatching
         (destroyFilter: FieldTargetFilter option)
         (selectFilter: FieldTargetFilter)
@@ -56,15 +93,19 @@ module internal TargetSelectionEffects =
                         else
                             []
                     | Some destroyFilter ->
-                        // Reveal matrix for Some destroyFilter is added with Reaper; until then:
-                        // still-legal select + passes destroyFilter → Destroyed, else [].
-                        if
-                            stillLegalSelect selectFilter resolveState targetId
-                            && (destroyFilter resolveState unusedSourceId |> List.contains targetId)
-                        then
-                            [ Destroyed targetId ]
+                        if not (stillLegalSelect selectFilter resolveState targetId) then
+                            []
                         else
-                            []))
+                            match isFaceDownOnField resolveState targetId with
+                            | None -> []
+                            | Some isFaceDown ->
+                                let passes = passesDestroyFilter destroyFilter resolveState targetId
+
+                                match isFaceDown, passes with
+                                | true, true -> [ Revealed targetId; Destroyed targetId ]
+                                | true, false -> [ Revealed targetId; Unrevealed targetId ]
+                                | false, true -> [ Destroyed targetId ]
+                                | false, false -> []))
             state
 
     let returnOneMatching
@@ -80,3 +121,15 @@ module internal TargetSelectionEffects =
                     else
                         []))
             state
+
+    let drawForController
+        (count: int)
+        (sourceCardId: CardId)
+        (_state: GameState)
+        : Result<ActionResolution, GameError> =
+        Ok (
+            ActionResolution.Resolvable (fun resolveState ->
+                match GameQueries.findCardLocation resolveState sourceCardId with
+                | OnField (controller, _) -> [ Drawn (controller, count) ]
+                | _ -> [])
+        )

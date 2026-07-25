@@ -1,0 +1,99 @@
+Feature: Reaper of the Cards flip destroy
+
+Scenario: Flip Summon destroys face-up Trap
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-up trap "Just Desserts"
+    When the active player flips monster in zone 0
+    Then resolving card is "Reaper of the Cards"
+    When the active player selects target "Just Desserts"
+    Then player 2 has an empty spell trap zone 0
+    And player 2 graveyard top is "Just Desserts"
+    And resolving card is none
+    And the chain is empty
+
+Scenario: Flip Summon destroys Set Trap
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    Then resolving card is "Reaper of the Cards"
+    When the active player selects target "Just Desserts"
+    Then player 2 has an empty spell trap zone 0
+    And player 2 graveyard top is "Just Desserts"
+    And resolving card is none
+    And the chain is empty
+
+Scenario: Flip Summon Set Spell remains set after resolve
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-down spell "Blue Medicine"
+    When the active player flips monster in zone 0
+    Then resolving card is "Reaper of the Cards"
+    When the active player selects target "Blue Medicine"
+    Then card "Blue Medicine" is face-down in player 2 spell trap zone 0
+    And player 2 graveyard is empty
+    And resolving card is none
+    And the chain is empty
+
+Scenario: No legal targets yields no chain
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    When the active player flips monster in zone 0
+    Then no pending resolution is open
+    And the chain is empty
+    And zone 0 has a face-up attack monster "Reaper of the Cards"
+
+Scenario: Field Zone set is not offered as a target
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 field zone has face-down field spell "Forest"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    Then resolving card is "Reaper of the Cards"
+    And select target "Forest" is not available
+    And select target "Just Desserts" is available
+    When the active player selects target "Just Desserts"
+    Then player 2 has an empty spell trap zone 0
+    And card "Forest" is face-down in player 2 field zone
+    And resolving card is none
+
+Scenario: Battle flip destroys Set Trap without a chain
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And it is player 1's turn in Battle Phase on turn 2
+    And player 1 zone 0 already has a face-up attack monster "Scout" with 800 atk and 1000 def
+    And opponent zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards" with 1380 atk and 1930 def
+    And player 2 spell trap zone 1 has face-down trap "Just Desserts" set on turn 0
+    When player 1 attacks with "Scout" targeting opponent "Reaper of the Cards"
+    Then player 2 zone 0 has a face-up defense monster "Reaper of the Cards"
+    And battle flip effect opened after damage calculation
+    And resolving card is "Reaper of the Cards"
+    And the chain is empty
+    When the active player selects target "Just Desserts"
+    Then player 2 has an empty spell trap zone 1
+    And player 2 graveyard top is "Just Desserts"
+    And the chain is empty
+    And no pending resolution is open

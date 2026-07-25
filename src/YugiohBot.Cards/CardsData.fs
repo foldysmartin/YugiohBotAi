@@ -35,6 +35,9 @@ module internal CardsData =
           monster "Bladefly" "Bladefly" 600 350 2 Insect Wind
           monster "CrassClown" "Crass Clown" 1350 1400 4 Fiend Dark
           monster "DreamClown" "Dream Clown" 1200 900 3 Warrior Earth
+          monster "ManEaterBug" "Man-Eater Bug" 450 600 2 Insect Earth
+          monster "ReaperOfTheCards" "Reaper of the Cards" 1380 1930 5 Fiend Dark
+          monster "Skelengel" "Skelengel" 900 400 2 Fairy Light
           monster "MammothGraveyard" "Mammoth Graveyard" 1200 800 3 Zombie Earth
           monster "Megazowler" "Megazowler" 1800 2000 6 Dinosaur Earth
           monster "MysticalElf" "Mystical Elf" 800 2000 4 Spellcaster Light

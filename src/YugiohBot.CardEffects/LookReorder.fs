@@ -4,6 +4,16 @@ module internal LookReorder =
 
     open YugiohBot.Duel
 
+    /// Set when a look-reorder resolve emits <c>LookedAtDeck</c>; gates the follow-up reorder trigger
+    /// so only the source flip card opens deck-reorder input.
+    let mutable private pendingReorderSource: CardId option = None
+
+    let private controllerOf (state: GameState) (sourceCardId: CardId) : PlayerId option =
+        match GameQueries.findCardLocation state sourceCardId with
+        | OnField (owner, _) -> Some owner
+        | InGraveyard owner -> Some owner
+        | _ -> None
+
     let rec private buildPlaceDeckContinueWith
         (remainingLooked: Card list)
         (placedSoFar: CardId list)
@@ -55,17 +65,27 @@ module internal LookReorder =
                 )
             )
 
-    let resolve (lookCount: int) (_state: GameState) : Result<ActionResolution, GameError> =
+    let awaitReorderFromVisibilityFor (sourceCardId: CardId) (state: GameState) : Result<ActionResolution, GameError> =
+        match pendingReorderSource with
+        | Some id when id = sourceCardId ->
+            pendingReorderSource <- None
+            awaitReorderFromVisibility state
+        | _ -> Ok (ActionResolution.Resolvable (fun _ -> []))
+
+    let resolve (lookCount: int) (sourceCardId: CardId) (_state: GameState) : Result<ActionResolution, GameError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
-                let player = resolveState.ActivePlayer
-                let deck = resolveState.Zones.[player].Deck
-                let count = min lookCount (List.length deck)
+                match controllerOf resolveState sourceCardId with
+                | None -> []
+                | Some player ->
+                    let deck = resolveState.Zones.[player].Deck
+                    let count = min lookCount (List.length deck)
 
-                if count = 0 then
-                    []
-                else
-                    let looked, _rest = List.splitAt count deck
-                    let lookedIds = looked |> List.map (fun card -> card.id)
-                    [ LookedAtDeck (player, lookedIds) ])
+                    if count = 0 then
+                        []
+                    else
+                        pendingReorderSource <- Some sourceCardId
+                        let looked, _rest = List.splitAt count deck
+                        let lookedIds = looked |> List.map (fun card -> card.id)
+                        [ LookedAtDeck (player, lookedIds) ])
         )

@@ -14,9 +14,6 @@ module Monster =
     let withFlip resolveFlip (Draft draft) =
         MonsterBuilderImpl.withFlip resolveFlip draft |> Draft
 
-    let withFlipLookReorder lookCount (Draft draft) =
-        MonsterBuilderImpl.withFlipLookReorder lookCount draft |> Draft
-
     let withChangeToAttack resolveChangeToAttack (Draft draft) =
         MonsterBuilderImpl.withChangeToAttack resolveChangeToAttack draft |> Draft
 
