@@ -45,6 +45,7 @@ Scenario: During Battle Phase trap Activate is not available
     And the active player enters Battle Phase
     Then Activate is not available for "Just Desserts"
 
+# In-battle Activate stays blocked; only the exit-Battle opportunity window (below) opens trap timing.
 Scenario: Exit-Battle window allows eligible trap Activate then phase changes without re-open
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

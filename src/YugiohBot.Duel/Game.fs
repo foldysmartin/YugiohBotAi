@@ -1602,27 +1602,27 @@ module internal Game =
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
                 | ChangePhase EndPhase ->
+                    let applyEndTurn (s: GameState) =
+                        let afterTurnEnded = EventResolver.foldEvents s [ TurnEnded ]
+
+                        if afterTurnEnded.GameOver.IsSome then
+                            afterTurnEnded
+                        else
+                            let afterEndPhase = EventResolver.resolveEvent afterTurnEnded (PhaseChanged EndPhase)
+
+                            if afterEndPhase.GameOver.IsSome then
+                                afterEndPhase
+                            else
+                                let afterDraw = EventResolver.resolveEvent afterEndPhase (PhaseChanged DrawPhase)
+
+                                if afterDraw.GameOver.IsSome then
+                                    afterDraw
+                                else
+                                    EventResolver.resolveEvent afterDraw (PhaseChanged MainPhase1)
+
                     match state.Phase with
                     | MainPhase1 | MainPhase2 | BattlePhase BattleStep.Battle ->
-                        Ok (
-                            ChainController.openOpportunityWindow state (Some (fun s ->
-                                let afterTurnEnded = EventResolver.foldEvents s [ TurnEnded ]
-
-                                if afterTurnEnded.GameOver.IsSome then
-                                    afterTurnEnded
-                                else
-                                    let afterEndPhase = EventResolver.resolveEvent afterTurnEnded (PhaseChanged EndPhase)
-
-                                    if afterEndPhase.GameOver.IsSome then
-                                        afterEndPhase
-                                    else
-                                        let afterDraw = EventResolver.resolveEvent afterEndPhase (PhaseChanged DrawPhase)
-
-                                        if afterDraw.GameOver.IsSome then
-                                            afterDraw
-                                        else
-                                            EventResolver.resolveEvent afterDraw (PhaseChanged MainPhase1)))
-                        )
+                        Ok (ChainController.openOpportunityWindow state (Some applyEndTurn))
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
