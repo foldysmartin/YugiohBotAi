@@ -834,6 +834,11 @@ type GameSteps() =
         )
 
     [<When>]
+    member _.``the active player equips to "(.*)" allowing for fastActions`` (monsterName) =
+        let monsterCardId = lookupCardId monsterName
+        applyActionExpectOk (SelectTarget (Target.Card monsterCardId))
+
+    [<When>]
     member _.``the active player equips to "(.*)"`` (monsterName) =
         let monsterCardId = lookupCardId monsterName
         applyActionExpectOkPassingWindows (SelectTarget (Target.Card monsterCardId))
@@ -2258,7 +2263,12 @@ type GameSteps() =
         Assert.False(pendingResolutionHasChoices (requireState ()))
 
     [<When>]
-    member _.``the active player selects player (.*)`` (playerName) =
+    member _.``the active player selects player (\d+) allowing for fastActions`` (playerName) =
+        let player = parsePlayer playerName
+        applyActionExpectOk (SelectTarget (Target.Player player))
+
+    [<When>]
+    member _.``the active player selects player (\d+)`` (playerName) =
         let player = parsePlayer playerName
         applyActionExpectOkPassingWindows (SelectTarget (Target.Player player))
 

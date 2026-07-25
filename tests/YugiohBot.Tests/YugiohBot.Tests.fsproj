@@ -41,6 +41,7 @@
     <EmbeddedResource Include="Features\RaiseBodyHeat.feature" />
     <EmbeddedResource Include="Features\SilverBowAndArrow.feature" />
     <EmbeddedResource Include="Features\SwordOfDarkDestruction.feature" />
+    <EmbeddedResource Include="Features\EquipChain.feature" />
     <EmbeddedResource Include="Features\ShieldAndSword.feature" />
     <EmbeddedResource Include="Features\Bladefly.feature" />
     <EmbeddedResource Include="Features\BuffFlipComposition.feature" />

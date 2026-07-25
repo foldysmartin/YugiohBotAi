@@ -710,7 +710,7 @@ module internal Game =
             (state: GameState)
             (choices: GameAction list)
             (continueWith: GameAction -> Result<ActionResolution, GameError>)
-            (declareFlipSummonChain: bool)
+            (declareAsChainLink: bool)
             : GameState =
             let stateWithOwner = withEffectOwnerActivePlayer state sourceCardId
 
@@ -730,12 +730,12 @@ module internal Game =
                                             stateWithOwner
                                             nestedChoices
                                             nestedContinue
-                                            declareFlipSummonChain
+                                            declareAsChainLink
                                     )
                                 | Ok (ActionResolution.Resolvable resolve) ->
                                     let cleared = { stateWithOwner with PendingResolution = None }
 
-                                    if declareFlipSummonChain then
+                                    if declareAsChainLink then
                                         let registered =
                                             ChainController.registerActivation cleared sourceCardId resolve
 
@@ -793,7 +793,8 @@ module internal Game =
                             state
                             choices
                             continueWith
-                            (isFlipSummonedSubject event sourceCardId)
+                            (isFlipSummonedSubject event sourceCardId
+                             || isActivatedSubject event sourceCardId)
                     )
                 )
 
