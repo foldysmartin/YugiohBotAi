@@ -449,9 +449,10 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
                                     |> List.take count
                                     |> List.map (fun looked -> looked.id)
 
-                                [ Destroyed cardId; LookedAtDeck (player, lookedIds) ])
-                    | LookedAtDeck (player, _) when
-                        player = state.ActivePlayer
+                                [ Destroyed cardId; LookedAtDeck (player, lookedIds, cardId) ])
+                    | LookedAtDeck (player, _, sourceCardId) when
+                        sourceCardId = cardId
+                        && player = state.ActivePlayer
                         && match GameQueries.findCardLocation state cardId with
                            | OnField (owner, _) -> owner = player
                            | InGraveyard owner -> owner = player

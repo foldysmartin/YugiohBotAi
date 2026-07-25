@@ -148,3 +148,36 @@ let ``NonPublicFilesAreInternal for every library project`` () =
                         fileName
 
                 Assert.True(isInternalImplementationFile content, message)
+
+let private isCommentOrBlankLine (line: string) =
+    let trimmed = line.TrimStart()
+    trimmed.Length = 0
+    || trimmed.StartsWith("//", StringComparison.Ordinal)
+    || trimmed.StartsWith("(*", StringComparison.Ordinal)
+
+[<Fact>]
+let ``NoModuleLevelMutable under src libraries`` () =
+    let violations =
+        [
+            for projectName in libraryProjects do
+                let directory = projectSourceDirectory projectName
+
+                for path in Directory.EnumerateFiles(directory, "*.fs", SearchOption.TopDirectoryOnly) do
+                    let lines = File.ReadAllLines path
+
+                    for lineNumber = 1 to lines.Length do
+                        let line = lines.[lineNumber - 1]
+
+                        if
+                            not (isCommentOrBlankLine line)
+                            && line.Contains("let mutable", StringComparison.Ordinal)
+                        then
+                            yield sprintf "%s:%d" path lineNumber
+        ]
+
+    let message =
+        sprintf
+            "Module-level 'let mutable' is forbidden under src/. Found: %s"
+            (violations |> String.concat "; ")
+
+    Assert.True(List.isEmpty violations, message)

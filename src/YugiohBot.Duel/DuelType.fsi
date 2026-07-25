@@ -190,7 +190,13 @@ type GameEvent =
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
     | LifePointsLost of player: PlayerId * amount: int
-    | LookedAtDeck of player: PlayerId * cardIds: CardId list
+    /// <summary>
+    /// Look at top deck cards for <paramref name="player"/>; <paramref name="sourceCardId"/> is the effect source.
+    /// </summary>
+    /// <param name="player">Controller whose deck was looked at.</param>
+    /// <param name="cardIds">Looked card ids in deck-top order.</param>
+    /// <param name="sourceCardId">Effect source that initiated the look (gates follow-up reorder).</param>
+    | LookedAtDeck of player: PlayerId * cardIds: CardId list * sourceCardId: CardId
     | PlacedOnDeckTop of cardId: CardId
     /// <summary>
     /// Draw cards from a player's deck into their hand.

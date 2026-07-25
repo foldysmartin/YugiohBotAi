@@ -87,7 +87,11 @@ module Targeting =
     /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.GameError"/>.
     /// Empty deck yields <c>Resolvable</c> with no events.
     /// </returns>
-    /// <remarks>Delegates to internal look-reorder implementation. Bind <paramref name="sourceCardId"/> via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.</remarks>
+    /// <remarks>
+    /// Delegates to internal look-reorder implementation.
+    /// Bind via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>;
+    /// the flip layer opens reorder input when this source emits <c>LookedAtDeck</c>.
+    /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>

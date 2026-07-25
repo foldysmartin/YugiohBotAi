@@ -130,7 +130,7 @@ type GameEvent =
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
     | LifePointsLost of player: PlayerId * amount: int
-    | LookedAtDeck of player: PlayerId * cardIds: CardId list
+    | LookedAtDeck of player: PlayerId * cardIds: CardId list * sourceCardId: CardId
     | PlacedOnDeckTop of cardId: CardId
     | Drawn of player: PlayerId * count: int
     | Revealed of cardId: CardId

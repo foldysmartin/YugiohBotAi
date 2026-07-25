@@ -50,8 +50,8 @@ module Monster =
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the flip layer appended.</returns>
     /// <remarks>
     /// Delegates to internal monster builder implementation.
-    /// The flip layer also handles <c>LookedAtDeck</c> follow-up reorder input when a look-reorder
-    /// resolve marks this card as the pending source.
+    /// When <paramref name="resolveFlip"/> emits <c>LookedAtDeck</c> for this card as source, the layer also
+    /// opens deck-reorder input for that look.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>

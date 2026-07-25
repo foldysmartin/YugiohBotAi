@@ -29,6 +29,7 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 - **Signature files** — `SignatureFilesExist`, `FsiImplementationPairs`.
 - **Internal-only files** — `NonPublicFilesAreInternal` (exempts paired `.fs`, `Program.fs`).
 - **Legacy forbidden** — `NoLegacyPublicApiFiles`.
+- **No module-level mutable** — `NoModuleLevelMutable under src libraries`.
 
 ## Parse, don't validate
 
@@ -91,3 +92,4 @@ Template:
 
 - Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; `Property/*.fs` uses FsCheck property tests for cross-cutting invariants only; `YugiohBot.ArchitectureTests` enforces module-boundary structure)
 - Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, `CardEffects.fs`, public `Types.fs`) or convention files (`*.Public.fs`, `PublicApi.fs`) — use `.fsi`/`.fs` pairs instead
+- No module-level mutable duel orchestration in `src/` (enforced by ArchitectureTests)

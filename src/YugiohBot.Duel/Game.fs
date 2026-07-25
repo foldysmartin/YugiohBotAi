@@ -453,7 +453,7 @@ module internal Game =
         | LifePointsLost (player, amount) ->
             applyLifePointDamage state player amount
 
-        | LookedAtDeck (player, cardIds) ->
+        | LookedAtDeck (player, cardIds, _sourceCardId) ->
             let zones = state.Zones.[player]
             let count = List.length cardIds
 
@@ -471,19 +471,21 @@ module internal Game =
                     AdditionalVisibility = state.AdditionalVisibility @ newEntries }
 
         | PlacedOnDeckTop cardId ->
-            let player = state.ActivePlayer
-            let zones = state.Zones.[player]
-
             match state.AdditionalVisibility |> List.tryFind (fun entry -> entry.card.id = cardId) with
             | None -> state
             | Some entry ->
-                { state with
-                    Zones =
-                        state.Zones
-                        |> Map.add player { zones with Deck = entry.card :: zones.Deck }
-                    AdditionalVisibility =
-                        state.AdditionalVisibility
-                        |> List.filter (fun e -> e.card.id <> cardId) }
+                match entry.scope with
+                | Public -> state
+                | Private owner ->
+                    let zones = state.Zones.[owner]
+
+                    { state with
+                        Zones =
+                            state.Zones
+                            |> Map.add owner { zones with Deck = entry.card :: zones.Deck }
+                        AdditionalVisibility =
+                            state.AdditionalVisibility
+                            |> List.filter (fun e -> e.card.id <> cardId) }
 
         | Destroyed cardId ->
             moveFieldCardToGraveyard state cardId

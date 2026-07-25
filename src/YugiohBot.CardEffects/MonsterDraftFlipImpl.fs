@@ -21,12 +21,13 @@ module internal MonsterDraftFlipImpl =
                 resolutionFromResult (resolveFlip card.id state)
             | FlipSummoned cardId when cardId = card.id && GameQueries.isMainPhase state ->
                 resolutionFromResult (resolveFlip card.id state)
-            | LookedAtDeck (player, _) when
-                player = state.ActivePlayer
+            | LookedAtDeck (player, _, sourceCardId) when
+                sourceCardId = card.id
+                && player = state.ActivePlayer
                 && match GameQueries.findCardLocation state card.id with
                    | OnField (owner, _) -> owner = player
                    | InGraveyard owner -> owner = player
                    | _ -> false
                 ->
-                resolutionFromResult (LookReorder.awaitReorderFromVisibilityFor card.id state)
+                resolutionFromResult (LookReorder.awaitReorderFromVisibility state)
             | _ -> None) card

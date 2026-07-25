@@ -1,0 +1,18 @@
+---
+description: Keep duel/effect orchestration free of process-global mutable state
+alwaysApply: true
+---
+
+# Duel state purity
+
+## Do not
+
+- Use module-level `let mutable` in `src/` libraries for duel or effect orchestration.
+- Gate triggers or cross-action coordination with process-global flags.
+
+## Do
+
+- Treat `GameState` as the sole mutable-facing duel snapshot.
+- Coordinate cross-action effects via `GameState` fields, game events, or card-local trigger layers.
+
+Enforced by `YugiohBot.ArchitectureTests` (`NoModuleLevelMutable under src libraries`).
