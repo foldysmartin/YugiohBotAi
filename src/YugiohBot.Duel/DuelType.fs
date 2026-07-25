@@ -132,6 +132,9 @@ type GameEvent =
     | LifePointsLost of player: PlayerId * amount: int
     | LookedAtDeck of player: PlayerId * cardIds: CardId list
     | PlacedOnDeckTop of cardId: CardId
+    | Drawn of player: PlayerId * count: int
+    | Revealed of cardId: CardId
+    | Unrevealed of cardId: CardId
     | Activated of cardId: CardId
     | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
     | FieldSpellSet of cardId: CardId * position: SpellTrapPosition

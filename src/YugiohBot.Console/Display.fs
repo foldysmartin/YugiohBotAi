@@ -153,13 +153,37 @@ module internal Display =
         | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
     let private formatLookedCards (humanPlayer: PlayerId) (state: GameState) : string list =
-        match state.AdditionalVisibility with
-        | None -> []
-        | Some { lookedCards = []; visibleTo = _ } -> []
-        | Some { lookedCards = lookedCards; visibleTo = visibleTo } when visibleTo = humanPlayer ->
-            lookedCards |> List.map (fun card -> $"  [looked] \"{cardDisplayName card}\"")
-        | Some { lookedCards = lookedCards; visibleTo = _ } ->
-            [ $"  Opponent is reordering {lookedCards.Length} looked card(s)" ]
+        let entries = state.AdditionalVisibility
+
+        if List.isEmpty entries then
+            []
+        else
+            let visibleToHuman =
+                entries
+                |> List.filter (fun entry ->
+                    match entry.scope with
+                    | Public -> true
+                    | Private player -> player = humanPlayer)
+
+            let opponentPrivate =
+                entries
+                |> List.filter (fun entry ->
+                    match entry.scope with
+                    | Private player when player <> humanPlayer -> true
+                    | Public
+                    | Private _ -> false)
+
+            let humanLines =
+                visibleToHuman
+                |> List.map (fun entry -> $"  [looked] \"{cardDisplayName entry.card}\"")
+
+            let opponentLines =
+                if List.isEmpty opponentPrivate then
+                    []
+                else
+                    [ $"  Opponent is reordering {opponentPrivate.Length} looked card(s)" ]
+
+            humanLines @ opponentLines
 
     let private findCardById (state: GameState) (cardId: CardId) : Card option =
         state.Zones

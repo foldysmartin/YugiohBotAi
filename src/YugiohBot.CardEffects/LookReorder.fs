@@ -37,11 +37,17 @@ module internal LookReorder =
             | other -> Error (ActionNotAvailable other)
 
     let awaitReorderFromVisibility (state: GameState) : Result<ActionResolution, GameError> =
-        match state.AdditionalVisibility with
-        | None -> Ok (ActionResolution.Resolvable (fun _ -> []))
-        | Some { lookedCards = looked } when List.isEmpty looked ->
+        let looked =
+            state.AdditionalVisibility
+            |> List.choose (fun entry ->
+                match entry.scope with
+                | Private player when player = state.ActivePlayer -> Some entry.card
+                | Public
+                | Private _ -> None)
+
+        if List.isEmpty looked then
             Ok (ActionResolution.Resolvable (fun _ -> []))
-        | Some { lookedCards = looked } ->
+        else
             Ok (
                 ActionResolution.AwaitingInput (
                     looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),

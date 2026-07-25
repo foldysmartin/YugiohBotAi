@@ -23,17 +23,48 @@ module internal Game =
     let private shouldSkipDraw (state: GameState) =
         state.TurnNumber = 1
 
-    let private drawOneCard (state: GameState) : GameState =
-        let activePlayer = state.ActivePlayer
-        let zones = state.Zones.[activePlayer]
+    let private applyDrawn (state: GameState) (player: PlayerId) (count: int) : GameState =
+        let rec drawN remaining current =
+            if remaining <= 0 || current.GameOver.IsSome then
+                current
+            else
+                let zones = current.Zones.[player]
 
-        match zones.Deck with
-        | [] ->
-            { state with GameOver = Some (opponentOf activePlayer, DeckOut activePlayer) }
-        | card :: restDeck ->
-            let updatedZones = { zones with Deck = restDeck; Hand = card :: zones.Hand }
+                match zones.Deck with
+                | [] ->
+                    { current with GameOver = Some (opponentOf player, DeckOut player) }
+                | card :: restDeck ->
+                    let updatedZones = { zones with Deck = restDeck; Hand = card :: zones.Hand }
 
-            { state with Zones = state.Zones |> Map.add activePlayer updatedZones }
+                    drawN (remaining - 1) { current with Zones = current.Zones |> Map.add player updatedZones }
+
+        drawN count state
+
+    let private removeVisibilityForCard (state: GameState) (cardId: CardId) : GameState =
+        { state with
+            AdditionalVisibility =
+                state.AdditionalVisibility
+                |> List.filter (fun entry -> entry.card.id <> cardId) }
+
+    let private findFieldCardById (state: GameState) (cardId: CardId) : Card option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (_, zones) ->
+            zones.MonsterZones
+            |> List.tryPick (function
+                | Some monster when monster.Card.id = cardId -> Some monster.Card
+                | _ -> None)
+            |> Option.orElse (
+                zones.SpellTrapZones
+                |> List.tryPick (function
+                    | Some spellTrap when spellTrap.Card.id = cardId -> Some spellTrap.Card
+                    | _ -> None)
+            )
+            |> Option.orElse (
+                match zones.FieldZone with
+                | Some fieldSpell when fieldSpell.Card.id = cardId -> Some fieldSpell.Card
+                | _ -> None
+            ))
 
     let private advanceToMainPhase1 (state: GameState) : GameState =
         if state.GameOver.IsSome then
@@ -41,7 +72,7 @@ module internal Game =
         elif shouldSkipDraw state then
             { state with Phase = MainPhase1 }
         else
-            let afterDraw = drawOneCard state
+            let afterDraw = applyDrawn state state.ActivePlayer 1
 
             if afterDraw.GameOver.IsSome then
                 afterDraw
@@ -264,7 +295,7 @@ module internal Game =
     let private applyPhaseChanged (state: GameState) (phase: Phase) : GameState =
         match phase with
         | DrawPhase ->
-            let afterDraw = drawOneCard state
+            let afterDraw = applyDrawn state state.ActivePlayer 1
             { afterDraw with Phase = DrawPhase }
         | EndPhase ->
             let nextPlayer = opponentOf state.PlayerTurn
@@ -431,41 +462,46 @@ module internal Game =
             else
                 let lookedCards, restDeck = List.splitAt count zones.Deck
 
+                let newEntries =
+                    lookedCards
+                    |> List.map (fun card -> { card = card; scope = Private player })
+
                 { state with
                     Zones = state.Zones |> Map.add player { zones with Deck = restDeck }
-                    AdditionalVisibility =
-                        Some {
-                            lookedCards = lookedCards
-                            visibleTo = player
-                        } }
+                    AdditionalVisibility = state.AdditionalVisibility @ newEntries }
 
         | PlacedOnDeckTop cardId ->
             let player = state.ActivePlayer
             let zones = state.Zones.[player]
 
-            match state.AdditionalVisibility with
+            match state.AdditionalVisibility |> List.tryFind (fun entry -> entry.card.id = cardId) with
             | None -> state
-            | Some visibility ->
-                match visibility.lookedCards |> List.tryFind (fun card -> card.id = cardId) with
-                | None -> state
-                | Some card ->
-                    let remainingLooked =
-                        visibility.lookedCards |> List.filter (fun c -> c.id <> cardId)
-
-                    let updatedVisibility =
-                        if List.isEmpty remainingLooked then
-                            None
-                        else
-                            Some { visibility with lookedCards = remainingLooked }
-
-                    { state with
-                        Zones =
-                            state.Zones
-                            |> Map.add player { zones with Deck = card :: zones.Deck }
-                        AdditionalVisibility = updatedVisibility }
+            | Some entry ->
+                { state with
+                    Zones =
+                        state.Zones
+                        |> Map.add player { zones with Deck = entry.card :: zones.Deck }
+                    AdditionalVisibility =
+                        state.AdditionalVisibility
+                        |> List.filter (fun e -> e.card.id <> cardId) }
 
         | Destroyed cardId ->
             moveFieldCardToGraveyard state cardId
+            |> fun afterGy -> removeVisibilityForCard afterGy cardId
+
+        | Drawn (player, count) ->
+            applyDrawn state player count
+
+        | Revealed cardId ->
+            match findFieldCardById state cardId with
+            | None -> state
+            | Some card ->
+                { state with
+                    AdditionalVisibility =
+                        state.AdditionalVisibility @ [ { card = card; scope = Public } ] }
+
+        | Unrevealed cardId ->
+            removeVisibilityForCard state cardId
 
         | ReturnedToHand cardId ->
             match GameQueriesImpl.findCardLocation state cardId with
@@ -924,7 +960,7 @@ module internal Game =
                     GameOver = None
                     PendingResolution = None
                     Chain = Chain.Empty
-                    AdditionalVisibility = None
+                    AdditionalVisibility = []
                 }
 
                 Ok (advanceToMainPhase1 initialState)

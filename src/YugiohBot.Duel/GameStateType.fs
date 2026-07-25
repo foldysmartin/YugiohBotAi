@@ -38,9 +38,13 @@ and [<NoEquality; NoComparison>] Card = {
     continuousEffect: GameState -> ActionResolution
 }
 
+and VisibilityScope =
+    | Private of PlayerId
+    | Public
+
 and [<NoEquality; NoComparison>] AdditionalVisibility = {
-    lookedCards: Card list
-    visibleTo: PlayerId
+    card: Card
+    scope: VisibilityScope
 }
 
 and [<NoEquality; NoComparison>] FieldSpellTrap = {
@@ -88,5 +92,5 @@ and [<NoEquality; NoComparison>] GameState = {
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
     Chain: Chain
-    AdditionalVisibility: AdditionalVisibility option
+    AdditionalVisibility: AdditionalVisibility list
 }

@@ -103,7 +103,7 @@ let buildMainPhase1State
         GameOver = None
         PendingResolution = None
         Chain = Chain.Empty
-        AdditionalVisibility = None
+        AdditionalVisibility = []
     }
 
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
@@ -413,11 +413,17 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
             | other -> Error (ActionNotAvailable other)
 
     let awaitReorderFromVisibility (state: GameState) : ActionResolution =
-        match state.AdditionalVisibility with
-        | None -> ActionResolution.Resolvable (fun _ -> [])
-        | Some { lookedCards = looked } when List.isEmpty looked ->
+        let looked =
+            state.AdditionalVisibility
+            |> List.choose (fun entry ->
+                match entry.scope with
+                | Private player when player = state.ActivePlayer -> Some entry.card
+                | Public
+                | Private _ -> None)
+
+        if List.isEmpty looked then
             ActionResolution.Resolvable (fun _ -> [])
-        | Some { lookedCards = looked } ->
+        else
             ActionResolution.AwaitingInput (
                 looked |> List.map (fun card -> SelectTarget (Target.Card card.id)),
                 buildPlaceDeckContinueWith looked []
@@ -1551,5 +1557,5 @@ let buildGameOverState (winner: PlayerId) : GameState =
         GameOver = Some (winner, DeckOut loser)
         PendingResolution = None
         Chain = Chain.Empty
-        AdditionalVisibility = None
+        AdditionalVisibility = []
     }

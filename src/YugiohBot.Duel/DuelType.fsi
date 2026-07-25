@@ -192,6 +192,29 @@ type GameEvent =
     | LifePointsLost of player: PlayerId * amount: int
     | LookedAtDeck of player: PlayerId * cardIds: CardId list
     | PlacedOnDeckTop of cardId: CardId
+    /// <summary>
+    /// Draw cards from a player's deck into their hand.
+    /// Empty deck ends the duel via <see cref="F:YugiohBot.Duel.GameEndReason.DeckOut"/>.
+    /// </summary>
+    /// <param name="player">Controller whose deck is drawn from.</param>
+    /// <param name="count">Number of cards to draw.</param>
+    /// <remarks>
+    /// <see cref="F:YugiohBot.Duel.Phase.DrawPhase"/> applies this internally for the active player.
+    /// Effect draws (for example Skelengel) emit it as a normal resolve event.
+    /// </remarks>
+    | Drawn of player: PlayerId * count: int
+    /// <summary>
+    /// Snapshot a field card into <see cref="T:YugiohBot.Duel.GameState.AdditionalVisibility"/>
+    /// with <see cref="F:YugiohBot.Duel.VisibilityScope.Public"/> scope.
+    /// </summary>
+    /// <param name="cardId">Field card to reveal. Missing card is a no-op.</param>
+    | Revealed of cardId: CardId
+    /// <summary>
+    /// Remove <see cref="T:YugiohBot.Duel.AdditionalVisibility"/> entries for a card id.
+    /// Does not change the card's field position.
+    /// </summary>
+    /// <param name="cardId">Card whose visibility entries are cleared. Absent entries are a no-op.</param>
+    | Unrevealed of cardId: CardId
     | Activated of cardId: CardId
     /// <summary>Spell or trap placed from hand into a spell/trap zone.</summary>
     /// <param name="cardId">The card instance placed on the field.</param>
@@ -215,7 +238,8 @@ type GameEvent =
     /// <param name="phase">The new active phase.</param>
     /// <remarks>
     /// Apply-only; skips trigger and continuous effect passes.
-    /// <see cref="F:YugiohBot.Duel.Phase.DrawPhase"/> also draws for the active player.
+    /// <see cref="F:YugiohBot.Duel.Phase.DrawPhase"/> also draws for the active player by applying
+    /// <see cref="F:YugiohBot.Duel.GameEvent.Drawn"/> internally.
     /// <see cref="F:YugiohBot.Duel.Phase.EndPhase"/> also advances turn (PlayerTurn, ActivePlayer, TurnNumber).
     /// </remarks>
     | PhaseChanged of phase: Phase

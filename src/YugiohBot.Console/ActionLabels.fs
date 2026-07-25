@@ -68,13 +68,11 @@ module internal ActionLabels =
 
         | None ->
 
-            match state.AdditionalVisibility with
+            state.AdditionalVisibility
 
-            | Some { lookedCards = lookedCards } ->
+            |> List.tryFind (fun entry -> entry.card.id = cardId)
 
-                lookedCards |> List.tryFind (fun card -> card.id = cardId)
-
-            | None -> None
+            |> Option.map (fun entry -> entry.card)
 
 
 

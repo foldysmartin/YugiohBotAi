@@ -96,7 +96,7 @@ module DemoCommon =
             GameOver = None
             PendingResolution = None
             Chain = Chain.Empty
-            AdditionalVisibility = None
+            AdditionalVisibility = []
         }
 
     let runDemoWithOpponent

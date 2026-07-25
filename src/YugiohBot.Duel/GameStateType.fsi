@@ -112,10 +112,27 @@ and [<NoEquality; NoComparison>] Card = {
     continuousEffect: GameState -> ActionResolution
 }
 
-/// <summary>Extra cards visible to one player outside normal public zones.</summary>
+/// <summary>Who may see an <see cref="T:YugiohBot.Duel.AdditionalVisibility"/> entry.</summary>
+/// <seealso cref="T:YugiohBot.Duel.AdditionalVisibility"/>
+/// <seealso cref="T:YugiohBot.Duel.PlayerId"/>
+and VisibilityScope =
+    /// <summary>Visible only to the named player (for example a private deck look).</summary>
+    | Private of PlayerId
+    /// <summary>Visible to all players (for example a public reveal).</summary>
+    | Public
+
+/// <summary>
+/// Extra card visibility outside normal public-zone rules.
+/// Private looks (Big Eye) and public reveals share this list.
+/// </summary>
+/// <seealso cref="T:YugiohBot.Duel.VisibilityScope"/>
+/// <seealso cref="T:YugiohBot.Duel.Card"/>
+/// <seealso cref="T:YugiohBot.Duel.GameState"/>
 and [<NoEquality; NoComparison>] AdditionalVisibility = {
-    lookedCards: Card list
-    visibleTo: PlayerId
+    /// <summary>Snapshot of the card that is additionally visible.</summary>
+    card: Card
+    /// <summary>Whether the snapshot is private to one player or public to all.</summary>
+    scope: VisibilityScope
 }
 
 /// <summary>Spell or trap occupying a spell/trap or field zone.</summary>
@@ -201,5 +218,9 @@ and [<NoEquality; NoComparison>] GameState = {
     /// </summary>
     /// <seealso cref="T:YugiohBot.Duel.Chain"/>
     Chain: Chain
-    AdditionalVisibility: AdditionalVisibility option
+    /// <summary>
+    /// Extra visibility entries (private looks and public reveals). Empty when none.
+    /// </summary>
+    /// <seealso cref="T:YugiohBot.Duel.AdditionalVisibility"/>
+    AdditionalVisibility: AdditionalVisibility list
 }
