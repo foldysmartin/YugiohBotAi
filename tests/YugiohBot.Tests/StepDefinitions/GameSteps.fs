@@ -1716,11 +1716,11 @@ type GameSteps() =
 
     [<Then>]
     member _.``the chain is empty`` () =
-        Assert.True(List.isEmpty (requireState ()).Chain)
+        Assert.True((requireState ()).Chain.IsEmpty)
 
     [<Then>]
     member _.``the chain is not empty`` () =
-        Assert.False(List.isEmpty (requireState ()).Chain)
+        Assert.False((requireState ()).Chain.IsEmpty)
 
     [<Then>]
     member _.``available actions do not include Pass`` () =

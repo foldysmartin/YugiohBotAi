@@ -154,6 +154,37 @@ and [<NoEquality; NoComparison>] PlayerZones = {
     NormalSummonOnTurn: int option
 }
 
+/// <summary>
+/// Opaque stack of unresolved activations. Resolve bodies stay private to the duel engine;
+/// consumers inspect activation order via <see cref="P:YugiohBot.Duel.Chain.CardIds"/>.
+/// </summary>
+and [<Sealed; NoEquality; NoComparison>] Chain =
+    /// <summary>Whether there are no unresolved links.</summary>
+    /// <returns><c>true</c> when the chain is empty; otherwise <c>false</c>.</returns>
+    member IsEmpty: bool
+
+    /// <summary>
+    /// Activating <see cref="T:YugiohBot.Duel.CardId"/> values in activation order;
+    /// index 0 is Chain Link 1.
+    /// </summary>
+    /// <returns>Card ids for each unresolved link.</returns>
+    /// <seealso cref="T:YugiohBot.Duel.CardId"/>
+    member CardIds: CardId list
+
+    /// <summary>Number of unresolved links.</summary>
+    /// <returns>Link count.</returns>
+    member Length: int
+
+    /// <summary>Empty chain with no unresolved links.</summary>
+    /// <returns>An empty <see cref="T:YugiohBot.Duel.Chain"/>.</returns>
+    static member Empty: Chain
+
+    /// <summary>Internal link pairs for LIFO resolution within the duel assembly.</summary>
+    member internal Links: (CardId * (GameState -> Events)) list
+
+    /// <summary>Build a chain from internal link pairs.</summary>
+    static member internal FromLinks: (CardId * (GameState -> Events)) list -> Chain
+
 /// <summary>Complete observable state of an in-progress or finished duel.</summary>
 and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
@@ -166,9 +197,9 @@ and [<NoEquality; NoComparison>] GameState = {
     PendingResolution: PendingResolution option
     /// <summary>
     /// Unresolved chain links in activation order; index 0 is Chain Link 1.
-    /// Each link pairs the activating <see cref="T:YugiohBot.Duel.CardId"/> with its LIFO resolve body.
     /// Empty when no activations are pending resolution.
     /// </summary>
-    Chain: (CardId * (GameState -> Events)) list
+    /// <seealso cref="T:YugiohBot.Duel.Chain"/>
+    Chain: Chain
     AdditionalVisibility: AdditionalVisibility option
 }

@@ -11,8 +11,11 @@
     <Compile Include="GameStateType.fs" />
     <Compile Include="GameQueriesImpl.fs" />
     <Compile Include="PositionEligibility.fs" />
+    <Compile Include="ZoneSelection.fs" />
     <Compile Include="SummonPipeline.fs" />
     <Compile Include="ChainController.fs" />
+    <Compile Include="EventResolver.fs" />
+    <Compile Include="BattlePipeline.fs" />
     <Compile Include="Game.fs" />
     <Compile Include="Duel.fsi" />
     <Compile Include="Duel.fs" />

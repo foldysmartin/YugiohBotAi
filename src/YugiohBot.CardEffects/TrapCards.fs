@@ -52,7 +52,7 @@ module internal TrapCards =
                     | Some (CardInput _) -> false
                     | None ->
                         GameQueries.isMainPhase state
-                        && List.isEmpty state.Chain
+                        && state.Chain.IsEmpty
                         && player = state.PlayerTurn
                         && player = state.ActivePlayer
             | _ -> false

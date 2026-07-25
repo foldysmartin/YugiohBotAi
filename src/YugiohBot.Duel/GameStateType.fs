@@ -70,6 +70,14 @@ and [<NoEquality; NoComparison>] PlayerZones = {
     NormalSummonOnTurn: int option
 }
 
+and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (GameState -> Events)) list) =
+    member _.IsEmpty = List.isEmpty links
+    member _.CardIds = links |> List.map fst
+    member _.Length = List.length links
+    static member Empty = Chain []
+    member internal _.Links = links
+    static member internal FromLinks links = Chain links
+
 and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
     ActivePlayer: PlayerId
@@ -79,6 +87,6 @@ and [<NoEquality; NoComparison>] GameState = {
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
-    Chain: (CardId * (GameState -> Events)) list
+    Chain: Chain
     AdditionalVisibility: AdditionalVisibility option
 }

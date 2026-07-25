@@ -81,25 +81,33 @@ module internal SummonPipeline =
         && isEligibleHandMonster state card
         && canReachResolved state card
 
-    let private buildSelectZoneContinueWith
+    let private eventsForSummonOrSet
+        (card: Card)
+        (finalEvent: ChainFinalEvent)
+        (tributedCardIds: CardId list)
+        (zoneIndex: int)
+        : Events =
+        let tributeEvents = tributedCardIds |> List.map Tributed
+
+        let finalEvents =
+            match finalEvent with
+            | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
+            | SetToZone -> [ Set (card.id, zoneIndex) ]
+
+        tributeEvents @ finalEvents
+
+    let private resolveDestinationZones
         (card: Card)
         (finalEvent: ChainFinalEvent)
         (tributedCardIds: CardId list)
         (zoneIndices: int list)
-        : GameAction -> Result<ActionResolution, GameError> =
-        fun action ->
-            match action with
-            | SelectTarget (Target.MonsterZone zoneIndex) when List.contains zoneIndex zoneIndices ->
-                let tributeEvents = tributedCardIds |> List.map Tributed
-
-                let finalEvents =
-                    match finalEvent with
-                    | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
-                    | SetToZone -> [ Set (card.id, zoneIndex) ]
-
-                Ok (ActionResolution.Resolvable (fun _ -> tributeEvents @ finalEvents))
-            | SelectTarget (Target.MonsterZone zoneIndex) -> Error (InvalidSelectTarget (Target.MonsterZone zoneIndex))
-            | other -> Error (ActionNotAvailable other)
+        (noEmptyError: GameError)
+        : Result<ActionResolution, GameError> =
+        ZoneSelection.awaitEmptyZones
+            zoneIndices
+            noEmptyError
+            Target.MonsterZone
+            (eventsForSummonOrSet card finalEvent tributedCardIds)
 
     let rec private buildTributeContinueWith
         (state: GameState)
@@ -107,6 +115,7 @@ module internal SummonPipeline =
         (finalEvent: ChainFinalEvent)
         (requiredTributes: int)
         (tributedSoFar: CardId list)
+        (starter: GameAction)
         : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
             match action with
@@ -130,19 +139,18 @@ module internal SummonPipeline =
                         Ok (
                             ActionResolution.AwaitingInput (
                                 nextTributeChoices,
-                                buildTributeContinueWith state card finalEvent requiredTributes tributedAfterStep
+                                buildTributeContinueWith state card finalEvent requiredTributes tributedAfterStep starter
                             )
                         )
                     else
                         let zoneIndices = eligibleDestinationZones state tributedAfterStep
-                        let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
 
-                        Ok (
-                            ActionResolution.AwaitingInput (
-                                zoneChoices,
-                                buildSelectZoneContinueWith card finalEvent tributedAfterStep zoneIndices
-                            )
-                        )
+                        resolveDestinationZones
+                            card
+                            finalEvent
+                            tributedAfterStep
+                            zoneIndices
+                            (ActionNotAvailable starter)
             | other -> Error (ActionNotAvailable other)
 
     let private startChain
@@ -164,14 +172,8 @@ module internal SummonPipeline =
 
                 if requiredTributes = 0 then
                     let zoneIndices = eligibleDestinationZones state []
-                    let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
 
-                    Ok (
-                        ActionResolution.AwaitingInput (
-                            zoneChoices,
-                            buildSelectZoneContinueWith card finalEvent [] zoneIndices
-                        )
-                    )
+                    resolveDestinationZones card finalEvent [] zoneIndices (ActionNotAvailable starter)
                 else
                     let tributeChoices =
                         eligibleTributeTargets state |> List.map (fun id -> SelectTarget (Target.Card id))
@@ -179,7 +181,7 @@ module internal SummonPipeline =
                     Ok (
                         ActionResolution.AwaitingInput (
                             tributeChoices,
-                            buildTributeContinueWith state card finalEvent requiredTributes []
+                            buildTributeContinueWith state card finalEvent requiredTributes [] starter
                         )
                     )
             | _ -> Error (NotAMonster card.id)
@@ -193,24 +195,6 @@ module internal SummonPipeline =
     let private specialSummonPositionChoices =
         [ SelectSummonPosition FaceUpAttack; SelectSummonPosition FaceUpDefense ]
 
-    let private buildSpecialSummonZoneContinueWith
-        (card: Card)
-        (tributedCardId: CardId)
-        (position: Position)
-        (zoneIndices: int list)
-        : GameAction -> Result<ActionResolution, GameError> =
-        fun action ->
-            match action with
-            | SelectTarget (Target.MonsterZone zoneIndex) when List.contains zoneIndex zoneIndices ->
-                Ok (
-                    ActionResolution.Resolvable (fun _ -> [
-                        Tributed tributedCardId
-                        SpecialSummoned (card.id, zoneIndex, position)
-                    ])
-                )
-            | SelectTarget (Target.MonsterZone zoneIndex) -> Error (InvalidSelectTarget (Target.MonsterZone zoneIndex))
-            | other -> Error (ActionNotAvailable other)
-
     let private buildSpecialSummonPositionContinueWith
         (state: GameState)
         (card: Card)
@@ -220,14 +204,15 @@ module internal SummonPipeline =
             match action with
             | SelectSummonPosition position when position = FaceUpAttack || position = FaceUpDefense ->
                 let zoneIndices = eligibleDestinationZones state [ tributedCardId ]
-                let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.MonsterZone i))
 
-                Ok (
-                    ActionResolution.AwaitingInput (
-                        zoneChoices,
-                        buildSpecialSummonZoneContinueWith card tributedCardId position zoneIndices
-                    )
-                )
+                ZoneSelection.awaitEmptyZones
+                    zoneIndices
+                    (ActionNotAvailable (SpecialSummon card.id))
+                    Target.MonsterZone
+                    (fun zoneIndex -> [
+                        Tributed tributedCardId
+                        SpecialSummoned (card.id, zoneIndex, position)
+                    ])
             | SelectSummonPosition _ -> Error (ActionNotAvailable action)
             | other -> Error (ActionNotAvailable other)
 

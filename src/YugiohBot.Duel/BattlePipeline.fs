@@ -1,0 +1,217 @@
+namespace YugiohBot.Duel
+
+/// <summary>Battle damage timing state machine (Start through End).</summary>
+module internal BattlePipeline =
+
+    type Hooks = {
+        FoldEvents: GameState -> Events -> GameState
+        ReplayDeferredBattleFlip: GameState -> CardId -> GameState * bool
+        CheckLifePointGameOver: GameState -> GameState
+    }
+
+    let private opponentOf = GameQueriesImpl.opponent
+
+    let private attackContext attackerId target = {
+        attackerId = attackerId
+        target = target
+    }
+
+    let private withDamagePhase state attackerId target timing =
+        { state with
+            Phase = BattlePhase (Damage (attackContext attackerId target, timing)) }
+
+    let findDefender (state: GameState) (defenderCardId: CardId) : Result<FieldMonster, GameError> =
+        let playerTurn = state.PlayerTurn
+        let defenderPlayer = opponentOf playerTurn
+
+        match GameQueriesImpl.findCardLocation state defenderCardId with
+        | OnField (player, FieldZone.MonsterZone _) when player = playerTurn ->
+            Error (CannotAttackOwnMonster defenderCardId)
+        | OnField (player, FieldZone.MonsterZone zoneIndex) when player = defenderPlayer ->
+            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            | Some defender -> Ok defender
+            | None -> Error (DefenderNotFound defenderCardId)
+        | OnField (_, FieldZone.MonsterZone _) -> Error (DefenderNotFound defenderCardId)
+        | _ -> Error (DefenderNotFound defenderCardId)
+
+    let private damageCalculationEvents
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        : Events =
+        let activePlayer = state.PlayerTurn
+        let defenderPlayer = opponentOf activePlayer
+
+        match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+        | None -> []
+        | Some (_, _, attacker) ->
+            let atkA, _ = GameQueriesImpl.monsterStats attacker
+
+            match target with
+            | Direct ->
+                [ LifePointsLost (defenderPlayer, atkA) ]
+            | AttackTarget.Monster defenderCardId ->
+                match findDefender state defenderCardId with
+                | Error _ -> []
+                | Ok defender ->
+                    match defender.Position with
+                    | FaceUpAttack ->
+                        let atkD, _ = GameQueriesImpl.monsterStats defender
+
+                        if atkA > atkD then
+                            [ LifePointsLost (defenderPlayer, atkA - atkD) ]
+                        elif atkA < atkD then
+                            [ LifePointsLost (activePlayer, atkD - atkA) ]
+                        else
+                            []
+                    | FaceUpDefense | FaceDownDefense ->
+                        let _, defD = GameQueriesImpl.monsterStats defender
+
+                        if atkA > defD then
+                            []
+                        else
+                            [ LifePointsLost (activePlayer, defD - atkA) ]
+
+    let private endStepDestroyed
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        : CardId[] =
+        match target with
+        | Direct -> [||]
+        | AttackTarget.Monster defenderCardId ->
+            match findDefender state defenderCardId with
+            | Error _ -> [||]
+            | Ok defender ->
+                let defenderId = defender.Card.id
+
+                match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+                | None -> [||]
+                | Some (_, _, attacker) ->
+                    let atkA, _ = GameQueriesImpl.monsterStats attacker
+
+                    match defender.Position with
+                    | FaceUpAttack ->
+                        let atkD, _ = GameQueriesImpl.monsterStats defender
+
+                        if atkA > atkD then
+                            [| defenderId |]
+                        elif atkA < atkD then
+                            [| attackerId |]
+                        else
+                            [| defenderId; attackerId |]
+                    | FaceUpDefense | FaceDownDefense ->
+                        let _, defD = GameQueriesImpl.monsterStats defender
+
+                        if atkA > defD then
+                            [| defenderId |]
+                        else
+                            [||]
+
+    let private eventsForDamageTiming
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        (timing: DamageTiming)
+        : Events =
+        match timing with
+        | DamageTiming.Start -> [ DeclaredAttack (attackerId, target) ]
+        | DamageTiming.BeforeDamageCalculation ->
+            match target with
+            | Direct -> []
+            | AttackTarget.Monster defenderCardId ->
+                match findDefender state defenderCardId with
+                | Ok defender when defender.Position = FaceDownDefense -> [ Flipped defenderCardId ]
+                | _ -> []
+        | DamageTiming.DamageCalculation _ ->
+            damageCalculationEvents state attackerId target
+        | DamageTiming.AfterDamageCalculation _ -> []
+        | DamageTiming.End _ -> []
+
+    let private restorePlayerTurnActivePlayer (state: GameState) : GameState =
+        if state.ActivePlayer <> state.PlayerTurn then
+            { state with ActivePlayer = state.PlayerTurn }
+        else
+            state
+
+    let rec runDamageTimingPipeline
+        (hooks: Hooks)
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        (timing: DamageTiming)
+        : GameState =
+        match timing with
+        | DamageTiming.Start ->
+            let stateAt = withDamagePhase state attackerId target DamageTiming.Start
+            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.Start
+            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
+            runDamageTimingPipeline hooks stateAfter attackerId target DamageTiming.BeforeDamageCalculation
+
+        | DamageTiming.BeforeDamageCalculation ->
+            let stateAt = withDamagePhase state attackerId target DamageTiming.BeforeDamageCalculation
+            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.BeforeDamageCalculation
+            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
+
+            let flipped =
+                events
+                |> List.tryPick (function
+                    | Flipped id -> Some id
+                    | _ -> None)
+
+            runDamageTimingPipeline hooks stateAfter attackerId target (DamageTiming.DamageCalculation flipped)
+
+        | DamageTiming.DamageCalculation flipped ->
+            let stateAt = withDamagePhase state attackerId target (DamageTiming.DamageCalculation flipped)
+            let events = eventsForDamageTiming stateAt attackerId target (DamageTiming.DamageCalculation flipped)
+            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
+            let destroyed = endStepDestroyed stateAfter attackerId target
+            runDamageTimingPipeline hooks stateAfter attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+
+        | DamageTiming.AfterDamageCalculation (flipped, destroyed) ->
+            let stateAt =
+                withDamagePhase state attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+
+            match flipped with
+            | None ->
+                runDamageTimingPipeline hooks stateAt attackerId target (DamageTiming.End destroyed)
+            | Some cardId ->
+                let stateAfterFlip, paused = hooks.ReplayDeferredBattleFlip stateAt cardId
+
+                if paused then
+                    { stateAfterFlip with
+                        Phase =
+                            BattlePhase (
+                                BattleStep.Damage (
+                                    { attackerId = attackerId; target = target },
+                                    DamageTiming.AfterDamageCalculation (flipped, destroyed)
+                                )
+                            ) }
+                else
+                    runDamageTimingPipeline
+                        hooks
+                        (restorePlayerTurnActivePlayer stateAfterFlip)
+                        attackerId
+                        target
+                        (DamageTiming.End destroyed)
+
+        | DamageTiming.End destroyed ->
+            let stateAt = withDamagePhase state attackerId target (DamageTiming.End destroyed)
+
+            let stateAfter =
+                destroyed
+                |> Array.fold (fun current cardId -> hooks.FoldEvents current [ Destroyed cardId ]) stateAt
+                |> hooks.CheckLifePointGameOver
+
+            { stateAfter with Phase = BattlePhase BattleStep.Battle }
+
+    let tryResumeBattleDamage (hooks: Hooks) (state: GameState) : GameState =
+        match state.PendingResolution, state.Phase with
+        | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
+            runDamageTimingPipeline
+                hooks
+                (restorePlayerTurnActivePlayer state)
+                ctx.attackerId
+                ctx.target
+                (DamageTiming.End destroyed)
+        | _ -> state

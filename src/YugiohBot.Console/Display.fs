@@ -192,12 +192,12 @@ module internal Display =
             ))
 
     let private formatChain (state: GameState) : string list =
-        match state.Chain with
-        | [] -> []
-        | links ->
+        if state.Chain.IsEmpty then
+            []
+        else
             let linkLines =
-                links
-                |> List.mapi (fun index (cardId, _) ->
+                state.Chain.CardIds
+                |> List.mapi (fun index cardId ->
                     let name =
                         match findCardById state cardId with
                         | Some card -> cardDisplayName card
@@ -205,7 +205,7 @@ module internal Display =
 
                     $"  CL{index + 1}: \"{name}\"")
 
-            [ ""; $"Chain ({links.Length} link(s), resolve last first):"; yield! linkLines ]
+            [ ""; $"Chain ({state.Chain.Length} link(s), resolve last first):"; yield! linkLines ]
 
     let formatBoard (humanPlayer: PlayerId) (state: GameState) : string =
         let opponentPlayer = opponentOf humanPlayer

@@ -95,7 +95,7 @@ module DemoCommon =
             LifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
             GameOver = None
             PendingResolution = None
-            Chain = []
+            Chain = Chain.Empty
             AdditionalVisibility = None
         }
 

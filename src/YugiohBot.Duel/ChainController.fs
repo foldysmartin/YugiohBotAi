@@ -17,12 +17,12 @@ module internal ChainController =
         | NotFound -> None
 
     let registerActivation (state: GameState) (cardId: CardId) (resolve: GameState -> Events) : GameState =
-        { state with Chain = state.Chain @ [ cardId, resolve ] }
+        { state with Chain = Chain.FromLinks (state.Chain.Links @ [ cardId, resolve ]) }
 
-    let private dropLastLink (chain: (CardId * (GameState -> Events)) list) =
-        match List.rev chain with
-        | [] -> []
-        | _ :: rest -> List.rev rest
+    let private dropLastLink (chain: Chain) : Chain =
+        match List.rev chain.Links with
+        | [] -> Chain.Empty
+        | _ :: rest -> Chain.FromLinks (List.rev rest)
 
     let private currentOnClose (state: GameState) : (GameState -> GameState) option =
         match state.PendingResolution with
@@ -48,7 +48,7 @@ module internal ChainController =
     /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
     let resolveLIFO (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
         let rec loop (current: GameState) : GameState =
-            match List.rev current.Chain with
+            match List.rev current.Chain.Links with
             | [] ->
                 match current.PendingResolution with
                 | Some (CardInput _) -> current
@@ -73,7 +73,7 @@ module internal ChainController =
                     let cleared = discardWindowContinuation afterEvents
 
                     { cleared with
-                        Chain = []
+                        Chain = Chain.Empty
                         PendingResolution = None
                         ActivePlayer = cleared.PlayerTurn }
                 else
@@ -139,7 +139,7 @@ module internal ChainController =
         let onClose = currentOnClose state
 
         let answering =
-            match List.tryLast state.Chain with
+            match List.tryLast state.Chain.Links with
             | Some (cardId, _) ->
                 match controllerOf state cardId with
                 | Some controller -> opponentOf controller
@@ -167,7 +167,7 @@ module internal ChainController =
             if streak >= 2 then
                 let state = { state with PendingResolution = Some (FastActionWindow ([], streak, onClose)) }
 
-                if not (List.isEmpty state.Chain) then
+                if not state.Chain.IsEmpty then
                     resolveLIFO foldEvents state
                 else
                     finishWindow state

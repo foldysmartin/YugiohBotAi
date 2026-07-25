@@ -20,15 +20,6 @@ module internal Game =
         | RemainIdle
         | OpenOpportunityWindow
 
-    let private attackContext attackerId target = {
-        attackerId = attackerId
-        target = target
-    }
-
-    let private withDamagePhase state attackerId target timing =
-        { state with
-            Phase = BattlePhase (Damage (attackContext attackerId target, timing)) }
-
     let private shouldSkipDraw (state: GameState) =
         state.TurnNumber = 1
 
@@ -623,245 +614,16 @@ module internal Game =
 
         | GameOver (winner, reason) -> { state with GameOver = Some (winner, reason) }
 
-    module EventResolver =
-
-        type private TriggerPassResult =
-            | TriggerPaused of GameState
-            | TriggerComplete of GameState
-
-        let private isBattleBeforeDamage (state: GameState) =
-            match state.Phase with
-            | BattlePhase (BattleStep.Damage (_, DamageTiming.BeforeDamageCalculation)) -> true
-            | _ -> false
-
-        let private collectFieldCardsForPlayer (state: GameState) (player: PlayerId) : Card list =
-            let zones = state.Zones.[player]
-
-            [
-                yield! zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card))
-                yield! zones.SpellTrapZones |> List.choose (Option.map (fun spellTrap -> spellTrap.Card))
-
-                match zones.FieldZone with
-                | Some fieldSpell -> yield fieldSpell.Card
-                | None -> ()
-            ]
-
-        let private collectGraveyardCardsForPlayer (state: GameState) (player: PlayerId) : Card list =
-            state.Zones.[player].Graveyard
-
-        let private collectTriggerCards (state: GameState) : Card list =
-            let playerTurn = state.PlayerTurn
-            let opponent = GameQueriesImpl.opponent playerTurn
-
-            collectFieldCardsForPlayer state playerTurn
-            @ collectFieldCardsForPlayer state opponent
-            @ collectGraveyardCardsForPlayer state playerTurn
-            @ collectGraveyardCardsForPlayer state opponent
-
-        let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
-            match GameQueriesImpl.findCardLocation state card.id with
-            | OnField (player, FieldZone.MonsterZone zoneIndex) ->
-                match state.Zones.[player].MonsterZones.[zoneIndex] with
-                | Some { Position = FaceUpAttack | FaceUpDefense } -> true
-                | _ -> false
-            | OnField (player, FieldZone.SpellTrapZone zoneIndex) ->
-                match state.Zones.[player].SpellTrapZones.[zoneIndex] with
-                | Some { Position = FaceUp } -> true
-                | _ -> false
-            | OnField (player, FieldSpellZone) ->
-                match state.Zones.[player].FieldZone with
-                | Some { Position = FaceUp } -> true
-                | _ -> false
-            | _ -> true
-
-        let private collectContinuousCards (state: GameState) : Card list =
-            collectTriggerCards state
-            |> List.filter (fun card -> shouldInvokeContinuousEffect state card)
-
-        let private shouldSkipTriggerForCard (state: GameState) (event: GameEvent) (card: Card) =
-            match event with
-            | Flipped subjectId when isBattleBeforeDamage state && card.id = subjectId -> true
-            | _ -> false
-
-        let private withEffectOwnerActivePlayer (state: GameState) (cardId: CardId) : GameState =
-            match GameQueriesImpl.findCardLocation state cardId with
-            | OnField (owner, FieldZone.MonsterZone _) when owner <> state.PlayerTurn ->
-                { state with ActivePlayer = owner }
-            | _ -> state
-
-        let private invokeTrigger (card: Card) (state: GameState) (event: GameEvent) : ActionResolution =
-            card.triggerEffect state event
-
-        let rec resolveEvent (state: GameState) (event: GameEvent) : GameState =
-            if isControlEvent event then
-                applyEvent state event
-            else
-                let stateAfterApply = applyEvent state event
-
-                match runTriggerEffects stateAfterApply event with
-                | TriggerPaused pausedState -> pausedState
-                | TriggerComplete stateAfterTriggers -> runContinuousEffects stateAfterTriggers
-
-        and private foldResolvedEvents (state: GameState) (events: Events) : GameState =
-            List.fold resolveEvent state events
-
-        and private pauseOnAwaitingInput
-            (sourceCardId: CardId)
-            (state: GameState)
-            (choices: GameAction list)
-            (continueWith: GameAction -> Result<ActionResolution, GameError>)
-            (declareAsChainLink: bool)
-            : GameState =
-            let stateWithOwner = withEffectOwnerActivePlayer state sourceCardId
-
-            { stateWithOwner with
-                PendingResolution =
-                    Some (
-                        CardInput (
-                            sourceCardId,
-                            choices,
-                            fun action ->
-                                match continueWith action with
-                                | Error e -> Error e
-                                | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
-                                    Ok (
-                                        pauseOnAwaitingInput
-                                            sourceCardId
-                                            stateWithOwner
-                                            nestedChoices
-                                            nestedContinue
-                                            declareAsChainLink
-                                    )
-                                | Ok (ActionResolution.Resolvable resolve) ->
-                                    let cleared = { stateWithOwner with PendingResolution = None }
-
-                                    if declareAsChainLink then
-                                        let registered =
-                                            ChainController.registerActivation cleared sourceCardId resolve
-
-                                        Ok (ChainController.afterChainLinkDeclared registered)
-                                    else
-                                        match resolve cleared with
-                                        | [] -> Ok cleared
-                                        | events -> Ok (foldResolvedEvents cleared events)
-                        )
-                    ) }
-
-        and private isActivatedSubject (event: GameEvent) (cardId: CardId) =
-            match event with
-            | Activated activatedId when activatedId = cardId -> true
-            | _ -> false
-
-        and private isFlipSummonedSubject (event: GameEvent) (cardId: CardId) =
-            match event with
-            | FlipSummoned flipSummonedId when flipSummonedId = cardId -> true
-            | _ -> false
-
-        and private processTriggerResolution
-            (sourceCardId: CardId)
-            (event: GameEvent)
-            (state: GameState)
-            (resolution: ActionResolution)
-            : TriggerPassResult option =
-            match resolution with
-            | ActionResolution.Resolvable resolve when isActivatedSubject event sourceCardId ->
-                let stateWithLink = ChainController.registerActivation state sourceCardId resolve
-                Some (TriggerComplete stateWithLink)
-            | ActionResolution.Resolvable resolve when isFlipSummonedSubject event sourceCardId ->
-                match resolve state with
-                | [] -> None
-                | _ ->
-                    let stateWithLink =
-                        ChainController.registerActivation state sourceCardId resolve
-
-                    Some (TriggerComplete stateWithLink)
-            | ActionResolution.Resolvable resolve ->
-                match resolve state with
-                | [] -> None
-                | events ->
-                    let stateAfterEvents = foldResolvedEvents state events
-
-                    if stateAfterEvents.PendingResolution.IsSome then
-                        Some (TriggerPaused stateAfterEvents)
-                    else
-                        Some (TriggerComplete stateAfterEvents)
-            | ActionResolution.AwaitingInput (choices, continueWith) ->
-                Some (
-                    TriggerPaused (
-                        pauseOnAwaitingInput
-                            sourceCardId
-                            state
-                            choices
-                            continueWith
-                            (isFlipSummonedSubject event sourceCardId
-                             || isActivatedSubject event sourceCardId)
-                    )
-                )
-
-        and private runTriggerEffectsForCards (state: GameState) (event: GameEvent) (cards: Card list) : TriggerPassResult =
-            let rec loop remaining currentState =
-                match remaining with
-                | [] -> TriggerComplete currentState
-                | card :: rest when shouldSkipTriggerForCard currentState event card ->
-                    loop rest currentState
-                | card :: rest ->
-                    let resolution = invokeTrigger card currentState event
-
-                    match processTriggerResolution card.id event currentState resolution with
-                        | None -> loop rest currentState
-                        | Some (TriggerPaused pausedState) -> TriggerPaused pausedState
-                        | Some (TriggerComplete stateAfterEvents) -> loop rest stateAfterEvents
-
-            loop cards state
-
-        and private finishDeclaredChain (state: GameState) : GameState =
-            if List.isEmpty state.Chain then
-                state
-            else
-                match state.PendingResolution with
-                | None
-                | Some (FastActionWindow _) ->
-                    ChainController.afterChainLinkDeclared state
-                | Some (CardInput _) -> state
-
-        and private runTriggerEffects (state: GameState) (event: GameEvent) : TriggerPassResult =
-            match runTriggerEffectsForCards state event (collectTriggerCards state) with
-            | TriggerPaused paused -> TriggerPaused paused
-            | TriggerComplete completed ->
-                match event with
-                | Activated _
-                | FlipSummoned _ -> TriggerComplete (finishDeclaredChain completed)
-                | _ -> TriggerComplete completed
-
-        and private runContinuousEffects (state: GameState) : GameState =
-            collectContinuousCards state
-            |> List.fold (fun currentState card ->
-                match card.continuousEffect currentState with
-                | ActionResolution.Resolvable resolve ->
-                    match resolve currentState with
-                    | [] -> currentState
-                    | events -> foldResolvedEvents currentState events
-                | ActionResolution.AwaitingInput _ -> currentState) state
-
-        let foldEvents (state: GameState) (events: Events) : GameState =
-            events
-            |> List.fold resolveEvent state
-            |> checkLifePointGameOver
-
-        let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : GameState * bool =
-            match GameQueriesImpl.findFieldMonsterByCardId state cardId with
-            | None -> state, false
-            | Some (_, _, monster) ->
-                let stateForEffect = withEffectOwnerActivePlayer state cardId
-                let resolution = monster.Card.triggerEffect stateForEffect (Flipped cardId)
-
-                match processTriggerResolution cardId (Flipped cardId) stateForEffect resolution with
-                    | None -> state, false
-                    | Some (TriggerPaused pausedState) -> pausedState, true
-                    | Some (TriggerComplete stateAfterEvents) -> stateAfterEvents, false
+    let private eventResolver =
+        EventResolver.create {
+            ApplyEvent = applyEvent
+            IsControlEvent = isControlEvent
+            CheckLifePointGameOver = checkLifePointGameOver
+        }
 
     let private foldEvents (state: GameState) (events: Events) : GameState =
-        EventResolver.foldEvents state events
+        eventResolver.FoldEvents state events
+
 
     let private destroyOwnFieldZoneOccupant (state: GameState) : GameState =
         let player = state.PlayerTurn
@@ -877,66 +639,22 @@ module internal Game =
         | Some { Position = FaceUp; Card = card } -> foldEvents state [ Destroyed card.id ]
         | _ -> state
 
-    let private buildSelectSpellTrapZoneContinueWith
-        (cardId: CardId)
-        (zoneIndices: int list)
-        : GameAction -> Result<ActionResolution, GameError> =
-        fun action ->
-            match action with
-            | SelectTarget (Target.SpellTrapZone zoneIndex) when List.contains zoneIndex zoneIndices ->
-                Ok (ActionResolution.Resolvable (fun _ -> [ SpellTrapSet (cardId, zoneIndex, FaceDown) ]))
-            | SelectTarget (Target.SpellTrapZone zoneIndex) -> Error (InvalidSelectTarget (Target.SpellTrapZone zoneIndex))
-            | other -> Error (ActionNotAvailable other)
-
     let private resolveSetNormalSpellTrap (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
-        match emptyZoneIndices with
-        | [] -> Error NoEmptySpellTrapZone
-        | [ zoneIndex ] -> Ok (ActionResolution.Resolvable (fun _ -> [ SpellTrapSet (cardId, zoneIndex, FaceDown) ]))
-        | zoneIndices ->
-            let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.SpellTrapZone i))
-
-            Ok (
-                ActionResolution.AwaitingInput (
-                    zoneChoices,
-                    buildSelectSpellTrapZoneContinueWith cardId zoneIndices
-                )
-            )
-
-    let private buildActivateFromHandContinueWith
-        (cardId: CardId)
-        (zoneIndices: int list)
-        : GameAction -> Result<ActionResolution, GameError> =
-        fun action ->
-            match action with
-            | SelectTarget (Target.SpellTrapZone zoneIndex) when List.contains zoneIndex zoneIndices ->
-                Ok (
-                    ActionResolution.Resolvable (fun _ -> [
-                        SpellTrapSet (cardId, zoneIndex, FaceUp)
-                        Activated cardId
-                    ])
-                )
-            | SelectTarget (Target.SpellTrapZone zoneIndex) -> Error (InvalidSelectTarget (Target.SpellTrapZone zoneIndex))
-            | other -> Error (ActionNotAvailable other)
+        ZoneSelection.resolveEmptyZones
+            emptyZoneIndices
+            NoEmptySpellTrapZone
+            Target.SpellTrapZone
+            (fun zoneIndex -> [ SpellTrapSet (cardId, zoneIndex, FaceDown) ])
 
     let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
-        match emptyZoneIndices with
-        | [] -> Error NoEmptySpellTrapZone
-        | [ zoneIndex ] ->
-            Ok (
-                ActionResolution.Resolvable (fun _ -> [
-                    SpellTrapSet (cardId, zoneIndex, FaceUp)
-                    Activated cardId
-                ])
-            )
-        | zoneIndices ->
-            let zoneChoices = zoneIndices |> List.map (fun i -> SelectTarget (Target.SpellTrapZone i))
-
-            Ok (
-                ActionResolution.AwaitingInput (
-                    zoneChoices,
-                    buildActivateFromHandContinueWith cardId zoneIndices
-                )
-            )
+        ZoneSelection.resolveEmptyZones
+            emptyZoneIndices
+            NoEmptySpellTrapZone
+            Target.SpellTrapZone
+            (fun zoneIndex -> [
+                SpellTrapSet (cardId, zoneIndex, FaceUp)
+                Activated cardId
+            ])
 
     let private fieldSpellReplacementDestroyEvents (state: GameState) : GameEvent list =
         let player = state.PlayerTurn
@@ -1064,200 +782,22 @@ module internal Game =
         |> List.collect (fun fieldMonster ->
             enumerateAttackTargets state fieldMonster.Card)
 
-    let private findDefender (state: GameState) (defenderCardId: CardId) : Result<FieldMonster, GameError> =
-        let playerTurn = state.PlayerTurn
-        let defenderPlayer = opponentOf playerTurn
+    let private battleHooks: BattlePipeline.Hooks = {
+        FoldEvents = foldEvents
+        ReplayDeferredBattleFlip = eventResolver.ReplayDeferredBattleFlip
+        CheckLifePointGameOver = checkLifePointGameOver
+    }
 
-        match GameQueriesImpl.findCardLocation state defenderCardId with
-        | OnField (player, FieldZone.MonsterZone _) when player = playerTurn ->
-            Error (CannotAttackOwnMonster defenderCardId)
-        | OnField (player, FieldZone.MonsterZone zoneIndex) when player = defenderPlayer ->
-            match state.Zones.[player].MonsterZones.[zoneIndex] with
-            | Some defender -> Ok defender
-            | None -> Error (DefenderNotFound defenderCardId)
-        | OnField (_, FieldZone.MonsterZone _) -> Error (DefenderNotFound defenderCardId)
-        | _ -> Error (DefenderNotFound defenderCardId)
+    let private runDamageTimingPipeline state attackerId target timing =
+        BattlePipeline.runDamageTimingPipeline battleHooks state attackerId target timing
 
-    let private damageCalculationEvents
-        (state: GameState)
-        (attackerId: CardId)
-        (target: AttackTarget)
-        : Events =
-        let activePlayer = state.PlayerTurn
-        let defenderPlayer = opponentOf activePlayer
+    let private tryResumeBattleDamage state =
+        BattlePipeline.tryResumeBattleDamage battleHooks state
 
-        match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
-        | None -> []
-        | Some (_, _, attacker) ->
-            let atkA, _ = GameQueriesImpl.monsterStats attacker
+    let private findDefender state defenderCardId =
+        BattlePipeline.findDefender state defenderCardId
 
-            match target with
-            | Direct ->
-                [ LifePointsLost (defenderPlayer, atkA) ]
-            | AttackTarget.Monster defenderCardId ->
-                match findDefender state defenderCardId with
-                | Error _ -> []
-                | Ok defender ->
-                    match defender.Position with
-                    | FaceUpAttack ->
-                        let atkD, _ = GameQueriesImpl.monsterStats defender
-
-                        if atkA > atkD then
-                            [ LifePointsLost (defenderPlayer, atkA - atkD) ]
-                        elif atkA < atkD then
-                            [ LifePointsLost (activePlayer, atkD - atkA) ]
-                        else
-                            []
-                    | FaceUpDefense | FaceDownDefense ->
-                        let _, defD = GameQueriesImpl.monsterStats defender
-
-                        if atkA > defD then
-                            []
-                        else
-                            [ LifePointsLost (activePlayer, defD - atkA) ]
-
-    let private endStepDestroyed
-        (state: GameState)
-        (attackerId: CardId)
-        (target: AttackTarget)
-        : CardId[] =
-        match target with
-        | Direct -> [||]
-        | AttackTarget.Monster defenderCardId ->
-            match findDefender state defenderCardId with
-            | Error _ -> [||]
-            | Ok defender ->
-                let defenderId = defender.Card.id
-
-                match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
-                | None -> [||]
-                | Some (_, _, attacker) ->
-                    let atkA, _ = GameQueriesImpl.monsterStats attacker
-
-                    match defender.Position with
-                    | FaceUpAttack ->
-                        let atkD, _ = GameQueriesImpl.monsterStats defender
-
-                        if atkA > atkD then
-                            [| defenderId |]
-                        elif atkA < atkD then
-                            [| attackerId |]
-                        else
-                            [| defenderId; attackerId |]
-                    | FaceUpDefense | FaceDownDefense ->
-                        let _, defD = GameQueriesImpl.monsterStats defender
-
-                        if atkA > defD then
-                            [| defenderId |]
-                        else
-                            [||]
-
-    let private eventsForDamageTiming
-        (state: GameState)
-        (attackerId: CardId)
-        (target: AttackTarget)
-        (timing: DamageTiming)
-        : Events =
-        match timing with
-        | DamageTiming.Start -> [ DeclaredAttack (attackerId, target) ]
-        | DamageTiming.BeforeDamageCalculation ->
-            match target with
-            | Direct -> []
-            | AttackTarget.Monster defenderCardId ->
-                match findDefender state defenderCardId with
-                | Ok defender when defender.Position = FaceDownDefense -> [ Flipped defenderCardId ]
-                | _ -> []
-        | DamageTiming.DamageCalculation _ ->
-            damageCalculationEvents state attackerId target
-        | DamageTiming.AfterDamageCalculation _ -> []
-        | DamageTiming.End _ -> []
-
-    let private restorePlayerTurnActivePlayer (state: GameState) : GameState =
-        if state.ActivePlayer <> state.PlayerTurn then
-            { state with ActivePlayer = state.PlayerTurn }
-        else
-            state
-
-    let rec private runDamageTimingPipeline
-        (state: GameState)
-        (attackerId: CardId)
-        (target: AttackTarget)
-        (timing: DamageTiming)
-        : GameState =
-        match timing with
-        | DamageTiming.Start ->
-            let stateAt = withDamagePhase state attackerId target DamageTiming.Start
-            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.Start
-            let stateAfter = if List.isEmpty events then stateAt else foldEvents stateAt events
-            runDamageTimingPipeline stateAfter attackerId target DamageTiming.BeforeDamageCalculation
-
-        | DamageTiming.BeforeDamageCalculation ->
-            let stateAt = withDamagePhase state attackerId target DamageTiming.BeforeDamageCalculation
-            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.BeforeDamageCalculation
-            let stateAfter = if List.isEmpty events then stateAt else foldEvents stateAt events
-
-            let flipped =
-                events
-                |> List.tryPick (function
-                    | Flipped id -> Some id
-                    | _ -> None)
-
-            runDamageTimingPipeline stateAfter attackerId target (DamageTiming.DamageCalculation flipped)
-
-        | DamageTiming.DamageCalculation flipped ->
-            let stateAt = withDamagePhase state attackerId target (DamageTiming.DamageCalculation flipped)
-            let events = eventsForDamageTiming stateAt attackerId target (DamageTiming.DamageCalculation flipped)
-            let stateAfter = if List.isEmpty events then stateAt else foldEvents stateAt events
-            let destroyed = endStepDestroyed stateAfter attackerId target
-            runDamageTimingPipeline stateAfter attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
-
-        | DamageTiming.AfterDamageCalculation (flipped, destroyed) ->
-            let stateAt =
-                withDamagePhase state attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
-
-            match flipped with
-            | None ->
-                runDamageTimingPipeline stateAt attackerId target (DamageTiming.End destroyed)
-            | Some cardId ->
-                let stateAfterFlip, paused = EventResolver.replayDeferredBattleFlip stateAt cardId
-
-                if paused then
-                    { stateAfterFlip with
-                        Phase =
-                            BattlePhase (
-                                BattleStep.Damage (
-                                    { attackerId = attackerId; target = target },
-                                    DamageTiming.AfterDamageCalculation (flipped, destroyed)
-                                )
-                            ) }
-                else
-                    runDamageTimingPipeline
-                        (restorePlayerTurnActivePlayer stateAfterFlip)
-                        attackerId
-                        target
-                        (DamageTiming.End destroyed)
-
-        | DamageTiming.End destroyed ->
-            let stateAt = withDamagePhase state attackerId target (DamageTiming.End destroyed)
-
-            let stateAfter =
-                destroyed
-                |> Array.fold (fun current cardId -> foldEvents current [ Destroyed cardId ]) stateAt
-                |> checkLifePointGameOver
-
-            { stateAfter with Phase = BattlePhase BattleStep.Battle }
-
-    and private tryResumeBattleDamage (state: GameState) : GameState =
-        match state.PendingResolution, state.Phase with
-        | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
-            runDamageTimingPipeline
-                (restorePlayerTurnActivePlayer state)
-                ctx.attackerId
-                ctx.target
-                (DamageTiming.End destroyed)
-        | _ -> state
-
-    and private handleCardApplyResult
+    let rec private handleCardApplyResult
         (sourceCardId: CardId)
         (state: GameState)
         (afterIdle: AfterIdle)
@@ -1304,7 +844,7 @@ module internal Game =
                         let idle = { stateAfterEvents with PendingResolution = None }
 
                         match afterIdle with
-                        | OpenOpportunityWindow when List.isEmpty idle.Chain && idle.GameOver.IsNone ->
+                        | OpenOpportunityWindow when idle.Chain.IsEmpty && idle.GameOver.IsNone ->
                             ChainController.openOpportunityWindow idle None
                         | OpenOpportunityWindow
                         | RemainIdle -> idle)
@@ -1383,7 +923,7 @@ module internal Game =
                     LifePoints = initialLifePoints
                     GameOver = None
                     PendingResolution = None
-                    Chain = []
+                    Chain = Chain.Empty
                     AdditionalVisibility = None
                 }
 
@@ -1484,7 +1024,7 @@ module internal Game =
                             if
                                 stateAfterInput.GameOver.IsNone
                                 && stateAfterInput.PendingResolution.IsNone
-                                && not (List.isEmpty stateAfterInput.Chain)
+                                && not stateAfterInput.Chain.IsEmpty
                             then
                                 ChainController.resolveLIFO foldEvents stateAfterInput
                             else
@@ -1588,7 +1128,7 @@ module internal Game =
                     | MainPhase1 ->
                         Ok (
                             ChainController.openOpportunityWindow state (Some (fun s ->
-                                EventResolver.resolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))))
+                                eventResolver.ResolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))))
                         )
                     | _ -> Error (ActionNotAvailable action)
                 | ChangePhase MainPhase2 ->
@@ -1596,29 +1136,29 @@ module internal Game =
                     | BattlePhase BattleStep.Battle ->
                         Ok (
                             ChainController.openOpportunityWindow state (Some (fun s ->
-                                EventResolver.resolveEvent s (PhaseChanged MainPhase2)))
+                                eventResolver.ResolveEvent s (PhaseChanged MainPhase2)))
                         )
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
                 | ChangePhase EndPhase ->
                     let applyEndTurn (s: GameState) =
-                        let afterTurnEnded = EventResolver.foldEvents s [ TurnEnded ]
+                        let afterTurnEnded = eventResolver.FoldEvents s [ TurnEnded ]
 
                         if afterTurnEnded.GameOver.IsSome then
                             afterTurnEnded
                         else
-                            let afterEndPhase = EventResolver.resolveEvent afterTurnEnded (PhaseChanged EndPhase)
+                            let afterEndPhase = eventResolver.ResolveEvent afterTurnEnded (PhaseChanged EndPhase)
 
                             if afterEndPhase.GameOver.IsSome then
                                 afterEndPhase
                             else
-                                let afterDraw = EventResolver.resolveEvent afterEndPhase (PhaseChanged DrawPhase)
+                                let afterDraw = eventResolver.ResolveEvent afterEndPhase (PhaseChanged DrawPhase)
 
                                 if afterDraw.GameOver.IsSome then
                                     afterDraw
                                 else
-                                    EventResolver.resolveEvent afterDraw (PhaseChanged MainPhase1)
+                                    eventResolver.ResolveEvent afterDraw (PhaseChanged MainPhase1)
 
                     match state.Phase with
                     | MainPhase1 | MainPhase2 | BattlePhase BattleStep.Battle ->

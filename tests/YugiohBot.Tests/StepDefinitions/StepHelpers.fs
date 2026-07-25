@@ -102,7 +102,7 @@ let buildMainPhase1State
         LifePoints = defaultLifePoints
         GameOver = None
         PendingResolution = None
-        Chain = []
+        Chain = Chain.Empty
         AdditionalVisibility = None
     }
 
@@ -1550,6 +1550,6 @@ let buildGameOverState (winner: PlayerId) : GameState =
         LifePoints = defaultLifePoints
         GameOver = Some (winner, DeckOut loser)
         PendingResolution = None
-        Chain = []
+        Chain = Chain.Empty
         AdditionalVisibility = None
     }

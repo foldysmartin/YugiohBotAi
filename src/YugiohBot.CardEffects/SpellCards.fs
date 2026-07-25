@@ -10,7 +10,7 @@ module internal SpellCards =
         | Some (FastActionWindow _) -> false
         | Some (CardInput _)
         | None ->
-            if not (List.isEmpty state.Chain) then
+            if not state.Chain.IsEmpty then
                 false
             elif not (GameQueries.isMainPhase state) then
                 false
