@@ -16,3 +16,24 @@ Scenario: Activate from hand is never available for a trap
     When a game is created with player 1 going first
     And the active player has trap "Just Desserts" in hand
     Then Activate is not available for "Just Desserts"
+
+Scenario: Activate from set records ActivatedOnTurn and keeps SetOnTurn
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has trap "Just Desserts" in hand
+    And the active player sets spell trap "Just Desserts" to zone 0
+    And the active player ends their turn
+    And the active player ends their turn
+    When the active player activates "Just Desserts" from set zone allowing for fastActions
+    Then "Just Desserts" ActivatedOnTurn is 3
+    And "Just Desserts" SetOnTurn is 1
+
+Scenario: Same-turn Activate via apply returns CannotActivate
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has trap "Just Desserts" in hand
+    And the active player sets spell trap "Just Desserts" to zone 0
+    When the active player attempts to activate "Just Desserts" from set zone
+    Then the action fails with CannotActivate

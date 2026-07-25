@@ -1521,10 +1521,10 @@ module internal Game =
                                     handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
                             | CardInfo.Spell _ ->
                                 if not (handCard.canSet state) then
-                                    Error (CannotActivate handCardId)
+                                    Error (ActionNotAvailable action)
                                 else
                                     match spellTypeOf handCard with
-                                    | None -> Error (CannotActivate handCardId)
+                                    | None -> Error (ActionNotAvailable action)
                                     | Some SpellType.Normal | Some SpellType.Equip ->
                                         match resolveSetNormalSpellTrap handCard.id (emptySpellTrapZoneIndices zones) with
                                         | Error e -> Error e

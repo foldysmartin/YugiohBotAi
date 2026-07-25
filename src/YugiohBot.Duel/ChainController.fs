@@ -6,9 +6,7 @@ namespace YugiohBot.Duel
 /// </summary>
 module internal ChainController =
 
-    let private opponentOf = function
-        | Player1 -> Player2
-        | Player2 -> Player1
+    let private opponentOf = GameQueriesImpl.opponent
 
     let private controllerOf (state: GameState) (cardId: CardId) : PlayerId option =
         match GameQueriesImpl.findCardLocation state cardId with

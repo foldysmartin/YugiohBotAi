@@ -1995,6 +1995,12 @@ type GameSteps() =
         applyActionExpectError (Activate card.id)
 
     [<When>]
+    member _.``the active player attempts to activate "(.*)" from set zone`` (name) =
+        let current = requireState ()
+        let card = findCardByName current name
+        applyActionExpectError (Activate card.id)
+
+    [<When>]
     member _.``the active player attempts to set spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current current.ActivePlayer name
@@ -2663,6 +2669,12 @@ type GameSteps() =
         match applyError with
         | Some (ActionNotAvailable (Activate _)) -> ()
         | _ -> failwith $"Expected ActionNotAvailable Activate, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with CannotActivate`` () =
+        match applyError with
+        | Some (CannotActivate _) -> ()
+        | _ -> failwith $"Expected CannotActivate, got {applyError}"
 
     [<Then>]
     member _.``the action fails with ActionNotAvailable Pass`` () =

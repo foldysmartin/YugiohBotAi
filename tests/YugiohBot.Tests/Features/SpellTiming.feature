@@ -31,6 +31,15 @@ Scenario: SetSpellTrap in Battle Phase fails
     When the active player attempts to set spell trap "BlueMedicine"
     Then the action fails with ActionNotAvailable SetSpellTrap
 
+Scenario: SetSpellTrap with no empty zones fails with ActionNotAvailable
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zones 0,1,2,3,4 are occupied
+    And the active player has spell "BlueMedicine" in hand
+    When the active player attempts to set spell trap "BlueMedicine"
+    Then the action fails with ActionNotAvailable SetSpellTrap
+
 Scenario: Activate in Main Phase 1 succeeds
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

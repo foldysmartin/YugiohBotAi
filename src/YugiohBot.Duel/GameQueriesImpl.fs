@@ -75,12 +75,6 @@ module internal GameQueriesImpl =
         |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
         |> List.choose id
 
-    let private modificationSource = function
-        | AttackIncrease (_, source) | AttackDecrease (_, source)
-        | DefenseIncrease (_, source) | DefenseDecrease (_, source)
-        | SwapAttackAndDefense source
-        | OriginalAttackDefense (_, _, source) -> source
-
     let monsterStats (monster: FieldMonster) =
         match monster.Card.info with
         | CardInfo.Monster (_, printedAtk, printedDef, _, _, _) ->
