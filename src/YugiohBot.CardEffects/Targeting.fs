@@ -9,6 +9,9 @@ module Targeting =
     let returnOneMatching selectFilter state =
         TargetSelectionEffects.returnOneMatching selectFilter state
 
+    let returnAllMatching selectFilter sourceCardId state =
+        TargetSelectionEffects.returnAllMatching selectFilter sourceCardId state
+
     let lookReorder lookCount sourceCardId state =
         LookReorder.resolve lookCount sourceCardId state
 

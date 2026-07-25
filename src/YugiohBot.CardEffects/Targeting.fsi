@@ -53,6 +53,29 @@ module Targeting =
         FieldTargetFilter -> GameState -> Result<ActionResolution, GameError>
 
     /// <summary>
+    /// Returns every card currently matching <paramref name="selectFilter"/> to hand (no selection input).
+    /// </summary>
+    /// <param name="selectFilter">Filter of field targets to return; receives <paramref name="sourceCardId"/>.</param>
+    /// <param name="sourceCardId">Effect source used by filters such as <see cref="P:YugiohBot.CardEffects.Filters.self"/>.</param>
+    /// <param name="state">Current duel state when the effect resolves.</param>
+    /// <returns>
+    /// <c>Ok</c> with <see cref="T:YugiohBot.Duel.ActionResolution"/> emitting
+    /// <c>ReturnedToHand</c> for each current match, or none when the filter is empty.
+    /// </returns>
+    /// <remarks>
+    /// Delegates to internal target selection implementation.
+    /// Bind <paramref name="sourceCardId"/> via
+    /// <see cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
+    val returnAllMatching:
+        FieldTargetFilter -> CardId -> GameState -> Result<ActionResolution, GameError>
+
+    /// <summary>
     /// Looks at up to <paramref name="lookCount"/> cards from the top of the source card's controller's deck,
     /// then prompts that player to reorder them via <c>PlacedOnDeckTop</c>.
     /// </summary>

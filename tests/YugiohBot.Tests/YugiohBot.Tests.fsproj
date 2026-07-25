@@ -50,6 +50,7 @@
     <EmbeddedResource Include="Features\ManEaterBug.feature" />
     <EmbeddedResource Include="Features\ReaperOfTheCards.feature" />
     <EmbeddedResource Include="Features\Skelengel.feature" />
+    <EmbeddedResource Include="Features\WickedWormBeast.feature" />
     <EmbeddedResource Include="Features\OriginalAttackDefense.feature" />
     <EmbeddedResource Include="Features\SpellActivatedOnTurn.feature" />
     <EmbeddedResource Include="Features\MothEvolution.feature" />

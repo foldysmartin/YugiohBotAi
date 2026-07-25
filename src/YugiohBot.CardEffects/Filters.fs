@@ -12,6 +12,7 @@ module Filters =
     let controlledByActivePlayer = FiltersImpl.controlledByActivePlayer
     let opponentMonster = FiltersImpl.opponentMonster
     let monster = FiltersImpl.monster
+    let self = FiltersImpl.self
 
     module Field =
         let faceUp = FiltersImpl.Field.faceUp

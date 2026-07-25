@@ -2,9 +2,9 @@ Feature: Cards
 
 
 
-Scenario: Card pool contains exactly 40 definitions
+Scenario: Card pool contains exactly 44 definitions
 
-    Then the card pool contains 40 definitions
+    Then the card pool contains 44 definitions
 
 
 
@@ -125,6 +125,30 @@ Scenario: Perfectly Ultimate Great Moth has Insect monster type
 Scenario: Perfectly Ultimate Great Moth has Earth attribute
 
     Then card definition "PerfectlyUltimateGreatMoth" has attribute Earth
+
+
+
+Scenario: Man-Eater Bug has official stats
+
+    Then card definition "ManEaterBug" has level 2 attack 450 defense 600
+
+
+
+Scenario: Reaper of the Cards has official stats
+
+    Then card definition "ReaperOfTheCards" has level 5 attack 1380 defense 1930
+
+
+
+Scenario: Skelengel has official stats
+
+    Then card definition "Skelengel" has level 2 attack 900 defense 400
+
+
+
+Scenario: The Wicked Worm Beast has official stats
+
+    Then card definition "TheWickedWormBeast" has level 3 attack 1400 defense 700
 
 
 

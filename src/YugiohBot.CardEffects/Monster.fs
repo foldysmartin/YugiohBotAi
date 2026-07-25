@@ -5,6 +5,9 @@ open YugiohBot.Duel
 module Monster =
     type T = private Draft of MonsterBuilderImpl.MonsterDraft
 
+    type TriggerWhen =
+        | TurnEnd
+
     let create name level atk def monsterType attribute =
         MonsterBuilderImpl.create name level atk def monsterType attribute |> Draft
 
@@ -13,6 +16,13 @@ module Monster =
 
     let withFlip resolveFlip (Draft draft) =
         MonsterBuilderImpl.withFlip resolveFlip draft |> Draft
+
+    let withTrigger when_ resolveTrigger (Draft draft) =
+        let implWhen =
+            match when_ with
+            | TurnEnd -> MonsterDraftTriggerImpl.TurnEnd
+
+        MonsterBuilderImpl.withTrigger implWhen resolveTrigger draft |> Draft
 
     let withChangeToAttack resolveChangeToAttack (Draft draft) =
         MonsterBuilderImpl.withChangeToAttack resolveChangeToAttack draft |> Draft

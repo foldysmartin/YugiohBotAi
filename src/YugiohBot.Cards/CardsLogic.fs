@@ -21,6 +21,7 @@ module internal CardsLogic =
             | "ManEaterBug" -> MonsterDefinitions.manEaterBug ()
             | "ReaperOfTheCards" -> MonsterDefinitions.reaperOfTheCards ()
             | "Skelengel" -> MonsterDefinitions.skelengel ()
+            | "TheWickedWormBeast" -> MonsterDefinitions.theWickedWormBeast ()
             | "LarvaeMoth" -> MonsterDefinitions.larvaeMoth ()
             | "GreatMoth" -> MonsterDefinitions.greatMoth ()
             | "PerfectlyUltimateGreatMoth" -> MonsterDefinitions.perfectlyUltimateGreatMoth ()

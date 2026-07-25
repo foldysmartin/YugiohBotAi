@@ -38,6 +38,7 @@ module internal CardsData =
           monster "ManEaterBug" "Man-Eater Bug" 450 600 2 Insect Earth
           monster "ReaperOfTheCards" "Reaper of the Cards" 1380 1930 5 Fiend Dark
           monster "Skelengel" "Skelengel" 900 400 2 Fairy Light
+          monster "TheWickedWormBeast" "The Wicked Worm Beast" 1400 700 3 Beast Earth
           monster "MammothGraveyard" "Mammoth Graveyard" 1200 800 3 Zombie Earth
           monster "Megazowler" "Megazowler" 1800 2000 6 Dinosaur Earth
           monster "MysticalElf" "Mystical Elf" 800 2000 4 Spellcaster Light

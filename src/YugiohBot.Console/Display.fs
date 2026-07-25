@@ -175,7 +175,13 @@ module internal Display =
 
             let humanLines =
                 visibleToHuman
-                |> List.map (fun entry -> $"  [looked] \"{cardDisplayName entry.card}\"")
+                |> List.map (fun entry ->
+                    let label =
+                        match entry.scope with
+                        | Public -> "revealed"
+                        | Private _ -> "looked"
+
+                    $"  [{label}] \"{cardDisplayName entry.card}\"")
 
             let opponentLines =
                 if List.isEmpty opponentPrivate then

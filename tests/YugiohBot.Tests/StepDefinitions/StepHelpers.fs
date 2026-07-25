@@ -1488,6 +1488,18 @@ let placeSkelengelInZone
     : GameState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (skelengelCard ())
 
+let theWickedWormBeastCard () : Card =
+    catalogCard "TheWickedWormBeast" "The Wicked Worm Beast"
+
+let placeTheWickedWormBeastInZone
+    (state: GameState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (summonedOnTurn: int)
+    : GameState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (theWickedWormBeastCard ())
+
 let placeBuffFlipLookReorderMonsterInZone
     (state: GameState)
     (player: PlayerId)

@@ -4,11 +4,22 @@ module internal TargetSelectionEffects =
 
     open YugiohBot.Duel
 
-    /// Source id for filters that ignore it (e.g. <c>opponentMonster</c>) until <c>self</c> exists.
+    /// Source id for filters that ignore it (e.g. <c>opponentMonster</c>).
     let private unusedSourceId: CardId = System.Guid.Empty
 
     let private legalTargetIds (selectFilter: FieldTargetFilter) (state: GameState) : CardId list =
         selectFilter state unusedSourceId
+
+    let returnAllMatching
+        (selectFilter: FieldTargetFilter)
+        (sourceCardId: CardId)
+        (_state: GameState)
+        : Result<ActionResolution, GameError> =
+        Ok (
+            ActionResolution.Resolvable (fun resolveState ->
+                selectFilter resolveState sourceCardId
+                |> List.map ReturnedToHand)
+        )
 
     let private selectOneMatching
         (selectFilter: FieldTargetFilter)

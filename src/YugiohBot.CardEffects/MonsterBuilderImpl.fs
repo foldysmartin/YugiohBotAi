@@ -35,6 +35,12 @@ module internal MonsterBuilderImpl =
         { draft with
             effectBehaviours = draft.effectBehaviours @ [ MonsterDraftFlipImpl.onFlipLayer resolveFlip ] }
 
+    let withTrigger when_ resolveTrigger (draft: MonsterDraft) =
+        { draft with
+            effectBehaviours =
+                draft.effectBehaviours
+                @ [ MonsterDraftTriggerImpl.onTriggerLayer when_ resolveTrigger ] }
+
     let withChangeToAttack resolveChangeToAttack (draft: MonsterDraft) =
         { draft with
             effectBehaviours =

@@ -1,0 +1,28 @@
+namespace YugiohBot.CardEffects
+
+module internal MonsterDraftTriggerImpl =
+
+    open YugiohBot.Duel
+
+    type TriggerWhen =
+        | TurnEnd
+
+    let private resolutionFromResult (result: Result<ActionResolution, GameError>) : ActionResolution option =
+        match result with
+        | Ok resolution -> Some resolution
+        // (* ! *) Catalog trigger resolvers return Ok for legal board states; Error is a no-op fallthrough.
+        | Error _ -> Some (ActionResolution.Resolvable (fun _ -> []))
+
+    let onTriggerLayer
+        (when_: TriggerWhen)
+        (resolveTrigger: CardId -> GameState -> Result<ActionResolution, GameError>)
+        (card: Card)
+        : Card =
+        TriggerComposition.wrapTrigger (fun state event ->
+            match when_, event with
+            | TurnEnd, TurnEnded ->
+                match GameQueries.findCardLocation state card.id with
+                | OnField (controller, _) when controller = state.PlayerTurn ->
+                    resolutionFromResult (resolveTrigger card.id state)
+                | _ -> None
+            | _ -> None) card

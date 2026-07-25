@@ -90,8 +90,23 @@ module Filters =
     /// <remarks>Delegates to internal filter implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.GameState)"/>
     val monster: FieldTargetFilter
+
+    /// <summary>
+    /// Returns the effect-source <see cref="T:YugiohBot.Duel.CardId"/> when that card is on the field.
+    /// </summary>
+    /// <returns>
+    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> that yields the source id if present on the field,
+    /// otherwise an empty list.
+    /// </returns>
+    /// <remarks>Delegates to internal filter implementation.</remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
+    /// <seealso cref="P:YugiohBot.CardEffects.Filters.Field.faceUp"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    val self: FieldTargetFilter
 
     /// <summary>Field-target filter atoms and combinators for spell/trap and position matching.</summary>
     /// <remarks>

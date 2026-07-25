@@ -3121,6 +3121,18 @@ type GameSteps() =
         | other -> failwith $"Expected face-up defense monster {name} in zone {zoneIndex}, got {other}"
 
     [<Then>]
+    member _.``player (.*) zone (.*) has a face-down defense monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match monsterZoneAt current player (int zoneIndex) with
+        | Some { Position = FaceDownDefense; Card = card } ->
+            match card.info with
+            | CardInfo.Monster (cardName, _, _, _, _, _) -> Assert.Equal(name, cardName)
+            | _ -> failwith $"Expected monster named {name} in zone {zoneIndex}"
+        | other -> failwith $"Expected face-down defense monster {name} in zone {zoneIndex}, got {other}"
+
+    [<Then>]
     member _.``player (.*) zone (.*) is empty`` (playerName, zoneIndex) =
         let current = requireState ()
         let player = parsePlayer playerName
@@ -3435,6 +3447,63 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up attack wicked worm beast monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "The Wicked Worm Beast" then
+            failwith $"Expected The Wicked Worm Beast monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeTheWickedWormBeastInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpAttack
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-down defense wicked worm beast monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "The Wicked Worm Beast" then
+            failwith $"Expected The Wicked Worm Beast monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeTheWickedWormBeastInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceDownDefense
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack wicked worm beast monster "(.*)"``
+        (playerName, zoneIndex, monsterName)
+        =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        if monsterName <> "The Wicked Worm Beast" then
+            failwith $"Expected The Wicked Worm Beast monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeTheWickedWormBeastInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    FaceUpAttack
                     (current.TurnNumber - 1)
             )
 

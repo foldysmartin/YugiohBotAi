@@ -59,6 +59,37 @@ module Monster =
     val withFlip:
         (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
+    /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
+    /// <remarks><c>TurnEnd</c> maps to the <c>TurnEnded</c> game event (before End Phase turn swap).</remarks>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    type TriggerWhen =
+        /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the turn player.</summary>
+        | TurnEnd
+
+    /// <summary>
+    /// Appends a mandatory automatic trigger layer for <paramref name="when_"/> (not a chain link).
+    /// </summary>
+    /// <param name="when_">When the trigger fires.</param>
+    /// <param name="resolveTrigger">
+    /// Resolution function; receives this card's <see cref="T:YugiohBot.Duel.CardId"/> then the current
+    /// <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// </param>
+    /// <param name="builder">Monster builder to extend.</param>
+    /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the trigger layer appended.</returns>
+    /// <remarks>
+    /// Delegates to internal monster builder implementation.
+    /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/>, resolves only when this card is on the field
+    /// and its controller is <see cref="P:YugiohBot.Duel.GameState.PlayerTurn"/>.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.Monster.TriggerWhen"/>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    val withTrigger:
+        TriggerWhen
+            -> (CardId -> GameState -> Result<ActionResolution, GameError>)
+            -> T
+            -> T
+
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
     /// <param name="resolveChangeToAttack">Resolution function invoked after a flip summon or defense-to-attack position change.</param>
     /// <param name="builder">Monster builder to extend.</param>

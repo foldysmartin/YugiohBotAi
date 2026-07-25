@@ -64,6 +64,11 @@ module internal MonsterDefinitions =
         |> withFlip (drawForController 1)
         |> build
 
+    let theWickedWormBeast () =
+        create "The Wicked Worm Beast" 3 1400 700 Beast Earth
+        |> withTrigger TurnEnd (returnAllMatching (Field.allOf [ self; Field.faceUp ]))
+        |> build
+
     let cocoonOfEvolution () =
         create "Cocoon of Evolution" 3 0 2000 Insect Earth
         |> withHandEquipTo (

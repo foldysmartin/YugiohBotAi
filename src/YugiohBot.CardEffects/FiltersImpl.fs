@@ -91,6 +91,16 @@ module internal FiltersImpl =
             allFieldMonsters state
             |> List.map (fun fieldMonster -> fieldMonster.Card.id)
 
+    let self : FieldTargetFilter =
+        fun state source ->
+            let onField =
+                allFieldMonsters state
+                |> List.exists (fun fieldMonster -> fieldMonster.Card.id = source)
+                || allFieldSpellTrapsWithController state
+                   |> List.exists (fun (_, spellTrap) -> spellTrap.Card.id = source)
+
+            if onField then [ source ] else []
+
     let private allSpellTrapZoneOccupants (state: GameState) : FieldSpellTrap list =
         state.Zones
         |> Map.toList

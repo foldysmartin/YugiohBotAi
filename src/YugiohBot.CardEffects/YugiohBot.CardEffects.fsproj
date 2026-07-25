@@ -99,6 +99,10 @@
 
 
 
+    <Compile Include="MonsterDraftTriggerImpl.fs" />
+
+
+
     <Compile Include="MonsterDraftPositionChangeImpl.fs" />
 
 
