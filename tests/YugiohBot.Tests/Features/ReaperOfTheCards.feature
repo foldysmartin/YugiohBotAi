@@ -78,6 +78,47 @@ Scenario: Field Zone set is not offered as a target
     And card "Forest" is face-down in player 2 field zone
     And resolving card is none
 
+Scenario: Face-up Spell in Spell Trap zone is not offered while Set Trap is
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-up spell "Blue Medicine"
+    And player 2 spell trap zone 1 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    Then resolving card is "Reaper of the Cards"
+    And select target "Blue Medicine" is not available
+    And select target "Just Desserts" is available
+    When the active player selects target "Just Desserts"
+    Then player 2 has an empty spell trap zone 1
+    And player 2 graveyard top is "Just Desserts"
+    And resolving card is none
+    And the chain is empty
+
+Scenario: Selected Set Trap leaves field before resolve fizzles
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    And player 2 spell trap zone 1 has face-down test trap "Test Destroy" for monster "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0 allowing for fastActions
+    Then resolving card is "Reaper of the Cards"
+    When the active player selects target "Just Desserts" allowing for fastActions
+    Then the chain is not empty
+    When the active player activates "Test Destroy" from set zone allowing for fastActions
+    And the active player passes
+    And the active player passes
+    Then player 2 has an empty spell trap zone 0
+    And player 2 graveyard top is "Test Destroy"
+    And zone 0 has a face-up attack monster "Reaper of the Cards"
+    And the chain is empty
+    And no pending resolution is open
+
 Scenario: Battle flip destroys Set Trap without a chain
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

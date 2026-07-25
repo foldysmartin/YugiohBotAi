@@ -37,6 +37,21 @@ Scenario: Battle flip draws one card without a chain
     And the chain is empty
     And no pending resolution is open
 
+Scenario: Flip Summon allowing for fastActions opens a response window
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense skelengel monster "Skelengel"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0 allowing for fastActions
+    Then a fast-action window is open
+    And the chain is not empty
+    And the active player is player 2
+    And available actions include Activate for "Just Desserts"
+    And available actions include Pass
+
 Scenario: Flip Summon still draws when Skelengel leaves the field mid-chain
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

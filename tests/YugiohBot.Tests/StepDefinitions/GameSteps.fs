@@ -1868,6 +1868,22 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up spell "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        state <-
+            Some(
+                placeSpellTrapInZone
+                    current
+                    player
+                    (int zoneIndex)
+                    name
+                    FaceUp
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) spell trap zone (.*) has face-down test trap "(.*)" for monster "(.*)" set on turn (.*)``
         (playerName, zoneIndex, trapName, targetMonsterName, setOnTurn)
         =
@@ -3484,6 +3500,24 @@ type GameSteps() =
                     current.ActivePlayer
                     (int zoneIndex)
                     FaceUpAttack
+                    (current.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``zone (.*) already has a face-up defense wicked worm beast monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "The Wicked Worm Beast" then
+            failwith $"Expected The Wicked Worm Beast monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeTheWickedWormBeastInZone
+                    current
+                    current.ActivePlayer
+                    (int zoneIndex)
+                    FaceUpDefense
                     (current.TurnNumber - 1)
             )
 

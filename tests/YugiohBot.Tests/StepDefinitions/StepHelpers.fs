@@ -380,8 +380,9 @@ let justDessertsCard (name: string) : Card =
     catalogCard "JustDesserts" name
 
 /// <summary>
-/// Test-only Normal Trap: on resolve looks at the controller's deck and pauses for reorder
-/// (mirrors Big Eye look-reorder events so mid-chain CardInput can be exercised via the public API).
+/// Test-only Normal Trap: on resolve looks at the controller's deck via
+/// <see cref="M:YugiohBot.CardEffects.Targeting.lookReorder"/> and pauses for reorder
+/// (LookedAtDeck follow-up is local; monsters get that from the flip layer).
 /// </summary>
 let deckPeekTrapCard (name: string) (lookCount: int) : Card =
     let baseCard = Trap.Normal.create name |> Trap.Normal.build
@@ -442,20 +443,12 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
                 fun state event ->
                     match event with
                     | Activated activatedId when activatedId = cardId ->
-                        ActionResolution.Resolvable (fun resolveState ->
-                            let player = resolveState.ActivePlayer
-                            let deck = resolveState.Zones.[player].Deck
-                            let count = min lookCount (List.length deck)
-
-                            if count = 0 then
-                                [ Destroyed cardId ]
-                            else
-                                let lookedIds =
-                                    deck
-                                    |> List.take count
-                                    |> List.map (fun looked -> looked.id)
-
-                                [ Destroyed cardId; LookedAtDeck (player, lookedIds, cardId) ])
+                        match lookReorder lookCount cardId state with
+                        | Ok (ActionResolution.Resolvable lookEvents) ->
+                            ActionResolution.Resolvable (fun resolveState ->
+                                Destroyed cardId :: lookEvents resolveState)
+                        | Ok other -> other
+                        | Error _ -> ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ])
                     | LookedAtDeck (player, _, sourceCardId) when
                         sourceCardId = cardId
                         && player = state.ActivePlayer
