@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftTriggerImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     type TriggerWhen =
         | TurnEnd
 

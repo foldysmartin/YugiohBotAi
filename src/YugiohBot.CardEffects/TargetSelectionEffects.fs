@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal TargetSelectionEffects =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private legalTargetIds
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)

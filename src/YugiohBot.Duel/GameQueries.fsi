@@ -1,24 +1,26 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 module GameQueries =
     /// <summary>Locates a card by id across all players' zones.</summary>
     /// <param name="state">Current duel state.</param>
     /// <param name="cardId">Card instance to find.</param>
     /// <returns><see cref="T:YugiohBot.Duel.CardLocation"/> describing where the card resides, or <c>NotFound</c>.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
-    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findFieldMonsterByCardId(YugiohBot.Duel.GameState,YugiohBot.Duel.CardId)"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findFieldMonsterByCardId(YugiohBot.Duel.GameState,YugiohBot.Board.CardId)"/>
     val findCardLocation: GameState -> CardId -> CardLocation
 
     /// <summary>Returns the player who may act on chained or pending choices.</summary>
     /// <param name="state">Current duel state.</param>
-    /// <returns>The <see cref="T:YugiohBot.Duel.PlayerId"/> of the active player.</returns>
+    /// <returns>The <see cref="T:YugiohBot.Board.PlayerId"/> of the active player.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
     /// <seealso cref="M:YugiohBot.Duel.GameQueries.playerTurn(YugiohBot.Duel.GameState)"/>
     val activePlayer: GameState -> PlayerId
 
     /// <summary>Returns the player whose turn is in progress.</summary>
     /// <param name="state">Current duel state.</param>
-    /// <returns>The <see cref="T:YugiohBot.Duel.PlayerId"/> whose turn it is.</returns>
+    /// <returns>The <see cref="T:YugiohBot.Board.PlayerId"/> whose turn it is.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
     /// <seealso cref="M:YugiohBot.Duel.GameQueries.activePlayer(YugiohBot.Duel.GameState)"/>
     val playerTurn: GameState -> PlayerId
@@ -51,7 +53,7 @@ module GameQueries =
     /// <param name="zones">Player zone snapshot.</param>
     /// <returns>Pairs of zone index and <see cref="T:YugiohBot.Duel.FieldMonster"/>.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
-    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findFieldMonsterByCardId(YugiohBot.Duel.GameState,YugiohBot.Duel.CardId)"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findFieldMonsterByCardId(YugiohBot.Duel.GameState,YugiohBot.Board.CardId)"/>
     val monstersInZone: PlayerZones -> (int * FieldMonster) list
 
     /// <summary>Whether the active player may still normal summon or set this turn.</summary>
@@ -111,21 +113,21 @@ module GameQueries =
     /// <param name="cardId">Monster card instance to find.</param>
     /// <returns>Owner, zone index, and <see cref="T:YugiohBot.Duel.FieldMonster"/> when found; otherwise <c>None</c>.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
-    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findCardLocation(YugiohBot.Duel.GameState,YugiohBot.Duel.CardId)"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameQueries.findCardLocation(YugiohBot.Duel.GameState,YugiohBot.Board.CardId)"/>
     val findFieldMonsterByCardId: GameState -> CardId -> (PlayerId * int * FieldMonster) option
 
     /// <summary>Returns the monster a given equip spell is attached to.</summary>
     /// <param name="state">Current duel state.</param>
     /// <param name="equipCardId">Equip spell card instance.</param>
-    /// <returns>Equipped monster <see cref="T:YugiohBot.Duel.CardId"/> when attached; otherwise <c>None</c>.</returns>
+    /// <returns>Equipped monster <see cref="T:YugiohBot.Board.CardId"/> when attached; otherwise <c>None</c>.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
-    /// <seealso cref="M:YugiohBot.Duel.GameQueries.equipsOnMonster(YugiohBot.Duel.GameState,YugiohBot.Duel.CardId)"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameQueries.equipsOnMonster(YugiohBot.Duel.GameState,YugiohBot.Board.CardId)"/>
     val equippedTo: GameState -> CardId -> CardId option
 
     /// <summary>Lists equip spells currently attached to a monster.</summary>
     /// <param name="state">Current duel state.</param>
     /// <param name="monsterCardId">Monster card instance to inspect.</param>
-    /// <returns>Equip spell <see cref="T:YugiohBot.Duel.CardId"/> values attached to the monster.</returns>
+    /// <returns>Equip spell <see cref="T:YugiohBot.Board.CardId"/> values attached to the monster.</returns>
     /// <remarks>Delegates to internal query implementation.</remarks>
-    /// <seealso cref="M:YugiohBot.Duel.GameQueries.equippedTo(YugiohBot.Duel.GameState,YugiohBot.Duel.CardId)"/>
+    /// <seealso cref="M:YugiohBot.Duel.GameQueries.equippedTo(YugiohBot.Duel.GameState,YugiohBot.Board.CardId)"/>
     val equipsOnMonster: GameState -> CardId -> CardId list

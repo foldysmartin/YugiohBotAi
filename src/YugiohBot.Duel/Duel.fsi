@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 module Duel =
     /// <summary>Creates a new duel from two shuffled decks.</summary>
     /// <param name="rng">Random source for shuffling.</param>
@@ -8,7 +10,7 @@ module Duel =
     /// <param name="player2Deck">Second player's deck list.</param>
     /// <returns>
     /// <c>Ok</c> with initial <see cref="T:YugiohBot.Duel.GameState"/>,
-    /// or <c>Error</c> with <see cref="T:YugiohBot.Duel.SetupError"/>.
+    /// or <c>Error</c> with <see cref="T:YugiohBot.Board.SetupError"/>.
     /// </returns>
     /// <remarks>Delegates to internal game setup.</remarks>
     /// <seealso cref="M:YugiohBot.Duel.Duel.actions(YugiohBot.Duel.GameState)"/>

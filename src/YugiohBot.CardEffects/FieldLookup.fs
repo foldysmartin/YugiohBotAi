@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal FieldLookup =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let fieldMonsterForCard (state: GameState) (card: Card) : (int * FieldMonster) option =
         match GameQueries.findCardLocation state card.id with
         | OnField (player, FieldZone.MonsterZone zoneIndex) when player = GameQueries.playerTurn state ->

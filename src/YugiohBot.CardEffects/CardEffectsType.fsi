@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>
 /// Selects field monsters from a <see cref="T:YugiohBot.Duel.GameState"/> for buffs, hand-equip targets, and tribute conditions.
 /// </summary>
@@ -24,15 +25,15 @@ type EquipFilter = GameState -> FieldSpellTrap list
 /// Selects legal field targets (monster and/or spell/trap zones) for matching effect factories.
 /// </summary>
 /// <remarks>
-/// Given the current <see cref="T:YugiohBot.Duel.GameState"/> and effect-source <see cref="T:YugiohBot.Duel.CardId"/>,
+/// Given the current <see cref="T:YugiohBot.Duel.GameState"/> and effect-source <see cref="T:YugiohBot.Board.CardId"/>,
 /// returns the list of legal target card ids. Atoms that do not need the source ignore that argument.
 /// </remarks>
 /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-/// <seealso cref="T:YugiohBot.Duel.CardId"/>
+/// <seealso cref="T:YugiohBot.Board.CardId"/>
 /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
 /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
-/// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
-/// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+/// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
 type FieldTargetFilter = GameState -> CardId -> CardId list
 
 /// <summary>Stat modification applied by a buff layer to filtered monsters.</summary>

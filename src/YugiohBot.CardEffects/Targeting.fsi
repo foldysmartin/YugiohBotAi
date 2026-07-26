@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>Composable field-target matching factories for card effect resolution.</summary>
 module Targeting =
     /// <summary>
@@ -27,7 +28,7 @@ module Targeting =
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val destroyOneMatching:
         FieldTargetFilter option
             -> FieldTargetFilter
@@ -51,7 +52,7 @@ module Targeting =
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val returnOneMatching:
         FieldTargetFilter -> CardId -> GameState -> Result<ActionResolution, GameError>
 
@@ -68,13 +69,13 @@ module Targeting =
     /// <remarks>
     /// Delegates to internal target selection implementation.
     /// Bind <paramref name="sourceCardId"/> via
-    /// <see cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.
+    /// <see cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val returnAllMatching:
         FieldTargetFilter -> CardId -> GameState -> Result<ActionResolution, GameError>
 
@@ -92,12 +93,12 @@ module Targeting =
     /// </returns>
     /// <remarks>
     /// Delegates to internal look-reorder implementation.
-    /// Bind via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>;
+    /// Bind via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>;
     /// the flip layer opens reorder input when this source emits <c>LookedAtDeck</c>.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
     val lookReorder:
         int -> CardId -> GameState -> Result<ActionResolution, GameError>
 
@@ -114,10 +115,10 @@ module Targeting =
     /// on the field nor in the graveyard.
     /// Empty deck at draw time sets <c>GameOver</c> via <c>DeckOut</c> when events apply.
     /// </returns>
-    /// <remarks>Delegates to internal target selection implementation. Bind <paramref name="sourceCardId"/> via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.</remarks>
+    /// <remarks>Delegates to internal target selection implementation. Bind <paramref name="sourceCardId"/> via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
     /// <seealso cref="F:YugiohBot.Duel.GameEvent.Drawn"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
     val drawForController:
         int -> CardId -> GameState -> Result<ActionResolution, GameError>

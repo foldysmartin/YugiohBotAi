@@ -1,7 +1,8 @@
 namespace YugiohBot.Cards
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 type CardDefinition =
     | Monster of
         {| Key: string

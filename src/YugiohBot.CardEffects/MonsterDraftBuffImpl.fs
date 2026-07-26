@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftBuffImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let monsterBuffLayer (filter: Filter) (buff: Buff) (card: Card) : Card =
         let innerContinuous = card.continuousEffect
 

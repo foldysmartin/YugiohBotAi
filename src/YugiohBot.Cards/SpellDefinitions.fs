@@ -5,8 +5,8 @@ module internal SpellDefinitions =
     open YugiohBot.CardEffects
     open YugiohBot.CardEffects.Filters
     open YugiohBot.CardEffects.Spell
+    open YugiohBot.Board
     open YugiohBot.Duel
-
     let private forestFilter =
         anyOf [ hasType Insect; hasType Beast; hasType Plant; hasType BeastWarrior ]
 

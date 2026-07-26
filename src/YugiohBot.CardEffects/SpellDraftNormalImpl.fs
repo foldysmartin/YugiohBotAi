@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal SpellDraftNormalImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let lifeGainActivePlayerLayer (amount: int) (card: Card) : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match event with

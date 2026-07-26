@@ -1,6 +1,7 @@
 namespace YugiohBot.Cards
 
 open YugiohBot.CardEffects
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.Shuffle
 

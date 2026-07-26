@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftPositionChangeImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private isFaceUpAttack (state: GameState) (cardId: CardId) =
         match GameQueries.findFieldMonsterByCardId state cardId with
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpAttack

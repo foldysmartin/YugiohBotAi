@@ -1,5 +1,6 @@
 namespace YugiohBot.RandomPlayer
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 type ActionLogger = GameState -> GameAction -> unit

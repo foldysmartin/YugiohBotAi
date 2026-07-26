@@ -1,6 +1,7 @@
 open System
 open YugiohBot.Cards
 open YugiohBot.Console
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer

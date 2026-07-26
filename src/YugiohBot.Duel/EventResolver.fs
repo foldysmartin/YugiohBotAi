@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+open YugiohBot.Board
+
 /// <summary>
 /// Trigger, continuous, and event-fold resolution. Depends on apply hooks from
 /// <c>Game</c> to avoid a circular module dependency.

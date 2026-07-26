@@ -2,10 +2,11 @@ namespace YugiohBot.Console
 
 
 
+open YugiohBot.Board
+
+
+
 open YugiohBot.Duel
-
-
-
 module internal ActionLabels =
 
 

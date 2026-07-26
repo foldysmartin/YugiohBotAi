@@ -5,6 +5,7 @@ open global.FsCheck.Xunit
 open global.Xunit
 open YugiohBot.CardEffects.Monster
 open YugiohBot.Cards
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer

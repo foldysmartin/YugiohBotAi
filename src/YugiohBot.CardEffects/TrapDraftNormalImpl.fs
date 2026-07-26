@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal TrapDraftNormalImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private opponentOf = function
         | Player1 -> Player2
         | Player2 -> Player1

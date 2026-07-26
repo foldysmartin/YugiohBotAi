@@ -1,7 +1,8 @@
 namespace YugiohBot.Cards
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module internal CardsData =
 
     let private monster key name attack defense level monsterType attribute =

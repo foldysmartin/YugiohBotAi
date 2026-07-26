@@ -1,7 +1,8 @@
 namespace YugiohBot.Cards
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module Cards =
     /// <summary>Returns all built-in card definitions available for deck construction.</summary>
     /// <returns>Catalog of <see cref="T:YugiohBot.Cards.CardDefinition"/> values.</returns>

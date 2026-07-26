@@ -1,7 +1,8 @@
 namespace YugiohBot.Console
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module EquipSpellDemo =
 
     open DemoCommon

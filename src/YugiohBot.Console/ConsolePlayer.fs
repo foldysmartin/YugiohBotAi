@@ -1,5 +1,7 @@
 namespace YugiohBot.Console
 
+open YugiohBot.Board
+
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 

@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftSummonImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let cannotNormalSummonOrSetLayer (card: Card) : Card =
         { card with
             canNormalSummon = fun _ -> false

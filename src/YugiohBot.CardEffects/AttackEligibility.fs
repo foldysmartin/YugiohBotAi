@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal AttackEligibility =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let canAttack (state: GameState) (card: Card) : bool =
         if not (GameQueries.isBattlePhaseIdle state) then
             false

@@ -1,6 +1,7 @@
 module internal StepHelpers
 
 open YugiohBot.Cards
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.CardEffects
 open YugiohBot.CardEffects.Filters

@@ -1,7 +1,8 @@
 namespace YugiohBot.GameLoop
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module internal GameLoopLogic =
 
     let rec pickLegalAction (player: Player) (state: GameState) (legal: GameAction list) : GameAction =

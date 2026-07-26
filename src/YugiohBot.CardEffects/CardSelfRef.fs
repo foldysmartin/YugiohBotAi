@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module internal CardSelfRef =
 
     /// Builds a `Card` record whose hook functions can safely refer to the card itself.

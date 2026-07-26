@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal SpellCards =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private canActivateSpell (card: Card) (state: GameState) =
         // Spell Speed 1: cannot extend a chain or activate inside a fast-action window.
         match state.PendingResolution with

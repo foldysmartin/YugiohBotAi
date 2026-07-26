@@ -6,8 +6,8 @@ module internal MonsterDefinitions =
     open YugiohBot.CardEffects.Filters
     open YugiohBot.CardEffects.Monster
     open YugiohBot.CardEffects.Targeting
+    open YugiohBot.Board
     open YugiohBot.Duel
-
     let vanilla (definition: CardDefinition) : Card =
         match definition with
         | CardDefinition.Monster monster ->

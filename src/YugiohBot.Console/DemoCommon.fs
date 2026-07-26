@@ -1,6 +1,7 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Cards
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 

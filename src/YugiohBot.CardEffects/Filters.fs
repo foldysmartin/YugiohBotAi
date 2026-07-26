@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module Filters =
     let hasType monsterType = FiltersImpl.hasType monsterType
     let hasAttribute attribute = FiltersImpl.hasAttribute attribute

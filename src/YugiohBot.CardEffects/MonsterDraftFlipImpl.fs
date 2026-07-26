@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftFlipImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private resolutionFromResult (result: Result<ActionResolution, GameError>) : ActionResolution option =
         match result with
         | Ok resolution -> Some resolution

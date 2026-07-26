@@ -1,5 +1,6 @@
 namespace YugiohBot.GameLoop
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 type Player = GameState -> GameAction list -> GameAction

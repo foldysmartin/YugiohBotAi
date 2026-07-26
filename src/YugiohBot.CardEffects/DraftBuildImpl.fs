@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal DraftBuildImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let createBaseMonster name attack defense level monsterType attribute : Card =
         Cards.monsterCard name attack defense level monsterType attribute
 

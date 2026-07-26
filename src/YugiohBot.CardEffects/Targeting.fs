@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module Targeting =
     let destroyOneMatching destroyFilter selectFilter sourceCardId state =
         TargetSelectionEffects.destroyOneMatching destroyFilter selectFilter sourceCardId state

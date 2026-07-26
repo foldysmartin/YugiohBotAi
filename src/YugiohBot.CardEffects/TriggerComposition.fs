@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal TriggerComposition =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     // Outer layer runs first; empty Resolvable [] falls through to the inner trigger.
     // Non-empty Resolvable bodies are not frozen — the resolve function is returned as-is
     // so chain links can read the board at LIFO resolve time.

@@ -2,6 +2,8 @@ namespace YugiohBot.Duel
 
 module internal Game =
 
+    open YugiohBot.Board
+
     open YugiohBot.Duel
     open YugiohBot.Shuffle
 

@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 module Duel =
     let createGame rng firstPlayer player1Deck player2Deck =
         Game.createGame rng firstPlayer player1Deck player2Deck

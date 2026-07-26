@@ -2,8 +2,9 @@ namespace YugiohBot.Duel
 
 module internal SummonPipeline =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     type private ChainFinalEvent =
         | SummonToZone
         | SetToZone

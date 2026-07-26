@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 module GameQueries =
     let findCardLocation state cardId = GameQueriesImpl.findCardLocation state cardId
     let activePlayer state = GameQueriesImpl.activePlayer state

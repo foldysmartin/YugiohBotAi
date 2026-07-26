@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal Cards =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let monsterCard name attack defense level (monsterType: MonsterType) (attribute: Attribute) : Card =
         YugiohBot.CardEffects.CardSelfRef.build (fun self ->
             {

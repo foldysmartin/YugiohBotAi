@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal EquipBaseImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let createBaseEquipSpell (name: string) : Card =
         let faceUpEligibleMonsters (state: GameState) =
             BuffBehaviourCore.faceUpMonstersOnField state

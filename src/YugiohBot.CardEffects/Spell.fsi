@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>Typed spell construction API grouped by spell kind.</summary>
 /// <remarks>
 /// Each kind has its own fluent draft type to ensure only legal behaviour layers can be applied.
@@ -48,7 +49,7 @@ module Spell =
         /// Delegates to internal spell builder implementation. Modifications are removed at turn end.
         /// Continuous effects must return <see cref="T:YugiohBot.Duel.ActionResolution"/> cases in the <c>Resolvable</c> form only; any <c>AwaitingInput</c> result is ignored by the engine.
         /// </remarks>
-        /// <seealso cref="T:YugiohBot.Duel.Modification"/>
+        /// <seealso cref="T:YugiohBot.Board.Modification"/>
         /// <seealso cref="M:YugiohBot.CardEffects.Spell.Normal.build(YugiohBot.CardEffects.Spell.Normal.T)"/>
         val withSwapAttackDefense: draft: T -> T
 

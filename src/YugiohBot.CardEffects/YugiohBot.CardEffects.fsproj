@@ -175,6 +175,8 @@
 
 
 
+    <ProjectReference Include="..\YugiohBot.Board\YugiohBot.Board.fsproj" />
+
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
 
 

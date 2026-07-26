@@ -1,7 +1,8 @@
 namespace YugiohBot.Cards
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>Static card template for deck construction.</summary>
 type CardDefinition =
     /// <summary>Monster card definition with printed stats and traits.</summary>

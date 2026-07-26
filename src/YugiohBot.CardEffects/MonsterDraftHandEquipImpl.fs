@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal MonsterDraftHandEquipImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private hasEmptySpellTrapZone (state: GameState) =
         GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
         |> List.isEmpty

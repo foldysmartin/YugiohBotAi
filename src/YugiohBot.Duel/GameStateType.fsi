@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 /// <summary>Where a card instance resides in the duel.</summary>
 type CardLocation =
     | InHand of player: PlayerId
@@ -114,7 +116,7 @@ and [<NoEquality; NoComparison>] Card = {
 
 /// <summary>Who may see an <see cref="T:YugiohBot.Duel.AdditionalVisibility"/> entry.</summary>
 /// <seealso cref="T:YugiohBot.Duel.AdditionalVisibility"/>
-/// <seealso cref="T:YugiohBot.Duel.PlayerId"/>
+/// <seealso cref="T:YugiohBot.Board.PlayerId"/>
 and VisibilityScope =
     /// <summary>Visible only to the named player (for example a private deck look).</summary>
     | Private of PlayerId
@@ -181,11 +183,11 @@ and [<Sealed; NoEquality; NoComparison>] Chain =
     member IsEmpty: bool
 
     /// <summary>
-    /// Activating <see cref="T:YugiohBot.Duel.CardId"/> values in activation order;
+    /// Activating <see cref="T:YugiohBot.Board.CardId"/> values in activation order;
     /// index 0 is Chain Link 1.
     /// </summary>
     /// <returns>Card ids for each unresolved link.</returns>
-    /// <seealso cref="T:YugiohBot.Duel.CardId"/>
+    /// <seealso cref="T:YugiohBot.Board.CardId"/>
     member CardIds: CardId list
 
     /// <summary>Number of unresolved links.</summary>

@@ -1,30 +1,31 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module Filters =
     /// <summary>
     /// Returns field monsters whose printed type matches <paramref name="monsterType"/>.
     /// </summary>
-    /// <param name="monsterType">Expected <see cref="T:YugiohBot.Duel.MonsterType"/>.</param>
+    /// <param name="monsterType">Expected <see cref="T:YugiohBot.Board.MonsterType"/>.</param>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing matching field monsters.</returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.MonsterType"/>
+    /// <seealso cref="T:YugiohBot.Board.MonsterType"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     val hasType: MonsterType -> Filter
 
     /// <summary>
     /// Returns field monsters whose printed attribute matches <paramref name="attribute"/>.
     /// </summary>
-    /// <param name="attribute">Expected <see cref="T:YugiohBot.Duel.Attribute"/>.</param>
+    /// <param name="attribute">Expected <see cref="T:YugiohBot.Board.Attribute"/>.</param>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing matching field monsters.</returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.Attribute"/>
+    /// <seealso cref="T:YugiohBot.Board.Attribute"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     val hasAttribute: Attribute -> Filter
 
     /// <summary>
-    /// Returns the union of monsters selected by any filter in the list, keyed by <see cref="T:YugiohBot.Duel.CardId"/>.
+    /// Returns the union of monsters selected by any filter in the list, keyed by <see cref="T:YugiohBot.Board.CardId"/>.
     /// </summary>
     /// <param name="filters">Candidate filters to combine.</param>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing the union of matches.</returns>
@@ -33,7 +34,7 @@ module Filters =
     val anyOf: Filter list -> Filter
 
     /// <summary>
-    /// Returns the intersection of monsters selected by every filter in the list, keyed by <see cref="T:YugiohBot.Duel.CardId"/>.
+    /// Returns the intersection of monsters selected by every filter in the list, keyed by <see cref="T:YugiohBot.Board.CardId"/>.
     /// </summary>
     /// <param name="filters">Candidate filters to combine.</param>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing the intersection of matches.</returns>
@@ -44,7 +45,7 @@ module Filters =
     /// <summary>Returns face-up field monsters.</summary>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing face-up attack or defense monsters.</returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.Position"/>
+    /// <seealso cref="T:YugiohBot.Board.Position"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     val faceUp: Filter
 
@@ -71,13 +72,13 @@ module Filters =
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets.
-    /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+    /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
     /// </returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val opponentMonster: FieldTargetFilter
 
     /// <summary>
@@ -85,17 +86,17 @@ module Filters =
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing all monster-zone targets.
-    /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+    /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
     /// </returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val monster: FieldTargetFilter
 
     /// <summary>
-    /// Returns the effect-source <see cref="T:YugiohBot.Duel.CardId"/> when that card is on the field.
+    /// Returns the effect-source <see cref="T:YugiohBot.Board.CardId"/> when that card is on the field.
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> that yields the source id if present on the field,
@@ -105,7 +106,7 @@ module Filters =
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.Field.faceUp"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val self: FieldTargetFilter
 
     /// <summary>Field-target filter atoms and combinators for spell/trap and position matching.</summary>
@@ -119,7 +120,7 @@ module Filters =
         /// </summary>
         /// <returns>
         /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing face-up field targets.
-        /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+        /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
         /// </returns>
         /// <remarks>Delegates to internal filter implementation.</remarks>
         /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
@@ -131,7 +132,7 @@ module Filters =
         /// </summary>
         /// <returns>
         /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing face-down field targets.
-        /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+        /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
         /// </returns>
         /// <remarks>Delegates to internal filter implementation.</remarks>
         /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
@@ -141,11 +142,11 @@ module Filters =
         /// <summary>Returns card ids of trap cards on the field (any zone).</summary>
         /// <returns>
         /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing trap targets.
-        /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+        /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
         /// </returns>
         /// <remarks>Delegates to internal filter implementation.</remarks>
         /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
-        /// <seealso cref="T:YugiohBot.Duel.CardInfo"/>
+        /// <seealso cref="T:YugiohBot.Board.CardInfo"/>
         val isTrap: FieldTargetFilter
 
         /// <summary>
@@ -153,7 +154,7 @@ module Filters =
         /// </summary>
         /// <returns>
         /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing spell/trap-zone targets.
-        /// The effect-source <see cref="T:YugiohBot.Duel.CardId"/> argument is ignored.
+        /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
         /// </returns>
         /// <remarks>Delegates to internal filter implementation.</remarks>
         /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
@@ -215,7 +216,7 @@ module Filters =
     /// <summary>Equip-filter combinators (intersection/union by card id).</summary>
     module Equip =
         /// <summary>
-        /// Returns the intersection of equips selected by every filter in the list, keyed by <see cref="T:YugiohBot.Duel.CardId"/>.
+        /// Returns the intersection of equips selected by every filter in the list, keyed by <see cref="T:YugiohBot.Board.CardId"/>.
         /// </summary>
         /// <param name="filters">Candidate equip filters to combine.</param>
         /// <returns>An <see cref="T:YugiohBot.CardEffects.EquipFilter"/> listing the intersection of matches.</returns>
@@ -224,7 +225,7 @@ module Filters =
         val allOf: EquipFilter list -> EquipFilter
 
         /// <summary>
-        /// Returns the union of equips selected by any filter in the list, keyed by <see cref="T:YugiohBot.Duel.CardId"/>.
+        /// Returns the union of equips selected by any filter in the list, keyed by <see cref="T:YugiohBot.Board.CardId"/>.
         /// </summary>
         /// <param name="filters">Candidate equip filters to combine.</param>
         /// <returns>An <see cref="T:YugiohBot.CardEffects.EquipFilter"/> listing the union of matches.</returns>

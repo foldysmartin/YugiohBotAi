@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+open YugiohBot.Board
+
 /// <summary>
 /// Shared 0 / 1 / many empty-zone selection used by spell/trap placement and summon pipelines.
 /// </summary>

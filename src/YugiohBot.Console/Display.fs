@@ -1,6 +1,7 @@
 namespace YugiohBot.Console
 
 open System
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.Duel.GameQueries
 

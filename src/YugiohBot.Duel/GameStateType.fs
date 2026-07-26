@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+
+open YugiohBot.Board
 type CardLocation =
     | InHand of player: PlayerId
     | OnField of player: PlayerId * zone: FieldZone

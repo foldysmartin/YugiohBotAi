@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+open YugiohBot.Board
+
 /// <summary>
 /// Pure chain and fast-action window control. Window scratch lives on
 /// <see cref="F:YugiohBot.Duel.PendingResolution.FastActionWindow"/>.

@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal LookReorder =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private controllerOf (state: GameState) (sourceCardId: CardId) : PlayerId option =
         match GameQueries.findCardLocation state sourceCardId with
         | OnField (owner, _) -> Some owner

@@ -1,10 +1,11 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>Fluent builder for monster cards assembled from behaviour layers.</summary>
 /// <remarks>
-/// Created via <see cref="M:YugiohBot.CardEffects.Monster.create(System.String,System.Int32,System.Int32,System.Int32,YugiohBot.Duel.MonsterType,YugiohBot.Duel.Attribute)"/>
+/// Created via <see cref="M:YugiohBot.CardEffects.Monster.create(System.String,System.Int32,System.Int32,System.Int32,YugiohBot.Board.MonsterType,YugiohBot.Board.Attribute)"/>
 /// and materialized with <see cref="M:YugiohBot.CardEffects.Monster.build(YugiohBot.CardEffects.Monster.T)"/>.
 /// Apply <see cref="M:YugiohBot.CardEffects.Monster.withBuff(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Buff,YugiohBot.CardEffects.Monster.T)"/>
 /// or hand-equip layers before flip or position-change layers in source for readability; effect layers are folded before buff layers at build time so continuous buffs wrap inner trigger effects.
@@ -23,8 +24,8 @@ module Monster =
     /// <param name="attribute">Printed attribute.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with no behaviour layers.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.MonsterType"/>
-    /// <seealso cref="T:YugiohBot.Duel.Attribute"/>
+    /// <seealso cref="T:YugiohBot.Board.MonsterType"/>
+    /// <seealso cref="T:YugiohBot.Board.Attribute"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.build(YugiohBot.CardEffects.Monster.T)"/>
     val create:
         string -> int -> int -> int -> MonsterType -> Attribute -> T
@@ -37,14 +38,14 @@ module Monster =
     /// <remarks>Delegates to internal monster builder implementation. Multiple calls accumulate rules.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Buff"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasAttribute(YugiohBot.Duel.Attribute)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasType(YugiohBot.Duel.MonsterType)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasAttribute(YugiohBot.Board.Attribute)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasType(YugiohBot.Board.MonsterType)"/>
     val withBuff: Filter -> Buff -> T -> T
 
     /// <summary>Appends a flip-effect behaviour layer that resolves when the monster is flipped face-up.</summary>
     /// <param name="resolveFlip">
     /// Resolution function invoked on battle or manual flip; receives this card's
-    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the flip layer appended.</returns>
@@ -54,14 +55,14 @@ module Monster =
     /// opens deck-reorder input for that look.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val withFlip:
         (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
     /// <remarks><c>TurnEnd</c> maps to the <c>TurnEnded</c> game event (before End Phase turn swap).</remarks>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
     type TriggerWhen =
         /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the turn player.</summary>
         | TurnEnd
@@ -71,7 +72,7 @@ module Monster =
     /// </summary>
     /// <param name="when_">When the trigger fires.</param>
     /// <param name="resolveTrigger">
-    /// Resolution function; receives this card's <see cref="T:YugiohBot.Duel.CardId"/> then the current
+    /// Resolution function; receives this card's <see cref="T:YugiohBot.Board.CardId"/> then the current
     /// <see cref="T:YugiohBot.Duel.GameState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
@@ -83,7 +84,7 @@ module Monster =
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Monster.TriggerWhen"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val withTrigger:
         TriggerWhen
             -> (CardId -> GameState -> Result<ActionResolution, GameError>)
@@ -93,28 +94,28 @@ module Monster =
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
     /// <param name="resolveChangeToAttack">
     /// Resolution function invoked after a flip summon or defense-to-attack position change; receives this card's
-    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the attack-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val withChangeToAttack:
         (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Defense Position.</summary>
     /// <param name="resolveChangeToDefense">
     /// Resolution function invoked after an attack-to-defense position change; receives this card's
-    /// <see cref="T:YugiohBot.Duel.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the defense-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Duel.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
     val withChangeToDefense:
         (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
 
@@ -139,7 +140,7 @@ module Monster =
 
     /// <summary>
     /// Appends a continuous layer that applies this card's printed ATK/DEF as
-    /// <see cref="T:YugiohBot.Duel.Modification.OriginalAttackDefense"/> while it is an active equip source.
+    /// <see cref="T:YugiohBot.Board.Modification.OriginalAttackDefense"/> while it is an active equip source.
     /// </summary>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the original-stat equip layer appended.</returns>
@@ -148,7 +149,7 @@ module Monster =
     /// Removes the modification when this card leaves the field or unequips.
     /// </remarks>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withHandEquipTo(YugiohBot.CardEffects.Filter,YugiohBot.CardEffects.Monster.T)"/>
-    /// <seealso cref="T:YugiohBot.Duel.Modification"/>
+    /// <seealso cref="T:YugiohBot.Board.Modification"/>
     val withOriginalAttackDefenseWhileEquipped: T -> T
 
     /// <summary>

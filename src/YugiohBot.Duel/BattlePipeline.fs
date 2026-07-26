@@ -1,5 +1,7 @@
 namespace YugiohBot.Duel
 
+open YugiohBot.Board
+
 /// <summary>Battle damage timing state machine (Start through End).</summary>
 module internal BattlePipeline =
 

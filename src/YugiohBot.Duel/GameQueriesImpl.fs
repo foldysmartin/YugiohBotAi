@@ -2,8 +2,9 @@ namespace YugiohBot.Duel
 
 module internal GameQueriesImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let opponent = function
         | Player1 -> Player2
         | Player2 -> Player1

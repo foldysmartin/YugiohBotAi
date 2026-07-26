@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 /// <summary>Typed trap construction API grouped by trap kind.</summary>
 /// <remarks>
 /// Use <see cref="M:YugiohBot.CardEffects.Trap.Normal.build(YugiohBot.CardEffects.Trap.Normal.T)"/> to materialize a playable <see cref="T:YugiohBot.Duel.Card"/>.

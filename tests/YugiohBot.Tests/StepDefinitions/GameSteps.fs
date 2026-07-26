@@ -2,6 +2,7 @@ namespace YugiohBot.Tests.StepDefinitions
 
 open TickSpec
 open global.Xunit
+open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.CardEffects.Monster
 open StepHelpers

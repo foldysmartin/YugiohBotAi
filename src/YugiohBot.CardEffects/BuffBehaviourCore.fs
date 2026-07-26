@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal BuffBehaviourCore =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let modificationSource = function
         | AttackIncrease (_, source)
         | AttackDecrease (_, source)

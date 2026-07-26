@@ -1,7 +1,8 @@
 namespace YugiohBot.CardEffects
 
-open YugiohBot.Duel
+open YugiohBot.Board
 
+open YugiohBot.Duel
 module Monster =
     type T = private Draft of MonsterBuilderImpl.MonsterDraft
 

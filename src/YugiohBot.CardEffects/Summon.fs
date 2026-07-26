@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal Summon =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private tributeCountForLevel (level: int) : int =
         match level with
         | l when l <= 4 -> 0

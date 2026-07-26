@@ -2,8 +2,9 @@ namespace YugiohBot.CardEffects
 
 module internal SpellDraftBuffImpl =
 
-    open YugiohBot.Duel
+    open YugiohBot.Board
 
+    open YugiohBot.Duel
     let private faceUpFilteredMonsters (state: GameState) (filter: Filter) =
         let filteredIds =
             filter state
