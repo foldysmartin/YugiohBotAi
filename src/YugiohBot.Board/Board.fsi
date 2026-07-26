@@ -97,8 +97,9 @@ module Board =
     /// <param name="events">Events to apply in order.</param>
     /// <returns>Updated board state.</returns>
     /// <remarks>
-    /// Empty event lists are a no-op. Non-empty application is not implemented in this step;
-    /// call sites must not rely on mutation until <c>Board.apply</c> is fully ported.
+    /// Pure mechanical mutation only: zones, life points, phase, turn, chain ids, visibility, and game over.
+    /// Missing cards are no-ops. <see cref="F:YugiohBot.Board.Event.PhaseChanged"/> may still compound draw or
+    /// turn-advance until those are split into separate events.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Board.Event"/>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>

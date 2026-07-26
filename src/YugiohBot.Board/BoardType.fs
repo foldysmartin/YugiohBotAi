@@ -135,6 +135,7 @@ type Event =
     | Revealed of cardId: CardId
     | Unrevealed of cardId: CardId
     | Activated of cardId: CardId
+    | Resolved of cardId: CardId
     | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
     | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
     | LifePointsGained of player: PlayerId * amount: int

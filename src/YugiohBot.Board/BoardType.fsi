@@ -210,6 +210,13 @@ type Event =
     /// <param name="cardId">Card whose visibility entries are cleared. Absent entries are a no-op.</param>
     | Unrevealed of cardId: CardId
     | Activated of cardId: CardId
+    /// <summary>
+    /// Chain link finished resolving; remove the matching <paramref name="cardId"/> from
+    /// <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/> (LIFO among duplicates).
+    /// </summary>
+    /// <param name="cardId">Activating card id of the resolved link.</param>
+    /// <remarks>Missing link is a no-op. Duel open-chain bodies stay aligned by emitting this when a link completes.</remarks>
+    | Resolved of cardId: CardId
     /// <summary>Spell or trap placed from hand into a spell/trap zone.</summary>
     /// <param name="cardId">The card instance placed on the field.</param>
     /// <param name="spellTrapZoneIndex">Zero-based index of the spell/trap zone.</param>
