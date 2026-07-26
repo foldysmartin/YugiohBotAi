@@ -13,6 +13,7 @@ let private srcRoot = Path.Combine(solutionRoot, "src")
 let private libraryProjects =
     [|
         "YugiohBot.Shuffle"
+        "YugiohBot.Board"
         "YugiohBot.Duel"
         "YugiohBot.CardEffects"
         "YugiohBot.Cards"

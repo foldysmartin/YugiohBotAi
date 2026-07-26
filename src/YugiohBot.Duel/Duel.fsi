@@ -32,3 +32,5 @@ module Duel =
     /// <remarks>Delegates to internal game logic.</remarks>
     /// <seealso cref="M:YugiohBot.Duel.Duel.actions(YugiohBot.Duel.GameState)"/>
     val apply: GameState -> GameAction -> Result<GameState, GameError>
+
+    
