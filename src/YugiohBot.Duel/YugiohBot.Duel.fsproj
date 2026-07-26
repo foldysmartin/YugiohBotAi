@@ -9,6 +9,7 @@
     <Compile Include="DuelType.fs" />
     <Compile Include="GameStateType.fsi" />
     <Compile Include="GameStateType.fs" />
+    <Compile Include="CardDataProjection.fs" />
     <Compile Include="GameQueriesImpl.fs" />
     <Compile Include="PositionEligibility.fs" />
     <Compile Include="ZoneSelection.fs" />

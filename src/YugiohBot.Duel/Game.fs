@@ -368,7 +368,7 @@ module internal Game =
 
                 { state with Zones = state.Zones |> Map.add player updatedZones }
 
-        | Set (cardId, zoneIndex) ->
+        | Event.Set (cardId, zoneIndex) ->
             let player = state.ActivePlayer
             let zones = state.Zones.[player]
 

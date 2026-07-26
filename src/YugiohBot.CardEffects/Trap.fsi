@@ -31,7 +31,7 @@ module Trap =
         /// <remarks>
         /// Delegates to internal trap builder implementation.
         /// Monster count is taken from the board at chain resolution; face-up and face-down monsters both count.
-        /// Zero monsters yields no <see cref="T:YugiohBot.Duel.GameEvent"/> life-point loss; the trap is still destroyed.
+        /// Zero monsters yields no <see cref="T:YugiohBot.Board.Event"/> life-point loss; the trap is still destroyed.
         /// </remarks>
         /// <seealso cref="M:YugiohBot.CardEffects.Trap.Normal.build(YugiohBot.CardEffects.Trap.Normal.T)"/>
         val withDamagePerOpponentMonster: damagePerMonster: int -> draft: T -> T

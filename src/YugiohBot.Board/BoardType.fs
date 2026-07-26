@@ -67,6 +67,11 @@ type CardInfo =
     | Spell of name: string * spellType: SpellType
     | Trap of name: string * trapType: TrapType
 
+type CardData = {
+    id: CardId
+    info: CardInfo
+}
+
 type AttackTarget =
     | Monster of defenderCardId: CardId
     | Direct
@@ -109,3 +114,37 @@ type GameEndReason =
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int
+
+type VisibilityScope =
+    | Private of PlayerId
+    | Public
+
+type Event =
+    | Tributed of cardId: CardId
+    | Summoned of cardId: CardId * zoneIndex: int
+    | SpecialSummoned of cardId: CardId * zoneIndex: int * position: Position
+    | Set of cardId: CardId * zoneIndex: int
+    | FlipSummoned of cardId: CardId
+    | Flipped of cardId: CardId
+    | ChangedPosition of cardId: CardId
+    | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
+    | LifePointsLost of player: PlayerId * amount: int
+    | LookedAtDeck of player: PlayerId * cardIds: CardId list * sourceCardId: CardId
+    | PlacedOnDeckTop of cardId: CardId
+    | Drawn of player: PlayerId * count: int
+    | Revealed of cardId: CardId
+    | Unrevealed of cardId: CardId
+    | Activated of cardId: CardId
+    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
+    | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
+    | LifePointsGained of player: PlayerId * amount: int
+    | Destroyed of cardId: CardId
+    | ReturnedToHand of cardId: CardId
+    | ModificationApplied of monsterCardId: CardId * modification: Modification
+    | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
+    | TurnEnded
+    | Equipped of equipCardId: CardId * monsterCardId: CardId
+    | PhaseChanged of phase: Phase
+    | GameOver of winner: PlayerId * reason: GameEndReason
+
+type Events = Event list

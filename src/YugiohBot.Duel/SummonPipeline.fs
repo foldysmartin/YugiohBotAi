@@ -93,7 +93,7 @@ module internal SummonPipeline =
         let finalEvents =
             match finalEvent with
             | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
-            | SetToZone -> [ Set (card.id, zoneIndex) ]
+            | SetToZone -> [ Event.Set (card.id, zoneIndex) ]
 
         tributeEvents @ finalEvents
 

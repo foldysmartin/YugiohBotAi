@@ -118,7 +118,7 @@ module Targeting =
     /// <remarks>Delegates to internal target selection implementation. Bind <paramref name="sourceCardId"/> via <see cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="F:YugiohBot.Duel.GameEvent.Drawn"/>
+    /// <seealso cref="F:YugiohBot.Board.Event.Drawn"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withFlip(Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
     val drawForController:
         int -> CardId -> GameState -> Result<ActionResolution, GameError>

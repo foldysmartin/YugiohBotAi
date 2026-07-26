@@ -94,14 +94,14 @@ and [<NoEquality; NoComparison>] Card = {
     specialSummonTributes: GameState -> FieldMonster list
 
     /// <summary>
-    /// Reactive effect text for a single <see cref="T:YugiohBot.Duel.GameEvent"/>.
+    /// Reactive effect text for a single <see cref="T:YugiohBot.Board.Event"/>.
     /// May return <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> for player input chains.
     /// </summary>
     /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing trigger outcomes.</returns>
     /// <seealso cref="T:YugiohBot.Duel.GameState"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameEvent"/>
+    /// <seealso cref="T:YugiohBot.Board.Event"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    triggerEffect: GameState -> GameEvent -> ActionResolution
+    triggerEffect: GameState -> Event -> ActionResolution
 
     /// <summary>
     /// Ongoing buff reconciliation pass.
@@ -114,20 +114,12 @@ and [<NoEquality; NoComparison>] Card = {
     continuousEffect: GameState -> ActionResolution
 }
 
-/// <summary>Who may see an <see cref="T:YugiohBot.Duel.AdditionalVisibility"/> entry.</summary>
-/// <seealso cref="T:YugiohBot.Duel.AdditionalVisibility"/>
-/// <seealso cref="T:YugiohBot.Board.PlayerId"/>
-and VisibilityScope =
-    /// <summary>Visible only to the named player (for example a private deck look).</summary>
-    | Private of PlayerId
-    /// <summary>Visible to all players (for example a public reveal).</summary>
-    | Public
-
 /// <summary>
 /// Extra card visibility outside normal public-zone rules.
 /// Private looks (Big Eye) and public reveals share this list.
+/// Snapshots still hold full <see cref="T:YugiohBot.Duel.Card"/> bundles while duel zones remain card-bearing.
 /// </summary>
-/// <seealso cref="T:YugiohBot.Duel.VisibilityScope"/>
+/// <seealso cref="T:YugiohBot.Board.VisibilityScope"/>
 /// <seealso cref="T:YugiohBot.Duel.Card"/>
 /// <seealso cref="T:YugiohBot.Duel.GameState"/>
 and [<NoEquality; NoComparison>] AdditionalVisibility = {

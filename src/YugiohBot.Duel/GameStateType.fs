@@ -36,13 +36,9 @@ and [<NoEquality; NoComparison>] Card = {
     canSpecialSummon: GameState -> bool
     specialSummonTributes: GameState -> FieldMonster list
 
-    triggerEffect: GameState -> GameEvent -> ActionResolution
+    triggerEffect: GameState -> Event -> ActionResolution
     continuousEffect: GameState -> ActionResolution
 }
-
-and VisibilityScope =
-    | Private of PlayerId
-    | Public
 
 and [<NoEquality; NoComparison>] AdditionalVisibility = {
     card: Card

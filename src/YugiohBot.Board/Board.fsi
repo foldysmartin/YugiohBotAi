@@ -1,0 +1,105 @@
+namespace YugiohBot.Board
+
+module Board =
+    /// <summary>
+    /// Extra card visibility outside normal public-zone rules.
+    /// Private looks and public reveals share this list; snapshots use <see cref="T:YugiohBot.Board.CardData"/>.
+    /// </summary>
+    /// <seealso cref="T:YugiohBot.Board.VisibilityScope"/>
+    /// <seealso cref="T:YugiohBot.Board.CardData"/>
+    /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
+    type AdditionalVisibility = {
+        /// <summary>Snapshot of the card that is additionally visible.</summary>
+        card: CardData
+        /// <summary>Whether the snapshot is private to one player or public to all.</summary>
+        scope: VisibilityScope
+    }
+
+    /// <summary>Spell or trap occupying a spell/trap or field zone (<see cref="T:YugiohBot.Board.CardData"/> only).</summary>
+    type FieldSpellTrap = {
+        Card: CardData
+        Position: SpellTrapPosition
+        /// <summary>Turn number when this card was set face-down, if applicable.</summary>
+        SetOnTurn: int option
+        EquippedTo: CardId option
+        /// <summary>
+        /// Global duel turn number when this card was activated face-up.
+        /// <c>None</c> while face-down or never activated.
+        /// </summary>
+        ActivatedOnTurn: int option
+    }
+
+    /// <summary>Monster occupying a monster zone with battle metadata (<see cref="T:YugiohBot.Board.CardData"/> only).</summary>
+    type FieldMonster = {
+        Card: CardData
+        Position: Position
+        SummonedOnTurn: int
+        PositionChangedOnTurn: int option
+        AttackedOnTurn: int option
+        Modifications: Modification list
+    }
+
+    /// <summary>All zones owned by one duelist (<see cref="T:YugiohBot.Board.CardData"/> lists and field occupants).</summary>
+    type PlayerZones = {
+        Deck: CardData list
+        Hand: CardData list
+        MonsterZones: FieldMonster option list
+        SpellTrapZones: FieldSpellTrap option list
+        FieldZone: FieldSpellTrap option
+        Graveyard: CardData list
+        NormalSummonOnTurn: int option
+    }
+
+    /// <summary>Pure board snapshot: zones, LP, phase, turn, chain ids, and extra visibility.</summary>
+    /// <remarks>
+    /// Nested under <see cref="T:YugiohBot.Board.Board"/> so duel <c>GameState</c> record updates stay unambiguous
+    /// while Card-bearing zones remain on the duel side. Does not hold active-player windows, pending input,
+    /// effect hooks, or event history. Mutate only via
+    /// <see cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.Board.Board.PlayerZones"/>
+    /// <seealso cref="T:YugiohBot.Board.Event"/>
+    type BoardState = {
+        PlayerTurn: PlayerId
+        TurnNumber: int
+        Phase: Phase
+        Zones: Map<PlayerId, PlayerZones>
+        LifePoints: Map<PlayerId, int>
+        GameOver: (PlayerId * GameEndReason) option
+        /// <summary>Unresolved activation card ids in link order; index 0 is Chain Link 1.</summary>
+        Chain: CardId list
+        /// <summary>Extra visibility entries (private looks and public reveals). Empty when none.</summary>
+        AdditionalVisibility: AdditionalVisibility list
+    }
+
+    /// <summary>
+    /// Builds a <see cref="T:YugiohBot.Board.Board.BoardState"/> with empty chain, no game-over, and no additional visibility.
+    /// </summary>
+    /// <param name="firstPlayer">Player whose turn it is.</param>
+    /// <param name="turnNumber">Current turn number.</param>
+    /// <param name="phase">Current phase.</param>
+    /// <param name="zones">Per-player zones already populated with <see cref="T:YugiohBot.Board.CardData"/>.</param>
+    /// <param name="lifePoints">Per-player life points.</param>
+    /// <returns>A board snapshot ready for apply.</returns>
+    /// <remarks>Does not shuffle, deal, or run duel orchestration.</remarks>
+    /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
+    /// <seealso cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
+    val create:
+        firstPlayer: PlayerId ->
+        turnNumber: int ->
+        phase: Phase ->
+        zones: Map<PlayerId, PlayerZones> ->
+        lifePoints: Map<PlayerId, int> ->
+        BoardState
+
+    /// <summary>Applies an ordered list of <see cref="T:YugiohBot.Board.Event"/> values to a board snapshot.</summary>
+    /// <param name="state">Current board state.</param>
+    /// <param name="events">Events to apply in order.</param>
+    /// <returns>Updated board state.</returns>
+    /// <remarks>
+    /// Empty event lists are a no-op. Non-empty application is not implemented in this step;
+    /// call sites must not rely on mutation until <c>Board.apply</c> is fully ported.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.Board.Event"/>
+    /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
+    val apply: BoardState -> Events -> BoardState

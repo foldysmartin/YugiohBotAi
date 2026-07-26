@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="BoardType.fsi" />
     <Compile Include="BoardType.fs" />
+    <Compile Include="Board.fsi" />
+    <Compile Include="Board.fs" />
   </ItemGroup>
 
 </Project>
