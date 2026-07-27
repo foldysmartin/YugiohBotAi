@@ -12,7 +12,7 @@ Scenario: EnterBattlePhase with no fast effects applies the phase change immedia
     And available actions do not include Pass
     And the chain is empty
 
-Scenario: EnterBattlePhase with opponent trap opens NTP window then one Pass commits
+Scenario: EnterBattlePhase with opponent trap opens NTP leave window then Start window then Battle
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -25,6 +25,11 @@ Scenario: EnterBattlePhase with opponent trap opens NTP window then one Pass com
     And available actions include Pass
     And EnterEndPhase is not available
     And the phase is Main Phase 1
+    When the active player passes
+    Then a fast-action window is open
+    And the active player is player 1
+    And the phase is Battle Phase Start
+    And available actions include Activate for "Just Desserts"
     When the active player passes
     Then the phase is Battle Phase
     And the active player is player 2

@@ -5,18 +5,10 @@ open YugiohBot.Duel
 
 module internal ActionLabels =
 
-    let private findFieldMonster (state: GameState) (cardId: CardId) : (PlayerId * int * Board.FieldMonster) option =
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            zones.MonsterZones
-            |> List.mapi (fun index monster ->
-                monster
-                |> Option.bind (fun fieldMonster ->
-                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
-            |> List.tryPick id)
+    let private findFieldMonster (board: Board.BoardState) (cardId: CardId) : (PlayerId * int * Board.FieldMonster) option =
+        BoardQueries.findFieldMonsterByCardId board cardId
 
-    let private findCard (state: GameState) (cardId: CardId) : CardData option =
+    let private findCard (board: Board.BoardState) (cardId: CardId) : CardData option =
         let cardsInZones (zones: Board.PlayerZones) =
             zones.Hand
             @ zones.Graveyard
@@ -26,7 +18,7 @@ module internal ActionLabels =
             @ (zones.FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card) |> Option.toList)
 
         let fromZones =
-            state.Zones
+            board.Zones
             |> Map.toList
             |> List.tryPick (fun (_, zones) ->
                 cardsInZones zones |> List.tryFind (fun card -> card.id = cardId))
@@ -34,12 +26,12 @@ module internal ActionLabels =
         match fromZones with
         | Some card -> Some card
         | None ->
-            state.AdditionalVisibility
+            board.AdditionalVisibility
             |> List.tryFind (fun entry -> entry.card.id = cardId)
             |> Option.map (fun entry -> entry.card)
 
-    let private cardName (state: GameState) (cardId: CardId) : string =
-        match findCard state cardId with
+    let private cardName (board: Board.BoardState) (cardId: CardId) : string =
+        match findCard board cardId with
         | Some card ->
             match card.info with
             | CardInfo.Monster (name, _, _, _, _, _) -> name
@@ -49,11 +41,11 @@ module internal ActionLabels =
     let private possessive (humanPlayer: PlayerId) (owner: PlayerId) =
         if owner = humanPlayer then "your" else "opponent's"
 
-    let private formatAttackTarget (humanPlayer: PlayerId) (state: GameState) (target: AttackTarget) : string =
+    let private formatAttackTarget (humanPlayer: PlayerId) (board: Board.BoardState) (target: AttackTarget) : string =
         match target with
         | Direct -> "direct attack"
         | Monster defenderCardId ->
-            match findFieldMonster state defenderCardId with
+            match findFieldMonster board defenderCardId with
             | Some (owner, zoneIndex, fieldMonster) ->
                 match fieldMonster.Card.info with
                 | CardInfo.Monster (name, _, _, _, _, _) ->
@@ -78,10 +70,10 @@ module internal ActionLabels =
         | Target.MonsterZone zoneIndex -> $"monster zone {zoneIndex}"
         | Target.SpellTrapZone zoneIndex -> $"spell/trap zone {zoneIndex}"
 
-    let private formatTarget (humanPlayer: PlayerId) (state: GameState) (target: Target) : string =
+    let private formatTarget (humanPlayer: PlayerId) (board: Board.BoardState) (target: Target) : string =
         match target with
         | Card cardId ->
-            let name = cardName state cardId
+            let name = cardName board cardId
             $"\"{name}\""
         | Player player ->
             if player = humanPlayer then "yourself" else "opponent"
@@ -123,20 +115,20 @@ module internal ActionLabels =
         | SelectSummonPosition position ->
             $"Select summon position {position}"
 
-    let formatAction (humanPlayer: PlayerId) (state: GameState) (action: Action) : string =
+    let formatAction (humanPlayer: PlayerId) (board: Board.BoardState) (action: Action) : string =
         match action with
         | NormalSummon handCardId ->
-            let name = cardName state handCardId
+            let name = cardName board handCardId
             $"Normal Summon \"{name}\""
 
         | Action.Set handCardId ->
-            let name = cardName state handCardId
+            let name = cardName board handCardId
             $"Set \"{name}\""
 
         | SelectTarget target ->
             match target with
             | Card cardId ->
-                match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) cardId with
+                match BoardQueries.findFieldMonsterByCardId board cardId with
                 | Some (owner, zoneIndex, fieldMonster) ->
                     match fieldMonster.Card.info with
                     | CardInfo.Monster (name, _, _, _, _, _) ->
@@ -144,11 +136,11 @@ module internal ActionLabels =
                     | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
                         $"Select {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
                 | None ->
-                    let name = cardName state cardId
+                    let name = cardName board cardId
 
                     match target with
                     | Card _ -> $"Place \"{name}\" on deck top"
-                    | _ -> $"Select {formatTarget humanPlayer state target}"
+                    | _ -> $"Select {formatTarget humanPlayer board target}"
 
             | Player player ->
                 if player = humanPlayer then
@@ -163,11 +155,11 @@ module internal ActionLabels =
                 $"Select spell/trap zone {zoneIndex}"
 
         | FlipSummon cardId ->
-            let name = cardName state cardId
+            let name = cardName board cardId
             $"Flip Summon \"{name}\""
 
         | ChangePosition cardId ->
-            let name = cardName state cardId
+            let name = cardName board cardId
             $"Change position of \"{name}\""
 
         | EnterBattlePhase -> "Enter Battle Phase"
@@ -177,15 +169,15 @@ module internal ActionLabels =
         | EnterEndPhase -> "Enter End Phase"
 
         | Attack (attackerCardId, target) ->
-            let name = cardName state attackerCardId
-            $"Attack with \"{name}\" → {formatAttackTarget humanPlayer state target}"
+            let name = cardName board attackerCardId
+            $"Attack with \"{name}\" → {formatAttackTarget humanPlayer board target}"
 
         | Activate cardId ->
-            let name = cardName state cardId
+            let name = cardName board cardId
             $"Activate \"{name}\""
 
         | SpecialSummon handCardId ->
-            let name = cardName state handCardId
+            let name = cardName board handCardId
             $"Special Summon \"{name}\""
 
         | Pass -> "Pass"

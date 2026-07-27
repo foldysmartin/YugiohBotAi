@@ -81,7 +81,19 @@ module internal Game =
         DuelStateAccess.board state
 
     let isControlEvent = function
-        | PhaseChanged _ | GameOver _ -> true
+        | EnterDrawPhase
+        | EnterMainPhase1
+        | EnterBattlePhaseStart
+        | EnterBattleStep
+        | EnterBattlePhaseEnd
+        | Event.EnterMainPhase2
+        | Event.EnterEndPhase
+        | GameOver _
+        | EnterStartOfDamageStep _
+        | EnterBeforeDamageCalculation _
+        | EnterDamageCalculation _
+        | EnterAfterDamageCalculation _
+        | EnterEndOfDamageStep _ -> true
         | _ -> false
 
     let internal applyEvent (state: GameState) (event: Event) : GameState =
@@ -287,10 +299,6 @@ module internal Game =
         CheckLifePointGameOver = checkLifePointGameOver
     }
 
-    let private runDamageTimingPipeline (state: DuelState) attackerId target timing =
-        DuelStateAccess.withGameState state (fun gs ->
-            BattlePipeline.runDamageTimingPipeline battleHooks gs attackerId target timing)
-
     let private tryResumeBattleDamage (state: DuelState) =
         DuelStateAccess.withGameState state (fun gs ->
             BattlePipeline.tryResumeBattleDamage battleHooks gs)
@@ -302,11 +310,11 @@ module internal Game =
         foldEventsForChain duelState gs events
 
     /// <summary>
-    /// Draw Phase path: PhaseChanged DrawPhase → Drawn? → D1/D2 → PhaseChanged MainPhase1.
+    /// Draw Phase path: EnterDrawPhase → Drawn? → D1/D2 → EnterMainPhase1.
     /// Turn 1 skips Drawn. Empty D1/D2 auto-skip.
     /// </summary>
     let private runDrawPhasePath (duelState: DuelState) (state: GameState) : GameState =
-        let afterDrawPhase = eventResolver.ResolveEvent state (PhaseChanged DrawPhase)
+        let afterDrawPhase = eventResolver.ResolveEvent state EnterDrawPhase
 
         if afterDrawPhase.GameOver.IsSome then
             afterDrawPhase
@@ -321,16 +329,16 @@ module internal Game =
                 afterDrawn
             else
                 let onDComplete (s: GameState) =
-                    eventResolver.ResolveEvent s (PhaseChanged MainPhase1)
+                    eventResolver.ResolveEvent s EnterMainPhase1
                     |> idleAfterPhase
 
                 ChainController.enterD1 (foldGsFor duelState) onDComplete afterDrawn
 
     /// <summary>
-    /// End Phase path after leave windows: PhaseChanged EndPhase → Ep1–Ep3 → TurnEnded → draw path.
+    /// End Phase path after leave windows: Event.EnterEndPhase → Ep1–Ep3 → TurnEnded → draw path.
     /// </summary>
     let private runEndPhasePath (duelState: DuelState) (state: GameState) : GameState =
-        let afterEndPhase = eventResolver.ResolveEvent state (PhaseChanged EndPhase)
+        let afterEndPhase = eventResolver.ResolveEvent state Event.EnterEndPhase
 
         if afterEndPhase.GameOver.IsSome then
             afterEndPhase
@@ -354,7 +362,7 @@ module internal Game =
         if (DuelStateAccess.gameOver state).IsSome then
             state
         else
-            let afterDrawPhase = foldEvents state [ PhaseChanged DrawPhase ]
+            let afterDrawPhase = foldEvents state [ EnterDrawPhase ]
 
             if (DuelStateAccess.gameOver afterDrawPhase).IsSome then
                 afterDrawPhase
@@ -369,7 +377,7 @@ module internal Game =
                     afterDrawn
                 else
                     let onDComplete (s: GameState) =
-                        eventResolver.ResolveEvent s (PhaseChanged MainPhase1)
+                        eventResolver.ResolveEvent s EnterMainPhase1
                         |> idleAfterPhase
 
                     let afterWindows =
@@ -381,8 +389,8 @@ module internal Game =
                     | Some (CardInput _) -> afterWindows
                     | None when DuelStateAccess.phase afterWindows = MainPhase1 ->
                         // Windows auto-skipped; board already advanced — record the control event in history.
-                        DuelStateAccess.appendEventHistory afterWindows [ PhaseChanged MainPhase1 ]
-                    | None -> foldEvents afterWindows [ PhaseChanged MainPhase1 ]
+                        DuelStateAccess.appendEventHistory afterWindows [ EnterMainPhase1 ]
+                    | None -> foldEvents afterWindows [ EnterMainPhase1 ]
 
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : GameState =
         ChainController.enterM2 (foldGsFor duelState) gs
@@ -490,8 +498,40 @@ module internal Game =
                         | AttackTarget.Monster defenderCardId ->
                             match findDefender gs defenderCardId with
                             | Error e -> Error e
-                            | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
-                        | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
+                            | Ok _ ->
+                                let afterDeclared =
+                                    foldEvents state [ DeclaredAttack (attacker.Card.id, target) ]
+
+                                let onBbComplete (s: GameState) =
+                                    BattlePipeline.runDamageTimingPipeline
+                                        battleHooks
+                                        s
+                                        attacker.Card.id
+                                        target
+
+                                Ok (
+                                    ChainController.enterBb2
+                                        (foldGsFor afterDeclared)
+                                        onBbComplete
+                                        (DuelStateAccess.toGameState afterDeclared)
+                                    |> fun afterBb -> fromGameState afterDeclared afterBb)
+                        | Direct ->
+                            let afterDeclared =
+                                foldEvents state [ DeclaredAttack (attacker.Card.id, target) ]
+
+                            let onBbComplete (s: GameState) =
+                                BattlePipeline.runDamageTimingPipeline
+                                    battleHooks
+                                    s
+                                    attacker.Card.id
+                                    target
+
+                            Ok (
+                                ChainController.enterBb2
+                                    (foldGsFor afterDeclared)
+                                    onBbComplete
+                                    (DuelStateAccess.toGameState afterDeclared)
+                                |> fun afterBb -> fromGameState afterDeclared afterBb)
 
     let private bindCardPool (cards: Card list) : Map<CardId, Card> =
         cards |> List.fold (fun pool card -> Map.add card.Data.id card pool) Map.empty
@@ -612,12 +652,12 @@ module internal Game =
 
     let private mainPhase1TransitionActions (state: DuelState) : Action list =
         if DuelStateAccess.turnNumber state = 1 then
-            [ EnterEndPhase ]
+            [ Action.EnterEndPhase ]
         else
-            [ EnterBattlePhase; EnterEndPhase ]
+            [ EnterBattlePhase; Action.EnterEndPhase ]
 
     let private battlePhaseTransitionActions =
-        [ EnterMainPhase2; EnterEndPhase ]
+        [ Action.EnterMainPhase2; Action.EnterEndPhase ]
 
     let private battlePhaseActions (state: DuelState) : Action list =
         match DuelStateAccess.phase state with
@@ -640,7 +680,7 @@ module internal Game =
                     |> List.append (mainPhase1TransitionActions state)
                 | MainPhase2 ->
                     mainPhaseActions state
-                    |> List.append [ EnterEndPhase ]
+                    |> List.append [ Action.EnterEndPhase ]
                 | BattlePhase BattleStep.Battle -> battlePhaseActions state
                 | BattlePhase _ -> []
                 | DrawPhase | StandbyPhase | EndPhase -> []
@@ -831,7 +871,14 @@ module internal Game =
                     | MainPhase1 when DuelStateAccess.turnNumber state = 1 -> Error BattlePhaseNotAllowedOnTurnOne
                     | MainPhase1 ->
                         let commit (s: GameState) =
-                            eventResolver.ResolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))
+                            let afterStart =
+                                eventResolver.ResolveEvent s EnterBattlePhaseStart
+
+                            let onBsComplete (s2: GameState) =
+                                eventResolver.ResolveEvent s2 EnterBattleStep
+                                |> idleAfterPhase
+
+                            ChainController.enterBs1 (foldGsFor state) onBsComplete afterStart
 
                         let afterActivate = runEnterM2 state
 
@@ -842,12 +889,20 @@ module internal Game =
                                 commit
                             |> fun gs -> fromGameState state gs)
                     | _ -> Error (ActionNotAvailable action)
-                | EnterMainPhase2 ->
+                | Action.EnterMainPhase2 ->
                     match DuelStateAccess.phase state with
                     | BattlePhase BattleStep.Battle ->
                         let commit (s: GameState) =
-                            eventResolver.ResolveEvent s (PhaseChanged MainPhase2)
+                            let afterEnd =
+                                eventResolver.ResolveEvent s EnterBattlePhaseEnd
 
+                            let onBesComplete (s2: GameState) =
+                                eventResolver.ResolveEvent s2 Event.EnterMainPhase2
+                                |> idleAfterPhase
+
+                            ChainController.enterBes1 (foldGsFor state) onBesComplete afterEnd
+
+                        // Activate during leave cancels the phase change; resume Battle idle via M2-style windows.
                         let afterActivate = runEnterM2 state
 
                         Ok (
@@ -859,19 +914,32 @@ module internal Game =
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
-                | EnterEndPhase ->
+                | Action.EnterEndPhase ->
                     let applyEndTurn (s: GameState) =
                         runEndPhasePath state s
 
                     let afterActivate = runEnterM2 state
 
                     match DuelStateAccess.phase state with
-                    | MainPhase1 | MainPhase2 | BattlePhase BattleStep.Battle ->
+                    | MainPhase1 | MainPhase2 ->
                         Ok (
                             ChainController.openOpportunityWindow
                                 (DuelStateAccess.toGameState state)
                                 afterActivate
                                 applyEndTurn
+                            |> fun gs -> fromGameState state gs)
+                    | BattlePhase BattleStep.Battle ->
+                        let commit (s: GameState) =
+                            let afterEnd =
+                                eventResolver.ResolveEvent s EnterBattlePhaseEnd
+
+                            ChainController.enterBes1 (foldGsFor state) applyEndTurn afterEnd
+
+                        Ok (
+                            ChainController.openOpportunityWindow
+                                (DuelStateAccess.toGameState state)
+                                afterActivate
+                                commit
                             |> fun gs -> fromGameState state gs)
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)

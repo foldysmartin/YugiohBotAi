@@ -1331,6 +1331,20 @@ type GameSteps() =
 
         match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
+            state <- Some (passThroughFastActionWindows next)
+            applyError <- None
+        | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
+
+    [<When>]
+    member _.``the active player attacks with "(.*)" targeting opponent "(.*)" allowing for fastActions``
+        (attackerName, defenderName)
+        =
+        let current = requireState ()
+        let attackerCardId = attackerCardIdFromName current attackerName
+        let defenderCardId = lookupCardId defenderName
+
+        match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
+        | Ok next ->
             state <- Some next
             applyError <- None
         | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
@@ -1342,7 +1356,7 @@ type GameSteps() =
 
         match Duel.apply current (Attack (attackerCardId, Direct)) with
         | Ok next ->
-            state <- Some next
+            state <- Some (passThroughFastActionWindows next)
             applyError <- None
         | Error e -> failwith $"Expected Ok from Direct Attack, got Error {e}"
 
@@ -1704,6 +1718,18 @@ type GameSteps() =
         match (requireState ()).Board.Phase with
         | BattlePhase _ -> ()
         | phase -> failwith $"Expected Battle Phase, got {phase}"
+
+    [<Then>]
+    member _.``the phase is Battle Phase Start`` () =
+        Assert.Equal(BattlePhase BattleStep.Start, (requireState ()).Board.Phase)
+
+    [<Then>]
+    member _.``the phase is Battle Phase Battle`` () =
+        Assert.Equal(BattlePhase BattleStep.Battle, (requireState ()).Board.Phase)
+
+    [<Then>]
+    member _.``the phase is Battle Phase End`` () =
+        Assert.Equal(BattlePhase BattleStep.End, (requireState ()).Board.Phase)
 
     [<Then>]
     member _.``the phase is Main Phase 2`` () =
@@ -3068,7 +3094,7 @@ type GameSteps() =
 
         match Duel.apply current (Attack (attackerCardId, AttackTarget.Monster defenderCardId)) with
         | Ok next ->
-            state <- Some next
+            state <- Some (passThroughFastActionWindows next)
             applyError <- None
         | Error e -> failwith $"Expected Ok from Attack, got Error {e}"
 

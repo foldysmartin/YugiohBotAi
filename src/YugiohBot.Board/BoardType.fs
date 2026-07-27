@@ -140,7 +140,18 @@ type Event =
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
     | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
-    | PhaseChanged of phase: Phase
+    | EnterDrawPhase
+    | EnterMainPhase1
+    | EnterBattlePhaseStart
+    | EnterBattleStep
+    | EnterBattlePhaseEnd
+    | EnterMainPhase2
+    | EnterEndPhase
+    | EnterStartOfDamageStep of context: AttackContext
+    | EnterBeforeDamageCalculation of context: AttackContext
+    | EnterDamageCalculation of context: AttackContext * flipped: CardId option
+    | EnterAfterDamageCalculation of context: AttackContext * flipped: CardId option * destroyed: CardId[]
+    | EnterEndOfDamageStep of context: AttackContext * destroyed: CardId[]
     | GameOver of winner: PlayerId * reason: GameEndReason
 
 type Events = Event list

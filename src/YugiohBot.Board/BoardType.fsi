@@ -204,8 +204,8 @@ type Event =
     /// <param name="player">Controller whose deck is drawn from.</param>
     /// <param name="count">Number of cards to draw.</param>
     /// <remarks>
-    /// Duel orchestration emits this for the turn player after <see cref="F:YugiohBot.Board.Event.PhaseChanged"/>
-    /// to <see cref="F:YugiohBot.Board.Phase.DrawPhase"/> when <c>TurnNumber &gt; 1</c>.
+    /// Duel orchestration emits this for the turn player after <see cref="F:YugiohBot.Board.Event.EnterDrawPhase"/>
+    /// when <c>TurnNumber &gt; 1</c>.
     /// Effect draws (for example Skelengel) emit it as a normal resolve event.
     /// </remarks>
     | Drawn of player: PlayerId * count: int
@@ -251,13 +251,51 @@ type Event =
     /// <remarks>Does not change <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/>.</remarks>
     | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
-    /// <summary>Control event: the duel phase changed.</summary>
-    /// <param name="phase">The new active phase.</param>
+    /// <summary>Enter Draw Phase.</summary>
+    /// <remarks>Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> to <see cref="F:YugiohBot.Board.Phase.DrawPhase"/>.</remarks>
+    | EnterDrawPhase
+    /// <summary>Enter Main Phase 1.</summary>
+    /// <remarks>Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> to <see cref="F:YugiohBot.Board.Phase.MainPhase1"/>.</remarks>
+    | EnterMainPhase1
+    /// <summary>Enter Battle Phase Start.</summary>
+    /// <remarks>Sets phase to <see cref="F:YugiohBot.Board.BattleStep.Start"/>.</remarks>
+    | EnterBattlePhaseStart
+    /// <summary>Enter Battle Step (idle attack declaration).</summary>
+    /// <remarks>Sets phase to <see cref="F:YugiohBot.Board.BattleStep.Battle"/>.</remarks>
+    | EnterBattleStep
+    /// <summary>Enter Battle Phase End.</summary>
+    /// <remarks>Sets phase to <see cref="F:YugiohBot.Board.BattleStep.End"/>.</remarks>
+    | EnterBattlePhaseEnd
+    /// <summary>Enter Main Phase 2.</summary>
+    /// <remarks>Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> to <see cref="F:YugiohBot.Board.Phase.MainPhase2"/>.</remarks>
+    | EnterMainPhase2
+    /// <summary>Enter End Phase.</summary>
+    /// <remarks>Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> to <see cref="F:YugiohBot.Board.Phase.EndPhase"/>.</remarks>
+    | EnterEndPhase
+    /// <summary>Enter damage step Start for the given attack context.</summary>
+    /// <param name="context">Attacker and target for this damage step.</param>
     /// <remarks>
-    /// Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> only. Draw and turn-advance are
-    /// <see cref="F:YugiohBot.Board.Event.Drawn"/> and <see cref="F:YugiohBot.Board.Event.TurnEnded"/>.
+    /// Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> to
+    /// <see cref="F:YugiohBot.Board.BattleStep.Damage"/> with
+    /// <see cref="F:YugiohBot.Board.DamageTiming.Start"/>.
     /// </remarks>
-    | PhaseChanged of phase: Phase
+    | EnterStartOfDamageStep of context: AttackContext
+    /// <summary>Enter Before Damage Calculation for the given attack context.</summary>
+    /// <param name="context">Attacker and target for this damage step.</param>
+    | EnterBeforeDamageCalculation of context: AttackContext
+    /// <summary>Enter Damage Calculation for the given attack context.</summary>
+    /// <param name="context">Attacker and target for this damage step.</param>
+    /// <param name="flipped">Face-down defender flipped before calculation, if any.</param>
+    | EnterDamageCalculation of context: AttackContext * flipped: CardId option
+    /// <summary>Enter After Damage Calculation for the given attack context.</summary>
+    /// <param name="context">Attacker and target for this damage step.</param>
+    /// <param name="flipped">Face-down defender flipped before calculation, if any.</param>
+    /// <param name="destroyed">Card ids destroyed by this battle (applied at End).</param>
+    | EnterAfterDamageCalculation of context: AttackContext * flipped: CardId option * destroyed: CardId[]
+    /// <summary>Enter End of Damage Step for the given attack context.</summary>
+    /// <param name="context">Attacker and target for this damage step.</param>
+    /// <param name="destroyed">Card ids destroyed by this battle.</param>
+    | EnterEndOfDamageStep of context: AttackContext * destroyed: CardId[]
     /// <summary>Control event: the duel ended.</summary>
     /// <param name="winner">The winning player.</param>
     /// <param name="reason">Why the duel ended.</param>

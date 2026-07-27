@@ -260,6 +260,66 @@ module internal ChainController =
                     openOpportunityWindow state (enterD1 foldEvents onDComplete) onDComplete
 
     /// <summary>
+    /// Battle Start BS1→BS2: TP then NTP fast windows. Both Pass → <paramref name="onBsComplete"/> (idle Battle Step).
+    /// </summary>
+    let rec enterBs1
+        (foldEvents: GameState -> Events -> GameState)
+        (onBsComplete: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterBs1 foldEvents onBsComplete) state
+                else
+                    openOpportunityWindow state (enterBs1 foldEvents onBsComplete) onBsComplete
+
+    /// <summary>
+    /// Battle Step BB2→BB3 after attack declaration. Both Pass → <paramref name="onBbComplete"/> (damage pipeline).
+    /// </summary>
+    let rec enterBb2
+        (foldEvents: GameState -> Events -> GameState)
+        (onBbComplete: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterBb2 foldEvents onBbComplete) state
+                else
+                    openOpportunityWindow state (enterBb2 foldEvents onBbComplete) onBbComplete
+
+    /// <summary>
+    /// Battle End BES1→BES2. Both Pass → <paramref name="onBesComplete"/> (Main Phase 2 or End Phase flow).
+    /// </summary>
+    let rec enterBes1
+        (foldEvents: GameState -> Events -> GameState)
+        (onBesComplete: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterBes1 foldEvents onBesComplete) state
+                else
+                    openOpportunityWindow state (enterBes1 foldEvents onBesComplete) onBesComplete
+
+    /// <summary>
     /// After a new chain link. Uses the surrounding window's afterChain when present;
     /// otherwise Main Phase resumes at M2, and other phases idle.
     /// </summary>

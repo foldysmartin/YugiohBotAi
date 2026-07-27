@@ -173,6 +173,34 @@ Scenario: Turn 1 cannot enter Battle Phase
     And the active player attempts to enter Battle Phase
     Then the action fails with BattlePhaseNotAllowedOnTurnOne
 
+Scenario: Enter Battle Phase with no fast effects reaches idle Battle Step
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And the active player enters Battle Phase
+    Then the phase is Battle Phase Battle
+    And no pending resolution is open
+    And available actions include EnterMainPhase2
+    And available actions do not include Pass
+
+Scenario: Attack with no fast effects returns to idle Battle Step
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
+    And opponent zone 1 already has a face-up attack monster "Warrior" with 1800 atk and 1500 def
+    And the active player enters Battle Phase
+    And the active player attacks with "Dragon" targeting opponent "Warrior"
+    Then the phase is Battle Phase Battle
+    And opponent zone 1 is empty
+    And no pending resolution is open
+    And available actions include EnterMainPhase2
+
 Scenario: Cannot attack own monster
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

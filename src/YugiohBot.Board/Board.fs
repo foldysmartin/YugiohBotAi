@@ -422,8 +422,11 @@ module Board =
                     |> fun afterFaceUp -> appendChain afterFaceUp cardId
                 | _ -> state
 
-    let private applyPhaseChanged (state: BoardState) (phase: Phase) =
+    let private applyPhase (state: BoardState) (phase: Phase) =
         { state with Phase = phase }
+
+    let private applyDamageTiming (state: BoardState) (context: AttackContext) (timing: DamageTiming) =
+        { state with Phase = BattlePhase (Damage (context, timing)) }
 
     let private applyTurnEnded (state: BoardState) =
         { state with
@@ -625,8 +628,41 @@ module Board =
         | Resolved cardId ->
             { state with Chain = removeResolvedLink state.Chain cardId }
 
-        | PhaseChanged phase ->
-            applyPhaseChanged state phase
+        | EnterDrawPhase ->
+            applyPhase state DrawPhase
+
+        | EnterMainPhase1 ->
+            applyPhase state MainPhase1
+
+        | EnterBattlePhaseStart ->
+            applyPhase state (BattlePhase BattleStep.Start)
+
+        | EnterBattleStep ->
+            applyPhase state (BattlePhase BattleStep.Battle)
+
+        | EnterBattlePhaseEnd ->
+            applyPhase state (BattlePhase BattleStep.End)
+
+        | EnterMainPhase2 ->
+            applyPhase state MainPhase2
+
+        | EnterEndPhase ->
+            applyPhase state EndPhase
+
+        | EnterStartOfDamageStep context ->
+            applyDamageTiming state context DamageTiming.Start
+
+        | EnterBeforeDamageCalculation context ->
+            applyDamageTiming state context DamageTiming.BeforeDamageCalculation
+
+        | EnterDamageCalculation (context, flipped) ->
+            applyDamageTiming state context (DamageTiming.DamageCalculation flipped)
+
+        | EnterAfterDamageCalculation (context, flipped, destroyed) ->
+            applyDamageTiming state context (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+
+        | EnterEndOfDamageStep (context, destroyed) ->
+            applyDamageTiming state context (DamageTiming.End destroyed)
 
         | GameOver (winner, reason) ->
             { state with GameOver = Some (winner, reason) }

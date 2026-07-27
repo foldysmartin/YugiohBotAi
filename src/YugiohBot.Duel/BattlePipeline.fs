@@ -2,7 +2,7 @@ namespace YugiohBot.Duel
 
 open YugiohBot.Board
 
-/// <summary>Battle damage timing state machine (Start through End).</summary>
+/// <summary>Battle damage timing state machine (BDS1 automatic + BDS2).</summary>
 module internal BattlePipeline =
 
     type Hooks = {
@@ -17,9 +17,6 @@ module internal BattlePipeline =
         attackerId = attackerId
         target = target
     }
-
-    let private withDamagePhase hooks state attackerId target timing =
-        hooks.FoldEvents state [ PhaseChanged (BattlePhase (Damage (attackContext attackerId target, timing))) ]
 
     let findDefender (state: GameState) (defenderCardId: CardId) : Result<Board.FieldMonster, DuelError> =
         let playerTurn = state.PlayerTurn
@@ -109,25 +106,16 @@ module internal BattlePipeline =
                         else
                             [||]
 
-    let private eventsForDamageTiming
+    let private flipEventsBeforeCalculation
         (state: GameState)
-        (attackerId: CardId)
         (target: AttackTarget)
-        (timing: DamageTiming)
         : Events =
-        match timing with
-        | DamageTiming.Start -> [ DeclaredAttack (attackerId, target) ]
-        | DamageTiming.BeforeDamageCalculation ->
-            match target with
-            | Direct -> []
-            | AttackTarget.Monster defenderCardId ->
-                match findDefender state defenderCardId with
-                | Ok defender when defender.Position = FaceDownDefense -> [ Flipped defenderCardId ]
-                | _ -> []
-        | DamageTiming.DamageCalculation _ ->
-            damageCalculationEvents state attackerId target
-        | DamageTiming.AfterDamageCalculation _ -> []
-        | DamageTiming.End _ -> []
+        match target with
+        | Direct -> []
+        | AttackTarget.Monster defenderCardId ->
+            match findDefender state defenderCardId with
+            | Ok defender when defender.Position = FaceDownDefense -> [ Flipped defenderCardId ]
+            | _ -> []
 
     let private restorePlayerTurnAnsweringPlayer (state: GameState) : GameState =
         if state.AnsweringPlayer <> state.PlayerTurn then
@@ -135,88 +123,101 @@ module internal BattlePipeline =
         else
             state
 
-    let rec runDamageTimingPipeline
+    let private finishDamageStep
+        (hooks: Hooks)
+        (state: GameState)
+        (ctx: AttackContext)
+        (destroyed: CardId[])
+        : GameState =
+        let stateAtEnd =
+            hooks.FoldEvents state [ EnterEndOfDamageStep (ctx, destroyed) ]
+
+        let stateAfterDestroy =
+            destroyed
+            |> Array.fold (fun current cardId -> hooks.FoldEvents current [ Destroyed cardId ]) stateAtEnd
+            |> hooks.CheckLifePointGameOver
+
+        let afterBattle =
+            hooks.FoldEvents stateAfterDestroy [ EnterBattleStep ]
+
+        { afterBattle with
+            PendingResolution = None
+            AnsweringPlayer = afterBattle.PlayerTurn }
+
+    /// <summary>BDS2: flip/trigger checkpoint then End of Damage Step destructions → idle Battle Step.</summary>
+    let private runBds2
         (hooks: Hooks)
         (state: GameState)
         (attackerId: CardId)
         (target: AttackTarget)
-        (timing: DamageTiming)
+        (flipped: CardId option)
+        (destroyed: CardId[])
         : GameState =
-        match timing with
-        | DamageTiming.Start ->
-            let stateAt = withDamagePhase hooks state attackerId target DamageTiming.Start
-            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.Start
-            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
-            runDamageTimingPipeline hooks stateAfter attackerId target DamageTiming.BeforeDamageCalculation
+        let ctx = attackContext attackerId target
 
-        | DamageTiming.BeforeDamageCalculation ->
-            let stateAt = withDamagePhase hooks state attackerId target DamageTiming.BeforeDamageCalculation
-            let events = eventsForDamageTiming stateAt attackerId target DamageTiming.BeforeDamageCalculation
-            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
+        match flipped with
+        | None ->
+            finishDamageStep hooks state ctx destroyed
+        | Some cardId ->
+            let stateAfterFlip, paused = hooks.ReplayDeferredBattleFlip state cardId
 
-            let flipped =
-                events
-                |> List.tryPick (function
-                    | Flipped id -> Some id
-                    | _ -> None)
+            if paused then
+                hooks.FoldEvents
+                    stateAfterFlip
+                    [ EnterAfterDamageCalculation (ctx, flipped, destroyed) ]
+            else
+                finishDamageStep
+                    hooks
+                    (restorePlayerTurnAnsweringPlayer stateAfterFlip)
+                    ctx
+                    destroyed
 
-            runDamageTimingPipeline hooks stateAfter attackerId target (DamageTiming.DamageCalculation flipped)
+    /// <summary>
+    /// BDS1 automatic sub-steps (no fast windows), then BDS2.
+    /// <c>DeclaredAttack</c> is emitted at BB1 before this pipeline.
+    /// </summary>
+    let runDamageTimingPipeline
+        (hooks: Hooks)
+        (state: GameState)
+        (attackerId: CardId)
+        (target: AttackTarget)
+        : GameState =
+        let ctx = attackContext attackerId target
 
-        | DamageTiming.DamageCalculation flipped ->
-            let stateAt = withDamagePhase hooks state attackerId target (DamageTiming.DamageCalculation flipped)
-            let events = eventsForDamageTiming stateAt attackerId target (DamageTiming.DamageCalculation flipped)
-            let stateAfter = if List.isEmpty events then stateAt else hooks.FoldEvents stateAt events
-            let destroyed = endStepDestroyed stateAfter attackerId target
-            runDamageTimingPipeline hooks stateAfter attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+        let stateStart = hooks.FoldEvents state [ EnterStartOfDamageStep ctx ]
+        let stateBefore = hooks.FoldEvents stateStart [ EnterBeforeDamageCalculation ctx ]
+        let flipEvents = flipEventsBeforeCalculation stateBefore target
 
-        | DamageTiming.AfterDamageCalculation (flipped, destroyed) ->
-            let stateAt =
-                withDamagePhase hooks state attackerId target (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+        let stateAfterFlipEvents =
+            if List.isEmpty flipEvents then stateBefore else hooks.FoldEvents stateBefore flipEvents
 
-            match flipped with
-            | None ->
-                runDamageTimingPipeline hooks stateAt attackerId target (DamageTiming.End destroyed)
-            | Some cardId ->
-                let stateAfterFlip, paused = hooks.ReplayDeferredBattleFlip stateAt cardId
+        let flipped =
+            flipEvents
+            |> List.tryPick (function
+                | Flipped id -> Some id
+                | _ -> None)
 
-                if paused then
-                    hooks.FoldEvents
-                        stateAfterFlip
-                        [
-                            PhaseChanged (
-                                BattlePhase (
-                                    BattleStep.Damage (
-                                        { attackerId = attackerId; target = target },
-                                        DamageTiming.AfterDamageCalculation (flipped, destroyed)
-                                    )
-                                )
-                            )
-                        ]
-                else
-                    runDamageTimingPipeline
-                        hooks
-                        (restorePlayerTurnAnsweringPlayer stateAfterFlip)
-                        attackerId
-                        target
-                        (DamageTiming.End destroyed)
+        let stateAtCalc =
+            hooks.FoldEvents stateAfterFlipEvents [ EnterDamageCalculation (ctx, flipped) ]
 
-        | DamageTiming.End destroyed ->
-            let stateAt = withDamagePhase hooks state attackerId target (DamageTiming.End destroyed)
+        let damageEvents = damageCalculationEvents stateAtCalc attackerId target
 
-            let stateAfter =
-                destroyed
-                |> Array.fold (fun current cardId -> hooks.FoldEvents current [ Destroyed cardId ]) stateAt
-                |> hooks.CheckLifePointGameOver
+        let stateAfterDamage =
+            if List.isEmpty damageEvents then stateAtCalc else hooks.FoldEvents stateAtCalc damageEvents
 
-            hooks.FoldEvents stateAfter [ PhaseChanged (BattlePhase BattleStep.Battle) ]
+        let destroyed = endStepDestroyed stateAfterDamage attackerId target
+
+        let stateAfter =
+            hooks.FoldEvents stateAfterDamage [ EnterAfterDamageCalculation (ctx, flipped, destroyed) ]
+
+        runBds2 hooks stateAfter attackerId target flipped destroyed
 
     let tryResumeBattleDamage (hooks: Hooks) (state: GameState) : GameState =
         match state.PendingResolution, state.Phase with
         | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
-            runDamageTimingPipeline
+            finishDamageStep
                 hooks
                 (restorePlayerTurnAnsweringPlayer state)
-                ctx.attackerId
-                ctx.target
-                (DamageTiming.End destroyed)
+                ctx
+                destroyed
         | _ -> state

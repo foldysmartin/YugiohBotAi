@@ -105,19 +105,18 @@ module DemoCommon =
                 zones
                 lifePoints
 
-        let effects =
-            (player1Cards @ player2Cards)
-            |> List.map (fun card -> card.Data.id, card.Effects)
-            |> Map.ofList
-
-        {
+        let skeleton: DuelState = {
             Board = board
             EventHistory = []
             AnsweringPlayer = Player1
             PendingResolution = None
             Chain = Chain.Empty
-            Effects = effects
+            Effects = Map.empty
         }
+
+        match Duel.createOnGoingGame (System.Random 0) player1Cards player2Cards skeleton with
+        | Ok state -> state
+        | Error error -> failwith $"Demo setup failed: {error}"
 
     let runDemoWithOpponent
         (io: ConsoleIO)
