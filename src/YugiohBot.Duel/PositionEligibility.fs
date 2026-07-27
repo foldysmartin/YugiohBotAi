@@ -5,15 +5,15 @@ module internal PositionEligibility =
     open YugiohBot.Board
 
     open YugiohBot.Duel
-    let private fieldMonsterForCard (state: GameState) (cardId: CardId) : FieldMonster option =
-        match GameQueriesImpl.findCardLocationFromGameState state cardId with
-        | OnField (player, FieldZone.MonsterZone zoneIndex) when player = state.PlayerTurn ->
+    let private fieldMonsterForCard (state: GameState) (cardId: CardId) : Board.FieldMonster option =
+        match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) cardId with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = state.PlayerTurn ->
             match state.Zones.[player].MonsterZones.[zoneIndex] with
             | Some monster when monster.Card.id = cardId -> Some monster
             | _ -> None
         | _ -> None
 
-    let private canChangeMonsterPosition (state: GameState) (monster: FieldMonster) =
+    let private canChangeMonsterPosition (state: GameState) (monster: Board.FieldMonster) =
         monster.SummonedOnTurn <> state.TurnNumber
         && monster.PositionChangedOnTurn <> Some state.TurnNumber
 

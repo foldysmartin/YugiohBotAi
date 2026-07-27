@@ -16,15 +16,15 @@ module internal SummonPipeline =
         | _ -> 2
 
     let private getActiveZones (state: GameState) =
-        GameQueriesImpl.answeringPlayerZonesFromGameState state
+        BoardQueries.answeringPlayerZones state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)
 
     let private eligibleTributeTargets (state: GameState) : CardId list =
         getActiveZones state
-        |> GameQueriesImpl.monstersInZone
+        |> BoardQueries.monstersInZone
         |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
 
-    let private zoneIndicesFreedByTributes (zones: PlayerZones) (tributedCardIds: CardId list) : int list =
-        GameQueriesImpl.monstersInZone zones
+    let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
+        BoardQueries.monstersInZone zones
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if List.contains fieldMonster.Card.id tributedCardIds then
                 Some zoneIndex
@@ -33,7 +33,7 @@ module internal SummonPipeline =
 
     let private eligibleDestinationZones (state: GameState) (tributedSoFar: CardId list) : int list =
         let zones = getActiveZones state
-        let emptyZones = GameQueriesImpl.emptyMonsterZoneIndices zones
+        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
         let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
         List.distinct (emptyZones @ freedZones)
 
@@ -48,11 +48,11 @@ module internal SummonPipeline =
         | _ -> []
 
     let private canReachResolved (state: GameState) (card: Card) : bool =
-        match card.info with
+        match card.Data.info with
         | CardInfo.Monster (_, _, _, level, _, _) ->
             let tributeCount = tributeCountForLevel level
             let zones = getActiveZones state
-            let fieldMonsters = GameQueriesImpl.monstersInZone zones
+            let fieldMonsters = BoardQueries.monstersInZone zones
 
             if fieldMonsters.Length < tributeCount then
                 false
@@ -73,12 +73,12 @@ module internal SummonPipeline =
         | _ -> false
 
     let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
-        match card.info, GameQueriesImpl.findCardLocationFromGameState state card.id with
-        | CardInfo.Monster _, InHand player when player = state.AnsweringPlayer -> true
+        match card.Data.info, BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) card.Data.id with
+        | CardInfo.Monster _, Some (BoardQueries.InHand player) when player = state.AnsweringPlayer -> true
         | _ -> false
 
     let private canDeclare (state: GameState) (card: Card) : bool =
-        GameQueriesImpl.canNormalSummonOrSetFromGameState state
+        BoardQueries.canNormalSummonOrSet state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)
         && isEligibleHandMonster state card
         && canReachResolved state card
 
@@ -92,8 +92,8 @@ module internal SummonPipeline =
 
         let finalEvents =
             match finalEvent with
-            | SummonToZone -> [ Summoned (card.id, zoneIndex) ]
-            | SetToZone -> [ Event.Set (card.id, zoneIndex) ]
+            | SummonToZone -> [ Summoned (card.Data.id, zoneIndex) ]
+            | SetToZone -> [ Event.Set (card.Data.id, zoneIndex) ]
 
         tributeEvents @ finalEvents
 
@@ -160,14 +160,14 @@ module internal SummonPipeline =
         (finalEvent: ChainFinalEvent)
         (starter: GameAction)
         : Result<ActionResolution, GameError> =
-        if not (GameQueriesImpl.canNormalSummonOrSetFromGameState state) then
+        if not (BoardQueries.canNormalSummonOrSet state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)) then
             Error NormalSummonAlreadyUsed
         elif not (isEligibleHandMonster state card) then
-            Error (NotAMonster card.id)
+            Error (NotAMonster card.Data.id)
         elif not (canReachResolved state card) then
             Error (ActionNotAvailable starter)
         else
-            match card.info with
+            match card.Data.info with
             | CardInfo.Monster (_, _, _, level, _, _) ->
                 let requiredTributes = tributeCountForLevel level
 
@@ -185,13 +185,13 @@ module internal SummonPipeline =
                             buildTributeContinueWith state card finalEvent requiredTributes [] starter
                         )
                     )
-            | _ -> Error (NotAMonster card.id)
+            | _ -> Error (NotAMonster card.Data.id)
 
     let declareNormalSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-        startChain state card SummonToZone (NormalSummon card.id)
+        startChain state card SummonToZone (NormalSummon card.Data.id)
 
     let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-        startChain state card SetToZone (GameAction.Set card.id)
+        startChain state card SetToZone (GameAction.Set card.Data.id)
 
     let private specialSummonPositionChoices =
         [ SelectSummonPosition FaceUpAttack; SelectSummonPosition FaceUpDefense ]
@@ -208,11 +208,11 @@ module internal SummonPipeline =
 
                 ZoneSelection.awaitEmptyZones
                     zoneIndices
-                    (ActionNotAvailable (SpecialSummon card.id))
+                    (ActionNotAvailable (SpecialSummon card.Data.id))
                     Target.MonsterZone
                     (fun zoneIndex -> [
                         Tributed tributedCardId
-                        SpecialSummoned (card.id, zoneIndex, position)
+                        SpecialSummoned (card.Data.id, zoneIndex, position)
                     ])
             | SelectSummonPosition _ -> Error (ActionNotAvailable action)
             | other -> Error (ActionNotAvailable other)
@@ -235,19 +235,21 @@ module internal SummonPipeline =
             | other -> Error (ActionNotAvailable other)
 
     let declareSpecialSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-        if not (card.canSpecialSummon state) then
-            Error (ActionNotAvailable (SpecialSummon card.id))
+        let board = CardDataProjection.ofGameStateBoardFields state
+
+        if not (card.Effects.canSpecialSummon board) then
+            Error (ActionNotAvailable (SpecialSummon card.Data.id))
         elif not (isEligibleHandMonster state card) then
-            Error (NotAMonster card.id)
+            Error (NotAMonster card.Data.id)
         else
             let eligibleTributes =
-                card.specialSummonTributes state
+                card.Effects.specialSummonTributes board
                 |> List.map (fun fieldMonster -> fieldMonster.Card.id)
                 |> List.filter (fun tributeId ->
                     eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
 
             if List.isEmpty eligibleTributes then
-                Error (ActionNotAvailable (SpecialSummon card.id))
+                Error (ActionNotAvailable (SpecialSummon card.Data.id))
             else
                 let tributeChoices = eligibleTributes |> List.map (fun id -> SelectTarget (Target.Card id))
 

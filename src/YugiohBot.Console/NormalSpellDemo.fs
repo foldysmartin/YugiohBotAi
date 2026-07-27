@@ -1,8 +1,8 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+
 module NormalSpellDemo =
 
     open DemoCommon
@@ -14,19 +14,24 @@ module NormalSpellDemo =
         let beaverWarrior = catalogCard "BeaverWarrior"
         let judgeMan = catalogCard "JudgeMan"
         let skullServant = catalogCard "SkullServant"
+        let player1Deck = fillerDeck 37
+        let player2Deck = fillerDeck 40
 
+        let player1Hand = [ blueMedicine; shieldAndSword; mooyanCurry ]
         let player1Zones =
-            emptyPlayerZones
-                (fillerDeck 37)
-                [ blueMedicine; shieldAndSword; mooyanCurry ]
+            emptyPlayerZones player1Deck player1Hand
             |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 0)
 
         let player2Zones =
-            emptyPlayerZones (fillerDeck 40) []
+            emptyPlayerZones player2Deck []
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster skullServant FaceUpAttack 0)
 
-        freshMainPhase1State player1Zones player2Zones
+        freshMainPhase1State
+            player1Zones
+            player2Zones
+            (player1Deck @ player1Hand @ [ beaverWarrior ])
+            (player2Deck @ [ judgeMan; skullServant ])
 
     let private printIntro (io: ConsoleIO) =
         io.WriteLine "=== Normal spell practice ==="

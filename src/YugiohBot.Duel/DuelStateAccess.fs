@@ -5,15 +5,20 @@ open YugiohBot.Board
 /// <summary>Helpers for projecting and updating <see cref="T:YugiohBot.Duel.DuelState"/> through <see cref="T:YugiohBot.Duel.GameState"/> views.</summary>
 module internal DuelStateAccess =
 
-    let answeringPlayer (state: DuelState) = state.AnsweringPlayer
+    let opponent =
+        function
+        | Player1 -> Player2
+        | Player2 -> Player1
 
-    let zones (state: DuelState) = state.Zones
+    let answeringPlayer (state: DuelState) = state.AnsweringPlayer
 
     let pendingResolution (state: DuelState) = state.PendingResolution
 
     let chain (state: DuelState) = state.Chain
 
     let board (state: DuelState) = state.Board
+
+    let effects (state: DuelState) = state.Effects
 
     let gameOver (state: DuelState) = state.Board.GameOver
 
@@ -25,13 +30,15 @@ module internal DuelStateAccess =
 
     let lifePoints (state: DuelState) = state.Board.LifePoints
 
-    let additionalVisibility (state: DuelState) = state.AdditionalVisibility
+    let additionalVisibility (state: DuelState) = state.Board.AdditionalVisibility
 
     let eventHistory (state: DuelState) = state.EventHistory
 
+    let zones (state: DuelState) = state.Board.Zones
+
     let createInitial
         (board: Board.BoardState)
-        (zones: Map<PlayerId, PlayerZones>)
+        (effects: Map<CardId, CardEffects>)
         (answeringPlayer: PlayerId)
         (eventHistory: Events)
         : DuelState =
@@ -41,8 +48,7 @@ module internal DuelStateAccess =
             AnsweringPlayer = answeringPlayer
             PendingResolution = None
             Chain = Chain.Empty
-            Zones = zones
-            AdditionalVisibility = []
+            Effects = effects
         }
 
     let toGameState (state: DuelState) : GameState =
@@ -51,12 +57,13 @@ module internal DuelStateAccess =
             AnsweringPlayer = state.AnsweringPlayer
             TurnNumber = state.Board.TurnNumber
             Phase = state.Board.Phase
-            Zones = state.Zones
+            Zones = state.Board.Zones
             LifePoints = state.Board.LifePoints
             GameOver = state.Board.GameOver
             PendingResolution = state.PendingResolution
             Chain = state.Chain
-            AdditionalVisibility = state.AdditionalVisibility
+            AdditionalVisibility = state.Board.AdditionalVisibility
+            Effects = state.Effects
         }
 
     let fromGameStateFields
@@ -65,8 +72,7 @@ module internal DuelStateAccess =
         (answeringPlayer: PlayerId)
         (pendingResolution: PendingResolution option)
         (chain: Chain)
-        (zones: Map<PlayerId, PlayerZones>)
-        (additionalVisibility: AdditionalVisibility list)
+        (effects: Map<CardId, CardEffects>)
         : DuelState =
         {
             Board = board
@@ -74,8 +80,7 @@ module internal DuelStateAccess =
             AnsweringPlayer = answeringPlayer
             PendingResolution = pendingResolution
             Chain = chain
-            Zones = zones
-            AdditionalVisibility = additionalVisibility
+            Effects = effects
         }
 
     let withGameState (state: DuelState) (update: GameState -> GameState) : DuelState =
@@ -88,8 +93,7 @@ module internal DuelStateAccess =
             updated.AnsweringPlayer
             updated.PendingResolution
             updated.Chain
-            updated.Zones
-            updated.AdditionalVisibility
+            updated.Effects
 
     let appendEventHistory (state: DuelState) (events: Events) : DuelState =
         if List.isEmpty events then
@@ -102,3 +106,15 @@ module internal DuelStateAccess =
             CardDataProjection.applyBoardEvents (toGameState state) events
 
         appendEventHistory (withGameState state (fun _ -> afterBoard)) events
+
+    let tryGetCard (state: DuelState) (data: CardData) : Card option =
+        CardDataProjection.tryGetCard state.Effects data
+
+    let requireCard (state: DuelState) (data: CardData) : Card =
+        CardDataProjection.requireCard state.Effects data
+
+    let tryGetEffects (state: DuelState) (cardId: CardId) : CardEffects option =
+        Map.tryFind cardId state.Effects
+
+    let boardOfGameState (state: GameState) : Board.BoardState =
+        CardDataProjection.ofGameStateBoardFields state

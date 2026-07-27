@@ -5,13 +5,13 @@ module internal MonsterDraftPositionChangeImpl =
     open YugiohBot.Board
 
     open YugiohBot.Duel
-    let private isFaceUpAttack (state: GameState) (cardId: CardId) =
-        match GameQueries.findFieldMonsterByCardIdFromGameState state cardId with
+    let private isFaceUpAttack (state: Board.BoardState) (cardId: CardId) =
+        match BoardQueries.findFieldMonsterByCardId state cardId with
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpAttack
         | None -> false
 
-    let private isFaceUpDefense (state: GameState) (cardId: CardId) =
-        match GameQueries.findFieldMonsterByCardIdFromGameState state cardId with
+    let private isFaceUpDefense (state: Board.BoardState) (cardId: CardId) =
+        match BoardQueries.findFieldMonsterByCardId state cardId with
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpDefense
         | None -> false
 
@@ -22,23 +22,23 @@ module internal MonsterDraftPositionChangeImpl =
         | Error _ -> Some (ActionResolution.Resolvable (fun _ -> []))
 
     let onChangeToAttackLayer
-        (resolveChangeToAttack: CardId -> GameState -> Result<ActionResolution, GameError>)
+        (resolveChangeToAttack: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match event with
-            | FlipSummoned cardId when cardId = card.id ->
-                resolutionFromResult (resolveChangeToAttack card.id state)
-            | ChangedPosition cardId when cardId = card.id && isFaceUpAttack state cardId ->
-                resolutionFromResult (resolveChangeToAttack card.id state)
+            | FlipSummoned cardId when cardId = card.Data.id ->
+                resolutionFromResult (resolveChangeToAttack card.Data.id state)
+            | ChangedPosition cardId when cardId = card.Data.id && isFaceUpAttack state cardId ->
+                resolutionFromResult (resolveChangeToAttack card.Data.id state)
             | _ -> None) card
 
     let onChangeToDefenseLayer
-        (resolveChangeToDefense: CardId -> GameState -> Result<ActionResolution, GameError>)
+        (resolveChangeToDefense: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match event with
-            | ChangedPosition cardId when cardId = card.id && isFaceUpDefense state cardId ->
-                resolutionFromResult (resolveChangeToDefense card.id state)
+            | ChangedPosition cardId when cardId = card.Data.id && isFaceUpDefense state cardId ->
+                resolutionFromResult (resolveChangeToDefense card.Data.id state)
             | _ -> None) card

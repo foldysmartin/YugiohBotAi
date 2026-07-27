@@ -6,11 +6,10 @@ open YugiohBot.Board
 /// <remarks>
 /// Orchestration fields (<see cref="P:YugiohBot.Duel.DuelState.AnsweringPlayer"/>,
 /// <see cref="P:YugiohBot.Duel.DuelState.PendingResolution"/>, <see cref="P:YugiohBot.Duel.DuelState.Chain"/>,
-/// card-bearing <see cref="P:YugiohBot.Duel.DuelState.Zones"/>, and
-/// <see cref="P:YugiohBot.Duel.DuelState.AdditionalVisibility"/>) are carried on this record for engine
-/// round-trips until card hooks migrate off full <see cref="T:YugiohBot.Duel.GameState"/> views.
-/// Prefer <see cref="M:YugiohBot.Duel.Duel.answeringPlayer(YugiohBot.Duel.DuelState)"/> over reading
-/// <see cref="P:YugiohBot.Duel.DuelState.AnsweringPlayer"/> directly.
+/// and <see cref="P:YugiohBot.Duel.DuelState.Effects"/>) are carried on this record for engine
+/// round-trips. Prefer <see cref="M:YugiohBot.Duel.Duel.answeringPlayer(YugiohBot.Duel.DuelState)"/> over reading
+/// <see cref="P:YugiohBot.Duel.DuelState.AnsweringPlayer"/> directly. Zones live only on
+/// <see cref="P:YugiohBot.Duel.DuelState.Board"/>.
 /// </remarks>
 /// <seealso cref="M:YugiohBot.Duel.Duel.createGame(System.Random,YugiohBot.Board.PlayerId,YugiohBot.Duel.Card list,YugiohBot.Duel.Card list)"/>
 /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
@@ -26,8 +25,7 @@ type DuelState = {
     PendingResolution: PendingResolution option
     /// <summary>Open chain links with resolve bodies; board chain ids mirror <see cref="P:YugiohBot.Duel.DuelState.Chain"/>.</summary>
     Chain: Chain
-    /// <summary>Card-bearing zones used while effect hooks still require full bundles.</summary>
-    Zones: Map<PlayerId, PlayerZones>
-    /// <summary>Extra visibility entries with effect bundles attached.</summary>
-    AdditionalVisibility: AdditionalVisibility list
+    /// <summary>Effect hooks keyed by card id for every card instance known to the duel.</summary>
+    /// <seealso cref="T:YugiohBot.Duel.CardEffects"/>
+    Effects: Map<CardId, CardEffects>
 }

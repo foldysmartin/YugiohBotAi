@@ -26,7 +26,7 @@ Use **full XML signatures** in `cref` (F# format). Validate with `WarnOn 3390` (
 
 ## Module functions
 
-Every public `val` in facade modules (`Duel`, `GameQueries`, `Shuffle`, `Cards`, …) requires full XML including cross-references to types in signatures and `<remarks>` when delegating to internal modules.
+Every public `val` in facade modules (`Duel`, `BoardQueries`, `Shuffle`, `Cards`, …) requires full XML including cross-references to types in signatures and `<remarks>` when delegating to internal modules.
 
 ## Do not
 

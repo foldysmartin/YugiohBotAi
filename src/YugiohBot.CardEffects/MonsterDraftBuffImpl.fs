@@ -6,16 +6,18 @@ module internal MonsterDraftBuffImpl =
 
     open YugiohBot.Duel
     let monsterBuffLayer (filter: Filter) (buff: Buff) (card: Card) : Card =
-        let innerContinuous = card.continuousEffect
+        let innerContinuous = card.Effects.continuousEffect
 
-        let reconcile (state: GameState) =
+        let reconcile (state: Board.BoardState) =
             BuffBehaviourCore.reconcileBuffForTargets
-                card.id
+                card.Data.id
                 buff
-                (fun s -> BuffBehaviourCore.isFaceUpMonsterSourceActive s card.id)
+                (fun s -> BuffBehaviourCore.isFaceUpMonsterSourceActive s card.Data.id)
                 filter
                 state
 
         { card with
-            continuousEffect =
-                fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state }
+            Effects =
+                { card.Effects with
+                    continuousEffect =
+                        fun state -> BuffBehaviourCore.appendContinuousReconcile reconcile innerContinuous state } }

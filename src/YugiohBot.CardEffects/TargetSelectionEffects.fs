@@ -8,14 +8,14 @@ module internal TargetSelectionEffects =
     let private legalTargetIds
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (state: GameState)
+        (state: Board.BoardState)
         : CardId list =
         selectFilter state sourceCardId
 
     let returnAllMatching
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (_state: GameState)
+        (_state: Board.BoardState)
         : Result<ActionResolution, GameError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
@@ -27,7 +27,7 @@ module internal TargetSelectionEffects =
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
         (resolveTarget: CardId -> ActionResolution)
-        (state: GameState)
+        (state: Board.BoardState)
         : Result<ActionResolution, GameError> =
         match legalTargetIds selectFilter sourceCardId state with
         | [] -> Ok (ActionResolution.Resolvable (fun _ -> []))
@@ -50,12 +50,12 @@ module internal TargetSelectionEffects =
     let private stillLegalSelect
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (resolveState: GameState)
+        (resolveState: Board.BoardState)
         (targetId: CardId)
         : bool =
         legalTargetIds selectFilter sourceCardId resolveState |> List.contains targetId
 
-    let private isFaceDownOnField (state: GameState) (cardId: CardId) : bool option =
+    let private isFaceDownOnField (state: Board.BoardState) (cardId: CardId) : bool option =
         state.Zones
         |> Map.toList
         |> List.tryPick (fun (_, zones) ->
@@ -88,7 +88,7 @@ module internal TargetSelectionEffects =
     let private passesDestroyFilter
         (destroyFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (resolveState: GameState)
+        (resolveState: Board.BoardState)
         (targetId: CardId)
         : bool =
         destroyFilter resolveState sourceCardId |> List.contains targetId
@@ -97,7 +97,7 @@ module internal TargetSelectionEffects =
         (destroyFilter: FieldTargetFilter option)
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (state: GameState)
+        (state: Board.BoardState)
         : Result<ActionResolution, GameError> =
         selectOneMatching
             selectFilter
@@ -130,7 +130,7 @@ module internal TargetSelectionEffects =
     let returnOneMatching
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
-        (state: GameState)
+        (state: Board.BoardState)
         : Result<ActionResolution, GameError> =
         selectOneMatching
             selectFilter
@@ -146,12 +146,12 @@ module internal TargetSelectionEffects =
     let drawForController
         (count: int)
         (sourceCardId: CardId)
-        (_state: GameState)
+        (_state: Board.BoardState)
         : Result<ActionResolution, GameError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
-                match GameQueries.findCardLocationFromGameState resolveState sourceCardId with
-                | OnField (controller, _)
-                | InGraveyard controller -> [ Drawn (controller, count) ]
+                match BoardQueries.findCardLocation resolveState sourceCardId with
+                | Some (BoardQueries.OnField (controller, _))
+                | Some (BoardQueries.InGraveyard controller) -> [ Drawn (controller, count) ]
                 | _ -> [])
         )

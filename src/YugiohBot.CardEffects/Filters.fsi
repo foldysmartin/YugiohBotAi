@@ -59,16 +59,16 @@ module Filters =
     val hasName: string -> Filter
 
     /// <summary>
-    /// Returns monsters in the <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/>'s monster zones.
+    /// Returns monsters in the <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>'s monster zones.
     /// </summary>
-    /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing the active player's field monsters.</returns>
+    /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing the turn player's field monsters.</returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
     val controlledByActivePlayer: Filter
 
     /// <summary>
-    /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/>'s monster zones.
+    /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>'s monster zones.
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets.
@@ -77,8 +77,8 @@ module Filters =
     /// <remarks>Delegates to internal filter implementation.</remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val opponentMonster: FieldTargetFilter
 
     /// <summary>
@@ -92,7 +92,7 @@ module Filters =
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.opponentMonster"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.self"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val monster: FieldTargetFilter
 
     /// <summary>
@@ -106,7 +106,7 @@ module Filters =
     /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.monster"/>
     /// <seealso cref="P:YugiohBot.CardEffects.Filters.Field.faceUp"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val self: FieldTargetFilter
 
     /// <summary>Field-target filter atoms and combinators for spell/trap and position matching.</summary>
@@ -210,7 +210,7 @@ module Filters =
     /// (owner of the spell/trap or field zone containing the equip). Missing <c>ActivatedOnTurn</c> never matches.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.EquipFilter"/>
-    /// <seealso cref="T:YugiohBot.Duel.FieldSpellTrap"/>
+    /// <seealso cref="T:YugiohBot.Board.Board.FieldSpellTrap"/>
     val turnsSinceActivatedAtLeast: int -> EquipFilter
 
     /// <summary>Equip-filter combinators (intersection/union by card id).</summary>

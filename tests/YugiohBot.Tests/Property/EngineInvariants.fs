@@ -10,6 +10,10 @@ open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
 
+type private FieldMonster = Board.FieldMonster
+type private FieldSpellTrap = Board.FieldSpellTrap
+type private PlayerZones = Board.PlayerZones
+
 module private Helpers =
 
     let positiveSeed (seed: int) = abs seed
@@ -39,7 +43,7 @@ module private Helpers =
         + (if zones.FieldZone.IsSome then 1 else 0)
 
     let cardCounts (state: DuelState) : Map<PlayerId, int> =
-        state.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
+        state.Board.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
 
     let pickFirstListedAction (state: DuelState) : GameAction option =
         let listed = Duel.actions state
@@ -88,7 +92,7 @@ module private Helpers =
         let card = create "PropertyMonster" attack defense 4 Warrior Earth |> build
 
         {
-            Card = card
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = 1
             PositionChangedOnTurn = None
@@ -102,18 +106,61 @@ module private Helpers =
             | CardDefinition.Spell spell when spell.Key = "Forest" -> true
             | _ -> false)
 
+    let mutable private cardBag: Map<CardId, Card> = Map.empty
+
+    let rememberCard (card: Card) =
+        cardBag <- cardBag |> Map.add card.Data.id card
+
     let instantiateForest (displayName: string) : Card =
         let card = Cards.instantiate forestDefinition
 
-        match card.info with
-        | CardInfo.Spell (_, spellType) -> { card with info = CardInfo.Spell (displayName, spellType) }
-        | _ -> card
+        let updated =
+            match card.Data.info with
+            | CardInfo.Spell (_, spellType) ->
+                { card with Data = { card.Data with info = CardInfo.Spell (displayName, spellType) } }
+            | _ -> card
 
-    let private cardsInPlayerZones (zones: PlayerZones) : Card list =
-        let monsters = zones.MonsterZones |> List.choose id |> List.map (fun monster -> monster.Card)
-        let spellTraps = zones.SpellTrapZones |> List.choose id |> List.map (fun spellTrap -> spellTrap.Card)
-        let field = zones.FieldZone |> Option.toList |> List.map (fun fieldSpellTrap -> fieldSpellTrap.Card)
-        zones.Deck @ zones.Hand @ zones.Graveyard @ monsters @ spellTraps @ field
+        rememberCard updated
+        updated
+
+    let private cardDataById (zones: Map<PlayerId, PlayerZones>) (visibility: Board.AdditionalVisibility list) : Map<CardId, CardData> =
+        let addData map (data: CardData) = Map.add data.id data map
+
+        let fromZones =
+            zones
+            |> Map.toList
+            |> List.fold
+                (fun map (_, playerZones) ->
+                    let map = playerZones.Deck |> List.fold addData map
+                    let map = playerZones.Hand |> List.fold addData map
+                    let map = playerZones.Graveyard |> List.fold addData map
+
+                    let map =
+                        playerZones.MonsterZones
+                        |> List.choose id
+                        |> List.fold (fun m monster -> addData m monster.Card) map
+
+                    let map =
+                        playerZones.SpellTrapZones
+                        |> List.choose id
+                        |> List.fold (fun m spellTrap -> addData m spellTrap.Card) map
+
+                    match playerZones.FieldZone with
+                    | Some fieldSpell -> addData map fieldSpell.Card
+                    | None -> map)
+                Map.empty
+
+        visibility |> List.fold (fun map entry -> addData map entry.card) fromZones
+
+    let private cardsFromExistingEffects (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : Card list =
+        let dataById = cardDataById zones state.Board.AdditionalVisibility
+
+        state.Effects
+        |> Map.toList
+        |> List.choose (fun (cardId, effects) ->
+            match Map.tryFind cardId dataById with
+            | Some data -> Some { Data = data; Effects = effects }
+            | None -> None)
 
     let private rebindZones (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : DuelState =
         let board =
@@ -121,50 +168,60 @@ module private Helpers =
                 state.Board.PlayerTurn
                 state.Board.TurnNumber
                 state.Board.Phase
-                (CardDataProjection.ofZones zones)
+                zones
                 state.Board.LifePoints
             |> fun created ->
                 {
                     created with
                         GameOver = state.Board.GameOver
                         Chain = state.Board.Chain
-                        AdditionalVisibility =
-                            state.AdditionalVisibility
-                            |> List.map CardDataProjection.ofAdditionalVisibility
+                        AdditionalVisibility = state.Board.AdditionalVisibility
                 }
 
-        let skeleton = { state with Board = board; Zones = zones }
-        let player1Cards = zones.[Player1] |> cardsInPlayerZones
-        let player2Cards = zones.[Player2] |> cardsInPlayerZones
+        let skeleton =
+            {
+                Board = board
+                EventHistory = state.EventHistory
+                AnsweringPlayer = state.AnsweringPlayer
+                PendingResolution = state.PendingResolution
+                Chain = state.Chain
+                Effects = Map.empty
+            }
 
-        match Duel.createOnGoingGame (System.Random(0)) player1Cards player2Cards skeleton with
+        let allCards =
+            cardsFromExistingEffects state zones
+            |> List.fold (fun map card -> Map.add card.Data.id card map) cardBag
+            |> Map.toList
+            |> List.map snd
+
+        match Duel.createOnGoingGame (System.Random(0)) allCards [] skeleton with
         | Ok rebound -> rebound
         | Error error -> failwith $"createOnGoingGame invariant fixture rebind failed: {error}"
 
     let setForestInFieldZone (state: DuelState) (displayName: string) (position: SpellTrapPosition) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
-        let zones = state.Zones.[player]
+        let zones = state.Board.Zones.[player]
 
-        let fieldSpellTrap = {
-            Card = spell
+        let fieldSpellTrap: FieldSpellTrap = {
+            Card = spell.Data
             Position = position
             SetOnTurn = Some state.Board.TurnNumber
             EquippedTo = None
             ActivatedOnTurn = None
         }
 
-        state.Zones
+        state.Board.Zones
         |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
         |> rebindZones state
 
     let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
-        let zones = state.Zones.[player]
+        let zones = state.Board.Zones.[player]
 
-        state.Zones
-        |> Map.add player { zones with Hand = spell :: zones.Hand }
+        state.Board.Zones
+        |> Map.add player { zones with Hand = spell.Data :: zones.Hand }
         |> rebindZones state
 
 [<Property(MaxTest = 100)>]
@@ -175,14 +232,14 @@ let ``Destroyed removes exactly one field occupant`` (seed: int) =
         Helpers.addForestToHand withField "NewField"
 
     let player = Duel.answeringPlayer state
-    let zones = state.Zones.[player]
+    let zones = state.Board.Zones.[player]
     let oldCardId = zones.FieldZone.Value.Card.id
     let beforeCount = Helpers.zoneCardCount zones
-    let newCardId = state.Zones.[player].Hand |> List.head |> fun card -> card.id
+    let newCardId = state.Board.Zones.[player].Hand |> List.head |> fun card -> card.id
 
     let afterState = Helpers.applyListedAction state (GameAction.Set newCardId)
 
-    let afterZones = afterState.Zones.[player]
+    let afterZones = afterState.Board.Zones.[player]
     let afterCount = Helpers.zoneCardCount afterZones
 
     Assert.Equal(beforeCount, afterCount)
@@ -251,6 +308,6 @@ let ``monsterStats never returns negative values`` (attack, defense, attackModif
             defense
             (Helpers.modificationsFromShorthand attackModifier defenseModifier)
 
-    let effectiveAttack, effectiveDefense = GameQueries.monsterStats monster
+    let effectiveAttack, effectiveDefense = BoardQueries.monsterStats monster
 
     effectiveAttack >= 0 && effectiveDefense >= 0

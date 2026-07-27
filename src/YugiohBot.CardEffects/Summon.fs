@@ -11,25 +11,20 @@ module internal Summon =
         | 5 | 6 -> 1
         | _ -> 2
 
-    let private getActiveZones (state: GameState) =
-        GameQueries.answeringPlayerZonesFromGameState state
+    let private getActiveZones (state: Board.BoardState) =
+        BoardQueries.answeringPlayerZones state.PlayerTurn state
 
-    let private eligibleTributeTargets (state: GameState) : CardId list =
-        getActiveZones state
-        |> GameQueries.monstersInZone
-        |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
-
-    let private zoneIndicesFreedByTributes (zones: PlayerZones) (tributedCardIds: CardId list) : int list =
-        GameQueries.monstersInZone zones
+    let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
+        BoardQueries.monstersInZone zones
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if List.contains fieldMonster.Card.id tributedCardIds then
                 Some zoneIndex
             else
                 None)
 
-    let private eligibleDestinationZones (state: GameState) (tributedSoFar: CardId list) : int list =
+    let private eligibleDestinationZones (state: Board.BoardState) (tributedSoFar: CardId list) : int list =
         let zones = getActiveZones state
-        let emptyZones = GameQueries.emptyMonsterZoneIndices zones
+        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
         let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
         List.distinct (emptyZones @ freedZones)
 
@@ -43,12 +38,12 @@ module internal Summon =
             withItem @ withoutItem
         | _ -> []
 
-    let private canReachResolved (state: GameState) (card: Card) : bool =
-        match card.info with
+    let private canReachResolved (state: Board.BoardState) (card: Card) : bool =
+        match card.Data.info with
         | CardInfo.Monster (_, _, _, level, _, _) ->
             let tributeCount = tributeCountForLevel level
             let zones = getActiveZones state
-            let fieldMonsters = GameQueries.monstersInZone zones
+            let fieldMonsters = BoardQueries.monstersInZone zones
 
             if fieldMonsters.Length < tributeCount then
                 false
@@ -68,18 +63,18 @@ module internal Summon =
                     eligibleDestinationZones state pair |> List.isEmpty |> not)
         | _ -> false
 
-    let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
-        match card.info, GameQueries.findCardLocationFromGameState state card.id with
-        | CardInfo.Monster _, InHand player when player = state.AnsweringPlayer -> true
+    let private isEligibleHandMonster (state: Board.BoardState) (card: Card) : bool =
+        match card.Data.info, BoardQueries.findCardLocation state card.Data.id with
+        | CardInfo.Monster _, Some (BoardQueries.InHand player) when player = state.PlayerTurn -> true
         | _ -> false
 
-    let private canDeclare (state: GameState) (card: Card) : bool =
-        GameQueries.canNormalSummonOrSetFromGameState state
+    let private canDeclare (state: Board.BoardState) (card: Card) : bool =
+        BoardQueries.canNormalSummonOrSet state.PlayerTurn state
         && isEligibleHandMonster state card
         && canReachResolved state card
 
-    let canNormalSummon (state: GameState) (card: Card) : bool =
+    let canNormalSummon (state: Board.BoardState) (card: Card) : bool =
         canDeclare state card
 
-    let canNormalSet (state: GameState) (card: Card) : bool =
+    let canNormalSet (state: Board.BoardState) (card: Card) : bool =
         canDeclare state card

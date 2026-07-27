@@ -9,6 +9,5 @@ type DuelState = {
     AnsweringPlayer: PlayerId
     PendingResolution: PendingResolution option
     Chain: Chain
-    Zones: Map<PlayerId, PlayerZones>
-    AdditionalVisibility: AdditionalVisibility list
+    Effects: Map<CardId, CardEffects>
 }

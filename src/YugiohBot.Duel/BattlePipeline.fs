@@ -11,7 +11,7 @@ module internal BattlePipeline =
         CheckLifePointGameOver: GameState -> GameState
     }
 
-    let private opponentOf = GameQueriesImpl.opponent
+    let private opponentOf = DuelStateAccess.opponent
 
     let private attackContext attackerId target = {
         attackerId = attackerId
@@ -21,18 +21,18 @@ module internal BattlePipeline =
     let private withDamagePhase hooks state attackerId target timing =
         hooks.FoldEvents state [ PhaseChanged (BattlePhase (Damage (attackContext attackerId target, timing))) ]
 
-    let findDefender (state: GameState) (defenderCardId: CardId) : Result<FieldMonster, GameError> =
+    let findDefender (state: GameState) (defenderCardId: CardId) : Result<Board.FieldMonster, GameError> =
         let playerTurn = state.PlayerTurn
         let defenderPlayer = opponentOf playerTurn
 
-        match GameQueriesImpl.findCardLocationFromGameState state defenderCardId with
-        | OnField (player, FieldZone.MonsterZone _) when player = playerTurn ->
+        match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) defenderCardId with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = playerTurn ->
             Error (CannotAttackOwnMonster defenderCardId)
-        | OnField (player, FieldZone.MonsterZone zoneIndex) when player = defenderPlayer ->
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = defenderPlayer ->
             match state.Zones.[player].MonsterZones.[zoneIndex] with
             | Some defender -> Ok defender
             | None -> Error (DefenderNotFound defenderCardId)
-        | OnField (_, FieldZone.MonsterZone _) -> Error (DefenderNotFound defenderCardId)
+        | Some (BoardQueries.OnField (_, FieldZone.MonsterZone _)) -> Error (DefenderNotFound defenderCardId)
         | _ -> Error (DefenderNotFound defenderCardId)
 
     let private damageCalculationEvents
@@ -43,10 +43,10 @@ module internal BattlePipeline =
         let activePlayer = state.PlayerTurn
         let defenderPlayer = opponentOf activePlayer
 
-        match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state attackerId with
+        match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) attackerId with
         | None -> []
         | Some (_, _, attacker) ->
-            let atkA, _ = GameQueriesImpl.monsterStats attacker
+            let atkA, _ = BoardQueries.monsterStats attacker
 
             match target with
             | Direct ->
@@ -57,7 +57,7 @@ module internal BattlePipeline =
                 | Ok defender ->
                     match defender.Position with
                     | FaceUpAttack ->
-                        let atkD, _ = GameQueriesImpl.monsterStats defender
+                        let atkD, _ = BoardQueries.monsterStats defender
 
                         if atkA > atkD then
                             [ LifePointsLost (defenderPlayer, atkA - atkD) ]
@@ -66,7 +66,7 @@ module internal BattlePipeline =
                         else
                             []
                     | FaceUpDefense | FaceDownDefense ->
-                        let _, defD = GameQueriesImpl.monsterStats defender
+                        let _, defD = BoardQueries.monsterStats defender
 
                         if atkA > defD then
                             []
@@ -86,14 +86,14 @@ module internal BattlePipeline =
             | Ok defender ->
                 let defenderId = defender.Card.id
 
-                match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state attackerId with
+                match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) attackerId with
                 | None -> [||]
                 | Some (_, _, attacker) ->
-                    let atkA, _ = GameQueriesImpl.monsterStats attacker
+                    let atkA, _ = BoardQueries.monsterStats attacker
 
                     match defender.Position with
                     | FaceUpAttack ->
-                        let atkD, _ = GameQueriesImpl.monsterStats defender
+                        let atkD, _ = BoardQueries.monsterStats defender
 
                         if atkA > atkD then
                             [| defenderId |]
@@ -102,7 +102,7 @@ module internal BattlePipeline =
                         else
                             [| defenderId; attackerId |]
                     | FaceUpDefense | FaceDownDefense ->
-                        let _, defD = GameQueriesImpl.monsterStats defender
+                        let _, defD = BoardQueries.monsterStats defender
 
                         if atkA > defD then
                             [| defenderId |]

@@ -3,6 +3,7 @@ namespace YugiohBot.Duel
 module internal Game =
 
     open YugiohBot.Board
+    open Board
 
     open YugiohBot.Duel
     open YugiohBot.Shuffle
@@ -16,7 +17,7 @@ module internal Game =
     let private initialLifePoints =
         Map.ofList [ Player1, startingLifePoints; Player2, startingLifePoints ]
 
-    let private opponentOf = GameQueriesImpl.opponent
+    let private opponentOf = DuelStateAccess.opponent
 
     type private AfterIdle =
         | RemainIdle
@@ -40,19 +41,22 @@ module internal Game =
         zoneIndex >= 0 && zoneIndex < monsterZoneCount
 
     let private getPlayerTurnZones (state: DuelState) =
-        GameQueriesImpl.playerTurnZones state
+        BoardQueries.playerTurnZones state.Board
 
     let private findCardOnField (state: DuelState) (cardId: CardId) : Card option =
         let zones = DuelStateAccess.zones state
 
-        match GameQueriesImpl.findCardLocation state cardId with
-        | OnField (player, FieldZone.MonsterZone zoneIndex) ->
-            zones.[player].MonsterZones.[zoneIndex] |> Option.map (fun monster -> monster.Card)
-        | OnField (player, FieldZone.SpellTrapZone zoneIndex) ->
-            zones.[player].SpellTrapZones.[zoneIndex] |> Option.map (fun spellTrap -> spellTrap.Card)
-        | OnField (player, FieldSpellZone) ->
-            zones.[player].FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card)
-        | _ -> None
+        let dataOpt =
+            match BoardQueries.findCardLocation state.Board cardId with
+            | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
+                zones.[player].MonsterZones.[zoneIndex] |> Option.map (fun monster -> monster.Card)
+            | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
+                zones.[player].SpellTrapZones.[zoneIndex] |> Option.map (fun spellTrap -> spellTrap.Card)
+            | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
+                zones.[player].FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card)
+            | _ -> None
+
+        dataOpt |> Option.bind (DuelStateAccess.tryGetCard state)
 
     let private opponentHasMonsters (state: DuelState) =
         let opponent = opponentOf (DuelStateAccess.playerTurn state)
@@ -73,12 +77,15 @@ module internal Game =
         zoneIndex >= 0 && zoneIndex < spellTrapZoneCount
 
     let private emptySpellTrapZoneIndices (zones: PlayerZones) =
-        GameQueriesImpl.emptySpellTrapZoneIndices zones
+        BoardQueries.emptySpellTrapZoneIndices zones
 
     let private spellTypeOf (card: Card) =
-        match card.info with
+        match card.Data.info with
         | CardInfo.Spell (_, spellType) -> Some spellType
         | _ -> None
+
+    let private boardOf (state: DuelState) =
+        DuelStateAccess.board state
 
     let isControlEvent = function
         | PhaseChanged _ | GameOver _ -> true
@@ -165,18 +172,18 @@ module internal Game =
         let zones = DuelStateAccess.zones state
 
         if player <> DuelStateAccess.answeringPlayer state then
-            Error (CardNotOnField card.id)
+            Error (CardNotOnField card.Data.id)
         else
             match zone with
             | FieldZone.SpellTrapZone zoneIndex ->
                 match zones.[player].SpellTrapZones.[zoneIndex] with
-                | None -> Error (CardNotOnField card.id)
-                | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.id)
-                | Some { Position = FaceDown } -> Ok [ Activated card.id ]
+                | None -> Error (CardNotOnField card.Data.id)
+                | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.Data.id)
+                | Some { Position = FaceDown } -> Ok [ Activated card.Data.id ]
             | FieldSpellZone ->
                 match zones.[player].FieldZone with
-                | None -> Error (CardNotOnField card.id)
-                | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.id)
+                | None -> Error (CardNotOnField card.Data.id)
+                | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.Data.id)
                 | Some { Position = FaceDown } ->
                     let opponent = opponentOf player
 
@@ -185,60 +192,69 @@ module internal Game =
                         | Some { Position = FaceUp; Card = oppCard } -> [ Destroyed oppCard.id ]
                         | _ -> []
 
-                    Ok (destroyEvents @ [ Activated card.id ])
-            | FieldZone.MonsterZone _ -> Error (CardNotOnField card.id)
+                    Ok (destroyEvents @ [ Activated card.Data.id ])
+            | FieldZone.MonsterZone _ -> Error (CardNotOnField card.Data.id)
+
+    let private tryEffects (state: DuelState) (data: CardData) : CardEffects option =
+        Map.tryFind data.id (DuelStateAccess.effects state)
 
     let private aggregateMainPhaseActions (state: DuelState) : GameAction list =
         let zones = getPlayerTurnZones state
-        let gs = DuelStateAccess.toGameState state
+        let board = boardOf state
 
         let fromHand =
             zones.Hand
-            |> List.collect (fun card ->
-                [
-                    if card.canNormalSummon gs then NormalSummon card.id
-                    if card.canSet gs then GameAction.Set card.id
-                    if card.canActivate gs then Activate card.id
-                    if card.canSpecialSummon gs then SpecialSummon card.id
-                ])
+            |> List.collect (fun data ->
+                match tryEffects state data with
+                | None -> []
+                | Some effects ->
+                    [
+                        if effects.canNormalSummon board then NormalSummon data.id
+                        if effects.canSet board then GameAction.Set data.id
+                        if effects.canActivate board then Activate data.id
+                        if effects.canSpecialSummon board then SpecialSummon data.id
+                    ])
 
         let fromSpellTrapField =
             zones.SpellTrapZones
             |> List.choose id
             |> List.collect (fun spellTrap ->
-                let card = spellTrap.Card
+                let data = spellTrap.Card
 
-                [
-                    if spellTrap.Position = FaceDown && card.canActivate gs then Activate card.id
-                ])
+                match tryEffects state data with
+                | Some effects when spellTrap.Position = FaceDown && effects.canActivate board ->
+                    [ Activate data.id ]
+                | _ -> [])
 
         let fromFieldZone =
             zones.FieldZone
             |> Option.toList
             |> List.collect (fun fieldSpell ->
-                let card = fieldSpell.Card
+                let data = fieldSpell.Card
 
-                [
-                    if fieldSpell.Position = FaceDown && card.canActivate gs then Activate card.id
-                ])
+                match tryEffects state data with
+                | Some effects when fieldSpell.Position = FaceDown && effects.canActivate board ->
+                    [ Activate data.id ]
+                | _ -> [])
 
         let fromField =
             zones.MonsterZones
             |> List.choose id
             |> List.collect (fun fieldMonster ->
-                let card = fieldMonster.Card
+                let cardId = fieldMonster.Card.id
+                let gs = DuelStateAccess.toGameState state
 
                 [
-                    if PositionEligibility.canFlipSummon gs card.id then FlipSummon card.id
-                    if PositionEligibility.canChangePosition gs card.id then ChangePosition card.id
+                    if PositionEligibility.canFlipSummon gs cardId then FlipSummon cardId
+                    if PositionEligibility.canChangePosition gs cardId then ChangePosition cardId
                 ])
 
         fromHand @ fromField @ fromSpellTrapField @ fromFieldZone
 
     let private enumerateAttackTargets (state: DuelState) (card: Card) : GameAction list =
-        let gs = DuelStateAccess.toGameState state
+        let board = boardOf state
 
-        if not (card.canAttack gs) then
+        if not (card.Effects.canAttack board) then
             []
         else
             let opponent = opponentOf (DuelStateAccess.playerTurn state)
@@ -252,11 +268,11 @@ module internal Game =
             let monsterTargets =
                 opponentMonsters
                 |> List.map (fun defenderCardId ->
-                    Attack (card.id, AttackTarget.Monster defenderCardId))
+                    Attack (card.Data.id, AttackTarget.Monster defenderCardId))
 
             let directTarget =
                 if List.isEmpty opponentMonsters then
-                    [ Attack (card.id, Direct) ]
+                    [ Attack (card.Data.id, Direct) ]
                 else
                     []
 
@@ -268,7 +284,9 @@ module internal Game =
         zones.MonsterZones
         |> List.choose id
         |> List.collect (fun fieldMonster ->
-            enumerateAttackTargets state fieldMonster.Card)
+            match DuelStateAccess.tryGetCard state fieldMonster.Card with
+            | Some card -> enumerateAttackTargets state card
+            | None -> [])
 
     let private battleHooks: BattlePipeline.Hooks = {
         FoldEvents = eventResolver.FoldEvents
@@ -335,7 +353,7 @@ module internal Game =
                     | stateAfter when (DuelStateAccess.pendingResolution stateAfter).IsSome -> stateAfter
                     | stateAfter -> stateAfter
                 else
-                    let events = resolve (DuelStateAccess.toGameState stateAfterContinue)
+                    let events = resolve (boardOf stateAfterContinue)
 
                     match foldEvents stateAfterContinue events |> tryResumeBattleDamage with
                     | stateAfterEvents when (DuelStateAccess.pendingResolution stateAfterEvents).IsSome -> stateAfterEvents
@@ -357,11 +375,12 @@ module internal Game =
         (target: AttackTarget)
         : Result<DuelState, GameError> =
         let gs = DuelStateAccess.toGameState state
+        let board = boardOf state
 
         if DuelStateAccess.phase state <> BattlePhase BattleStep.Battle then
             Error (ActionNotAvailable (Attack (attackerCardId, target)))
         else
-            match GameQueriesImpl.findFieldMonsterByCardId state attackerCardId with
+            match BoardQueries.findFieldMonsterByCardId state.Board attackerCardId with
             | None -> Error (CardNotOnField attackerCardId)
             | Some (player, _, attacker) when player <> DuelStateAccess.playerTurn state ->
                 Error (CardNotOnField attackerCardId)
@@ -370,24 +389,25 @@ module internal Game =
                     Error (AttackerNotInAttackPosition attackerCardId)
                 elif attacker.AttackedOnTurn = Some (DuelStateAccess.turnNumber state) then
                     Error (MonsterAlreadyAttacked attackerCardId)
-                elif not (attacker.Card.canAttack gs) then
-                    Error (ActionNotAvailable (Attack (attackerCardId, target)))
                 else
-                    match target with
-                    | Direct when opponentHasMonsters state -> Error DirectAttackNotAllowed
-                    | AttackTarget.Monster defenderCardId ->
-                        match findDefender gs defenderCardId with
-                        | Error e -> Error e
-                        | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
-                    | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
+                    let canAttack =
+                        match Map.tryFind attacker.Card.id gs.Effects with
+                        | Some effects -> effects.canAttack board
+                        | None -> false
+
+                    if not canAttack then
+                        Error (ActionNotAvailable (Attack (attackerCardId, target)))
+                    else
+                        match target with
+                        | Direct when opponentHasMonsters state -> Error DirectAttackNotAllowed
+                        | AttackTarget.Monster defenderCardId ->
+                            match findDefender gs defenderCardId with
+                            | Error e -> Error e
+                            | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
+                        | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
 
     let private bindCardPool (cards: Card list) : Map<CardId, Card> =
-        cards |> List.fold (fun pool card -> Map.add card.id card pool) Map.empty
-
-    let private requireBoundCard (cardPool: Map<CardId, Card>) (cardData: CardData) : Result<Card, SetupError> =
-        match Map.tryFind cardData.id cardPool with
-        | Some card -> Ok card
-        | None -> Error (MissingCardEffects cardData.id)
+        cards |> List.fold (fun pool card -> Map.add card.Data.id card pool) Map.empty
 
     let private traverseResultList (items: Result<'value, SetupError> list) : Result<'value list, SetupError> =
         items
@@ -400,91 +420,23 @@ module internal Game =
             (Ok [])
         |> Result.map List.rev
 
-    let private rebindFieldMonster
-        (cardPool: Map<CardId, Card>)
-        (fieldMonster: Board.FieldMonster)
-        : Result<FieldMonster, SetupError> =
-        requireBoundCard cardPool fieldMonster.Card
-        |> Result.map (fun card ->
-            {
-                Card = card
-                Position = fieldMonster.Position
-                SummonedOnTurn = fieldMonster.SummonedOnTurn
-                PositionChangedOnTurn = fieldMonster.PositionChangedOnTurn
-                AttackedOnTurn = fieldMonster.AttackedOnTurn
-                Modifications = fieldMonster.Modifications
-            })
+    let private collectBoardCardIds (state: DuelState) : CardId list =
+        let fromZones =
+            DuelStateAccess.zones state
+            |> Map.toList
+            |> List.collect (fun (_, zones) ->
+                (zones.Deck |> List.map (fun card -> card.id))
+                @ (zones.Hand |> List.map (fun card -> card.id))
+                @ (zones.Graveyard |> List.map (fun card -> card.id))
+                @ (zones.MonsterZones |> List.choose (Option.map (fun monster -> monster.Card.id)))
+                @ (zones.SpellTrapZones |> List.choose (Option.map (fun spellTrap -> spellTrap.Card.id)))
+                @ (zones.FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card.id) |> Option.toList))
 
-    let private rebindFieldSpellTrap
-        (cardPool: Map<CardId, Card>)
-        (fieldSpellTrap: Board.FieldSpellTrap)
-        : Result<FieldSpellTrap, SetupError> =
-        requireBoundCard cardPool fieldSpellTrap.Card
-        |> Result.map (fun card ->
-            {
-                Card = card
-                Position = fieldSpellTrap.Position
-                SetOnTurn = fieldSpellTrap.SetOnTurn
-                EquippedTo = fieldSpellTrap.EquippedTo
-                ActivatedOnTurn = fieldSpellTrap.ActivatedOnTurn
-            })
+        let fromVisibility =
+            DuelStateAccess.additionalVisibility state
+            |> List.map (fun visibility -> visibility.card.id)
 
-    let private rebindPlayerZones
-        (cardPool: Map<CardId, Card>)
-        (zones: Board.PlayerZones)
-        : Result<PlayerZones, SetupError> =
-        let deck = zones.Deck |> List.map (requireBoundCard cardPool) |> traverseResultList
-        let hand = zones.Hand |> List.map (requireBoundCard cardPool) |> traverseResultList
-        let graveyard = zones.Graveyard |> List.map (requireBoundCard cardPool) |> traverseResultList
-
-        let monsterZones =
-            zones.MonsterZones
-            |> List.map (function
-                | Some monster -> rebindFieldMonster cardPool monster |> Result.map Some
-                | None -> Ok None)
-            |> traverseResultList
-
-        let spellTrapZones =
-            zones.SpellTrapZones
-            |> List.map (function
-                | Some spellTrap -> rebindFieldSpellTrap cardPool spellTrap |> Result.map Some
-                | None -> Ok None)
-            |> traverseResultList
-
-        let fieldZone =
-            match zones.FieldZone with
-            | Some fieldSpell -> rebindFieldSpellTrap cardPool fieldSpell |> Result.map Some
-            | None -> Ok None
-
-        match deck, hand, graveyard, monsterZones, spellTrapZones, fieldZone with
-        | Ok reboundDeck, Ok reboundHand, Ok reboundGraveyard, Ok reboundMonsters, Ok reboundSpellTraps, Ok reboundFieldZone ->
-            Ok
-                {
-                    Deck = reboundDeck
-                    Hand = reboundHand
-                    MonsterZones = reboundMonsters
-                    SpellTrapZones = reboundSpellTraps
-                    FieldZone = reboundFieldZone
-                    Graveyard = reboundGraveyard
-                    NormalSummonOnTurn = zones.NormalSummonOnTurn
-                }
-        | Error error, _, _, _, _, _
-        | _, Error error, _, _, _, _
-        | _, _, Error error, _, _, _
-        | _, _, _, Error error, _, _
-        | _, _, _, _, Error error, _
-        | _, _, _, _, _, Error error -> Error error
-
-    let private rebindAdditionalVisibility
-        (cardPool: Map<CardId, Card>)
-        (visibility: Board.AdditionalVisibility)
-        : Result<AdditionalVisibility, SetupError> =
-        requireBoundCard cardPool visibility.card
-        |> Result.map (fun card ->
-            {
-                card = card
-                scope = visibility.scope
-            })
+        fromZones @ fromVisibility |> List.distinct
 
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<DuelState, SetupError> =
         let validateDeck playerId deck =
@@ -500,29 +452,33 @@ module internal Game =
             match validateDeck Player2 player2Deck with
             | Error e -> Error e
             | Ok _ ->
-                let p1Shuffled = Shuffle.shuffle rng (player1Deck |> List.map id)
-                let p2Shuffled = Shuffle.shuffle rng (player2Deck |> List.map id)
+                let p1Shuffled = Shuffle.shuffle rng player1Deck
+                let p2Shuffled = Shuffle.shuffle rng player2Deck
                 let p1Hand, p1Rest = List.splitAt openingHandSize p1Shuffled
                 let p2Hand, p2Rest = List.splitAt openingHandSize p2Shuffled
 
                 let zones =
                     Map.ofList [
                         Player1,
-                            { Deck = p1Rest
-                              Hand = p1Hand
-                              MonsterZones = emptyMonsterZones
-                              SpellTrapZones = emptySpellTrapZones
-                              FieldZone = None
-                              Graveyard = []
-                              NormalSummonOnTurn = None }
+                            {
+                                Deck = CardDataProjection.ofCardList p1Rest
+                                Hand = CardDataProjection.ofCardList p1Hand
+                                MonsterZones = emptyMonsterZones
+                                SpellTrapZones = emptySpellTrapZones
+                                FieldZone = None
+                                Graveyard = []
+                                NormalSummonOnTurn = None
+                            }
                         Player2,
-                            { Deck = p2Rest
-                              Hand = p2Hand
-                              MonsterZones = emptyMonsterZones
-                              SpellTrapZones = emptySpellTrapZones
-                              FieldZone = None
-                              Graveyard = []
-                              NormalSummonOnTurn = None }
+                            {
+                                Deck = CardDataProjection.ofCardList p2Rest
+                                Hand = CardDataProjection.ofCardList p2Hand
+                                MonsterZones = emptyMonsterZones
+                                SpellTrapZones = emptySpellTrapZones
+                                FieldZone = None
+                                Graveyard = []
+                                NormalSummonOnTurn = None
+                            }
                     ]
 
                 let board =
@@ -530,10 +486,11 @@ module internal Game =
                         firstPlayer
                         1
                         DrawPhase
-                        (CardDataProjection.ofZones zones)
+                        zones
                         initialLifePoints
 
-                let initialState = DuelStateAccess.createInitial board zones firstPlayer []
+                let effects = CardDataProjection.effectsMap (p1Shuffled @ p2Shuffled)
+                let initialState = DuelStateAccess.createInitial board effects firstPlayer []
 
                 Ok (advanceToMainPhase1 initialState)
 
@@ -547,33 +504,21 @@ module internal Game =
             bindCardPool player1Cards
             |> Map.fold (fun pool cardId card -> Map.add cardId card pool) (bindCardPool player2Cards)
 
-        let reboundZones =
-            state.Board.Zones
-            |> Map.toList
-            |> List.map (fun (player, zones) ->
-                rebindPlayerZones cardPool zones
-                |> Result.map (fun reboundPlayerZones -> player, reboundPlayerZones))
+        let reboundEffects =
+            collectBoardCardIds state
+            |> List.map (fun cardId ->
+                match Map.tryFind cardId cardPool with
+                | Some card -> Ok (cardId, card.Effects)
+                | None -> Error (MissingCardEffects cardId))
             |> traverseResultList
             |> Result.map Map.ofList
 
-        let reboundVisibility =
-            state.Board.AdditionalVisibility
-            |> List.map (rebindAdditionalVisibility cardPool)
-            |> traverseResultList
-
-        match reboundZones, reboundVisibility with
-        | Ok zones, Ok additionalVisibility ->
-            Ok
-                {
-                    state with
-                        Zones = zones
-                        AdditionalVisibility = additionalVisibility
-                }
-        | Error error, _
-        | _, Error error -> Error error
+        match reboundEffects with
+        | Ok effects -> Ok { state with Effects = effects }
+        | Error error -> Error error
 
     let private canPerformMainPhaseAction (state: DuelState) =
-        GameQueriesImpl.isMainPhase state
+        BoardQueries.isMainPhase state.Board
 
     let private mainPhaseActions (state: DuelState) : GameAction list =
         aggregateMainPhaseActions state
@@ -614,33 +559,35 @@ module internal Game =
                 | DrawPhase | StandbyPhase | EndPhase -> []
 
     let private applyActivate (state: DuelState) (cardId: CardId) : Result<DuelState, GameError> =
-        let gs = DuelStateAccess.toGameState state
+        let board = boardOf state
         let zonesMap = DuelStateAccess.zones state
 
-        match GameQueriesImpl.findCardLocation state cardId with
-        | InHand player when player = DuelStateAccess.playerTurn state ->
+        match BoardQueries.findCardLocation state.Board cardId with
+        | Some (BoardQueries.InHand player) when player = DuelStateAccess.playerTurn state ->
             let zones = zonesMap.[player]
 
             match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
             | None -> Error (CardNotInHand cardId)
-            | Some handCard ->
-                if not (handCard.canActivate gs) then
+            | Some handCardData ->
+                let handCard = DuelStateAccess.requireCard state handCardData
+
+                if not (handCard.Effects.canActivate board) then
                     Error (CannotActivate cardId)
                 else
                     match spellTypeOf handCard with
                     | Some SpellType.Field ->
-                        resolveActivateFieldSpellFromHand state handCard.id
-                        |> handleCardApplyResult handCard.id state RemainIdle
+                        resolveActivateFieldSpellFromHand state handCard.Data.id
+                        |> handleCardApplyResult handCard.Data.id state RemainIdle
                     | Some SpellType.Normal | Some SpellType.Equip | None ->
                         let emptyZones = emptySpellTrapZoneIndices zones
 
-                        resolveActivateFromHandIntoSpellTrapZone handCard.id emptyZones
-                        |> handleCardApplyResult handCard.id state RemainIdle
-        | OnField (player, zone) ->
+                        resolveActivateFromHandIntoSpellTrapZone handCard.Data.id emptyZones
+                        |> handleCardApplyResult handCard.Data.id state RemainIdle
+        | Some (BoardQueries.OnField (player, zone)) ->
             match findCardOnField state cardId with
             | None -> Error (CardNotOnField cardId)
             | Some fieldCard ->
-                if not (fieldCard.canActivate gs) then
+                if not (fieldCard.Effects.canActivate board) then
                     Error (CannotActivate cardId)
                 else
                     match activateFromFieldEvents state fieldCard player zone with
@@ -648,10 +595,10 @@ module internal Game =
                     | Ok events ->
                         let afterReset =
                             fromGameState state (ChainController.resetPassStreak (DuelStateAccess.toGameState state))
-                        handleCardApplyResult fieldCard.id afterReset RemainIdle (
+                        handleCardApplyResult fieldCard.Data.id afterReset RemainIdle (
                             Ok (ActionResolution.Resolvable (fun _ -> events))
                         )
-        | InHand _ -> Error (CardNotOnField cardId)
+        | Some (BoardQueries.InHand _) -> Error (CardNotOnField cardId)
         | _ -> Error (CardNotOnField cardId)
 
     let apply (state: DuelState) (action: GameAction) : Result<DuelState, GameError> =
@@ -697,6 +644,7 @@ module internal Game =
                     | _ -> Error (ActionNotAvailable action)
             | None ->
                 let gs = DuelStateAccess.toGameState state
+                let board = boardOf state
 
                 match action with
                 | NormalSummon handCardId ->
@@ -707,11 +655,13 @@ module internal Game =
 
                         match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
                         | None -> Error (CardNotInHand handCardId)
-                        | Some handCard ->
+                        | Some handCardData ->
+                            let handCard = DuelStateAccess.requireCard state handCardData
+
                             match SummonPipeline.declareNormalSummon gs handCard with
                             | Error e -> Error e
                             | Ok resolution ->
-                                handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
+                                handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
                 | GameAction.Set handCardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
@@ -720,45 +670,47 @@ module internal Game =
 
                         match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
                         | None -> Error (CardNotInHand handCardId)
-                        | Some handCard ->
-                            match handCard.info with
+                        | Some handCardData ->
+                            let handCard = DuelStateAccess.requireCard state handCardData
+
+                            match handCard.Data.info with
                             | CardInfo.Monster _ ->
                                 match SummonPipeline.declareNormalSet gs handCard with
                                 | Error e -> Error e
                                 | Ok resolution ->
-                                    handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
+                                    handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
                             | CardInfo.Spell _ ->
-                                if not (handCard.canSet gs) then
+                                if not (handCard.Effects.canSet board) then
                                     Error (ActionNotAvailable action)
                                 else
                                     match spellTypeOf handCard with
                                     | None -> Error (ActionNotAvailable action)
                                     | Some SpellType.Normal | Some SpellType.Equip ->
-                                        match resolveSetNormalSpellTrap handCard.id (emptySpellTrapZoneIndices zones) with
+                                        match resolveSetNormalSpellTrap handCard.Data.id (emptySpellTrapZoneIndices zones) with
                                         | Error e -> Error e
                                         | Ok resolution ->
-                                            handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
+                                            handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
                                     | Some SpellType.Field ->
                                         let stateAfterDestroy = destroyOwnFieldZoneOccupant state
 
-                                        handleCardApplyResult handCard.id stateAfterDestroy OpenOpportunityWindow (
-                                            Ok (ActionResolution.Resolvable (fun _ -> [ FieldSpellSet (handCard.id, FaceDown) ]))
+                                        handleCardApplyResult handCard.Data.id stateAfterDestroy OpenOpportunityWindow (
+                                            Ok (ActionResolution.Resolvable (fun _ -> [ FieldSpellSet (handCard.Data.id, FaceDown) ]))
                                         )
                             | CardInfo.Trap _ ->
-                                if not (handCard.canSet gs) then
+                                if not (handCard.Effects.canSet board) then
                                     Error (ActionNotAvailable action)
                                 else
-                                    match resolveSetNormalSpellTrap handCard.id (emptySpellTrapZoneIndices zones) with
+                                    match resolveSetNormalSpellTrap handCard.Data.id (emptySpellTrapZoneIndices zones) with
                                     | Error e -> Error e
                                     | Ok resolution ->
-                                        handleCardApplyResult handCard.id state OpenOpportunityWindow (Ok resolution)
+                                        handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
                 | SelectTarget _ ->
                     Error (ActionNotAvailable action)
                 | FlipSummon cardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
                     else
-                        match GameQueriesImpl.findFieldMonsterByCardId state cardId with
+                        match BoardQueries.findFieldMonsterByCardId state.Board cardId with
                         | None -> Error (CardNotOnField cardId)
                         | Some (player, _, _) when player <> DuelStateAccess.playerTurn state ->
                             Error (CardNotOnField cardId)
@@ -769,7 +721,7 @@ module internal Game =
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
                     else
-                        match GameQueriesImpl.findFieldMonsterByCardId state cardId with
+                        match BoardQueries.findFieldMonsterByCardId state.Board cardId with
                         | None -> Error (CardNotOnField cardId)
                         | Some (player, _, _) when player <> DuelStateAccess.playerTurn state ->
                             Error (CardNotOnField cardId)
@@ -841,12 +793,14 @@ module internal Game =
 
                         match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
                         | None -> Error (CardNotInHand handCardId)
-                        | Some handCard ->
-                            if not (handCard.canSpecialSummon gs) then
+                        | Some handCardData ->
+                            let handCard = DuelStateAccess.requireCard state handCardData
+
+                            if not (handCard.Effects.canSpecialSummon board) then
                                 Error (ActionNotAvailable action)
                             else
                                 SummonPipeline.declareSpecialSummon gs handCard
-                                |> handleCardApplyResult handCard.id state RemainIdle
+                                |> handleCardApplyResult handCard.Data.id state RemainIdle
                 | SelectSummonPosition _ ->
                     Error (ActionNotAvailable action)
                 | Pass ->

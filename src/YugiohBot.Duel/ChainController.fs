@@ -8,17 +8,20 @@ open YugiohBot.Board
 /// </summary>
 module internal ChainController =
 
-    let private opponentOf = GameQueriesImpl.opponent
+    let private opponentOf = DuelStateAccess.opponent
+
+    let private boardOf (state: GameState) =
+        DuelStateAccess.boardOfGameState state
 
     let private controllerOf (state: GameState) (cardId: CardId) : PlayerId option =
-        match GameQueriesImpl.findCardLocationFromGameState state cardId with
-        | OnField (player, _) -> Some player
-        | InGraveyard player -> Some player
-        | InHand player -> Some player
-        | InDeck player -> Some player
-        | NotFound -> None
+        match BoardQueries.findCardLocation (boardOf state) cardId with
+        | Some (BoardQueries.OnField (player, _)) -> Some player
+        | Some (BoardQueries.InGraveyard player) -> Some player
+        | Some (BoardQueries.InHand player) -> Some player
+        | Some (BoardQueries.InDeck player) -> Some player
+        | None -> None
 
-    let registerActivation (state: GameState) (cardId: CardId) (resolve: GameState -> Events) : GameState =
+    let registerActivation (state: GameState) (cardId: CardId) (resolve: Board.BoardState -> Events) : GameState =
         { state with Chain = Chain.FromLinks (state.Chain.Links @ [ cardId, resolve ]) }
 
     let private dropLastLink (chain: Chain) : Chain =
@@ -64,7 +67,7 @@ module internal ChainController =
                     | Some owner -> { stateWithoutLink with AnsweringPlayer = owner }
                     | None -> stateWithoutLink
 
-                let events = resolve stateForResolve
+                let events = resolve (boardOf stateForResolve)
                 let afterEvents =
                     if List.isEmpty events then
                         stateForResolve
@@ -86,27 +89,41 @@ module internal ChainController =
 
         loop state
 
+    let private isTrap (data: CardData) =
+        match data.info with
+        | CardInfo.Trap _ -> true
+        | _ -> false
+
+    let private tryTrapActivate (state: GameState) (data: CardData) : GameAction option =
+        if not (isTrap data) then
+            None
+        else
+            match Map.tryFind data.id state.Effects with
+            | Some effects when effects.canActivate (boardOf state) -> Some (Activate data.id)
+            | _ -> None
+
+    /// <summary>
+    /// Fast-window activates only. Spells/equips activate from main-phase aggregation; traps only here.
+    /// </summary>
     let private activateActionsFor (state: GameState) (player: PlayerId) : GameAction list =
         let zones = state.Zones.[player]
 
         let fromHand =
-            zones.Hand
-            |> List.choose (fun card ->
-                if card.canActivate state then Some (Activate card.id) else None)
+            zones.Hand |> List.choose (tryTrapActivate state)
 
         let fromSpellTrap =
             zones.SpellTrapZones
             |> List.choose id
             |> List.choose (fun spellTrap ->
-                if spellTrap.Position = FaceDown && spellTrap.Card.canActivate state then
-                    Some (Activate spellTrap.Card.id)
+                if spellTrap.Position = FaceDown then
+                    tryTrapActivate state spellTrap.Card
                 else
                     None)
 
         let fromField =
             match zones.FieldZone with
-            | Some fieldSpell when fieldSpell.Position = FaceDown && fieldSpell.Card.canActivate state ->
-                [ Activate fieldSpell.Card.id ]
+            | Some fieldSpell when fieldSpell.Position = FaceDown ->
+                tryTrapActivate state fieldSpell.Card |> Option.toList
             | _ -> []
 
         fromHand @ fromSpellTrap @ fromField
@@ -174,8 +191,8 @@ module internal ChainController =
         | _ -> state
 
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
-        match GameQueriesImpl.findCardLocationFromGameState state cardId with
-        | OnField (player, FieldZone.SpellTrapZone index) ->
+        match BoardQueries.findCardLocation (boardOf state) cardId with
+        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone index)) ->
             match state.Zones.[player].SpellTrapZones.[index] with
             | Some { Position = FaceUp; Card = card } ->
                 match card.info with
@@ -183,7 +200,7 @@ module internal ChainController =
                 | CardInfo.Trap _ -> true
                 | CardInfo.Monster _ -> false
             | _ -> false
-        | OnField (player, FieldSpellZone) ->
+        | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
             match state.Zones.[player].FieldZone with
             | Some { Position = FaceUp; Card = card } ->
                 match card.info with

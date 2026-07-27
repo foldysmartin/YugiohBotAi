@@ -1,8 +1,8 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+
 module EquipSpellDemo =
 
     open DemoCommon
@@ -20,27 +20,34 @@ module EquipSpellDemo =
         let pendulumMachineOpponent = catalogCard "PendulumMachine"
         let darkElf = catalogCard "DarkElf"
         let skullServant = catalogCard "SkullServant"
+        let player1Deck = fillerDeck 35
+        let player2Deck = fillerDeck 40
+
+        let player1Hand =
+            [ machineConversionFactory
+              powerOfKaishin
+              raiseBodyHeat
+              silverBowAndArrow
+              swordOfDarkDestruction ]
 
         let player1Zones =
-            emptyPlayerZones
-                (fillerDeck 35)
-                [ machineConversionFactory
-                  powerOfKaishin
-                  raiseBodyHeat
-                  silverBowAndArrow
-                  swordOfDarkDestruction ]
+            emptyPlayerZones player1Deck player1Hand
             |> fun zones -> placeMonster zones 0 (makeFieldMonster pendulumMachineOwn FaceUpAttack 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster sevenColoredFish FaceUpAttack 0)
             |> fun zones -> placeMonster zones 2 (makeFieldMonster megazowlerOwn FaceUpAttack 0)
 
         let player2Zones =
-            emptyPlayerZones (fillerDeck 40) []
+            emptyPlayerZones player2Deck []
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster pendulumMachineOpponent FaceUpAttack 0)
             |> fun zones -> placeMonster zones 2 (makeFieldMonster darkElf FaceUpAttack 0)
             |> fun zones -> placeMonster zones 3 (makeFieldMonster skullServant FaceUpAttack 0)
 
-        freshMainPhase1State player1Zones player2Zones
+        freshMainPhase1State
+            player1Zones
+            player2Zones
+            (player1Deck @ player1Hand @ [ pendulumMachineOwn; sevenColoredFish; megazowlerOwn ])
+            (player2Deck @ [ judgeMan; pendulumMachineOpponent; darkElf; skullServant ])
 
     let private printIntro (io: ConsoleIO) =
         io.WriteLine "=== Equip spell practice ==="

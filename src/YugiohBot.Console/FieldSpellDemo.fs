@@ -1,8 +1,8 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+
 module FieldSpellDemo =
 
     open DemoCommon
@@ -15,21 +15,26 @@ module FieldSpellDemo =
         let judgeMan = catalogCard "JudgeMan"
         let killerNeedle = catalogCard "KillerNeedle"
         let skullServant = catalogCard "SkullServant"
+        let player1Deck = fillerDeck 38
+        let player2Deck = fillerDeck 40
 
+        let player1Hand = [ forest; wasteland ]
         let player1Zones =
-            emptyPlayerZones
-                (fillerDeck 38)
-                [ forest; wasteland ]
+            emptyPlayerZones player1Deck player1Hand
             |> fun zones -> placeMonster zones 0 (makeFieldMonster beaverWarrior FaceUpAttack 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster megazowlerOwn FaceUpAttack 0)
 
         let player2Zones =
-            emptyPlayerZones (fillerDeck 40) []
+            emptyPlayerZones player2Deck []
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster killerNeedle FaceUpAttack 0)
             |> fun zones -> placeMonster zones 2 (makeFieldMonster skullServant FaceUpAttack 0)
 
-        freshMainPhase1State player1Zones player2Zones
+        freshMainPhase1State
+            player1Zones
+            player2Zones
+            (player1Deck @ player1Hand @ [ beaverWarrior; megazowlerOwn ])
+            (player2Deck @ [ judgeMan; killerNeedle; skullServant ])
 
     let private printIntro (io: ConsoleIO) =
         io.WriteLine "=== Field spell practice ==="

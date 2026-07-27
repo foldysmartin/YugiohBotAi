@@ -23,7 +23,7 @@ Console and test projects do not use `.fsi` files.
 ## Duel type clusters
 
 - `DuelType.fsi` — standalone domain types (`PlayerId`, `Phase`, `GameAction`, …).
-- `GameStateType.fsi` — mutually recursive cluster (`CardLocation` through `GameState`); do not split `and`-linked types.
+- `GameStateType.fsi` — mutually recursive cluster (`CardEffects` through `GameState`); do not split `and`-linked types.
 
 ## Compile order
 

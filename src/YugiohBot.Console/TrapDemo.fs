@@ -1,8 +1,8 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+
 module TrapDemo =
 
     open DemoCommon
@@ -14,20 +14,24 @@ module TrapDemo =
         let opponentTrap = catalogCard "JustDesserts"
         let judgeMan = catalogCard "JudgeMan"
         let skullServant = catalogCard "SkullServant"
+        let player1Deck = fillerDeck 37
+        let player2Deck = fillerDeck 40
 
-        let player1Zones =
-            emptyPlayerZones
-                (fillerDeck 37)
-                [ justDesserts1; justDesserts2; beaverWarrior ]
+        let player1Hand = [ justDesserts1; justDesserts2; beaverWarrior ]
+        let player1Zones = emptyPlayerZones player1Deck player1Hand
 
         let player2Zones =
-            emptyPlayerZones (fillerDeck 40) []
+            emptyPlayerZones player2Deck []
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpAttack 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster skullServant FaceUpAttack 0)
             // Set on turn 0 so it is legal for P2 from turn 1 onward.
             |> fun zones -> placeFaceDownSpellTrap zones 0 opponentTrap 0
 
-        freshMainPhase1State player1Zones player2Zones
+        freshMainPhase1State
+            player1Zones
+            player2Zones
+            (player1Deck @ player1Hand)
+            (player2Deck @ [ judgeMan; skullServant; opponentTrap ])
 
     let private printIntro (io: ConsoleIO) =
         io.WriteLine "=== Trap practice (Just Desserts) ==="

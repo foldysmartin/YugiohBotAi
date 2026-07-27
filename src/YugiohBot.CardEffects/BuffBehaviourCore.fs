@@ -23,11 +23,11 @@ module internal BuffBehaviourCore =
     let modificationMatchesBuff (sourceCardId: CardId) (buff: Buff) (modification: Modification) =
         modification = buffToModification sourceCardId buff
 
-    let hasBuffModification (sourceCardId: CardId) (buff: Buff) (fieldMonster: FieldMonster) =
+    let hasBuffModification (sourceCardId: CardId) (buff: Buff) (fieldMonster: Board.FieldMonster) =
         fieldMonster.Modifications
         |> List.exists (modificationMatchesBuff sourceCardId buff)
 
-    let hasAnyModificationFromSource (sourceCardId: CardId) (fieldMonster: FieldMonster) =
+    let hasAnyModificationFromSource (sourceCardId: CardId) (fieldMonster: Board.FieldMonster) =
         fieldMonster.Modifications
         |> List.exists (fun modification -> modificationSource modification = sourceCardId)
 
@@ -38,40 +38,40 @@ module internal BuffBehaviourCore =
         (sourceCardId: CardId)
         (filter: Filter)
         (buff: Buff)
-        (state: GameState)
-        : GameEvent list =
+        (state: Board.BoardState)
+        : Event list =
         filter state
         |> List.collect (fun fieldMonster ->
             modificationForBuff sourceCardId buff fieldMonster.Card.id)
 
-    let removalEventsForSource (sourceCardId: CardId) (monsters: FieldMonster list) : GameEvent list =
+    let removalEventsForSource (sourceCardId: CardId) (monsters: Board.FieldMonster list) : Event list =
         monsters
         |> List.filter (hasAnyModificationFromSource sourceCardId)
         |> List.map (fun fieldMonster -> ModificationRemoved (fieldMonster.Card.id, sourceCardId))
 
-    let allMonstersOnField (state: GameState) : FieldMonster list =
+    let allMonstersOnField (state: Board.BoardState) : Board.FieldMonster list =
         FiltersImpl.allFieldMonsters state
 
-    let faceUpMonstersOnField (state: GameState) : FieldMonster list =
+    let faceUpMonstersOnField (state: Board.BoardState) : Board.FieldMonster list =
         FiltersImpl.faceUp state
 
-    let monstersWithModificationsFrom (sourceCardId: CardId) (monsters: FieldMonster list) : FieldMonster list =
+    let monstersWithModificationsFrom (sourceCardId: CardId) (monsters: Board.FieldMonster list) : Board.FieldMonster list =
         monsters |> List.filter (hasAnyModificationFromSource sourceCardId)
 
-    let isFaceUpMonsterSourceActive (state: GameState) (sourceCardId: CardId) =
-        match GameQueries.findFieldMonsterByCardIdFromGameState state sourceCardId with
+    let isFaceUpMonsterSourceActive (state: Board.BoardState) (sourceCardId: CardId) =
+        match BoardQueries.findFieldMonsterByCardId state sourceCardId with
         | Some (_, _, { Position = FaceUpAttack | FaceUpDefense }) -> true
         | _ -> false
 
-    let isFaceUpFieldSpellSourceActive (state: GameState) (sourceCardId: CardId) =
-        match GameQueries.findCardLocationFromGameState state sourceCardId with
-        | OnField (player, FieldSpellZone) ->
+    let isFaceUpFieldSpellSourceActive (state: Board.BoardState) (sourceCardId: CardId) =
+        match BoardQueries.findCardLocation state sourceCardId with
+        | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
             match state.Zones.[player].FieldZone with
             | Some { Position = FaceUp } -> true
             | _ -> false
         | _ -> false
 
-    let isActiveEquipSource (state: GameState) (sourceCardId: CardId) =
+    let isActiveEquipSource (state: Board.BoardState) (sourceCardId: CardId) =
         state.Zones
         |> Map.toList
         |> List.exists (fun (_, zones) ->
@@ -85,10 +85,10 @@ module internal BuffBehaviourCore =
     let reconcileBuffForTargets
         (sourceCardId: CardId)
         (buff: Buff)
-        (isActive: GameState -> bool)
-        (targetsWhenActive: GameState -> FieldMonster list)
-        (state: GameState)
-        : GameEvent list =
+        (isActive: Board.BoardState -> bool)
+        (targetsWhenActive: Board.BoardState -> Board.FieldMonster list)
+        (state: Board.BoardState)
+        : Event list =
         let allMonsters = allMonstersOnField state
         let active = isActive state
 
@@ -125,9 +125,9 @@ module internal BuffBehaviourCore =
         |> Option.toList
 
     let appendContinuousReconcile
-        (reconcile: GameState -> GameEvent list)
-        (innerContinuous: GameState -> ActionResolution)
-        (state: GameState)
+        (reconcile: Board.BoardState -> Event list)
+        (innerContinuous: Board.BoardState -> ActionResolution)
+        (state: Board.BoardState)
         : ActionResolution =
         match innerContinuous state with
         | ActionResolution.Resolvable resolve ->

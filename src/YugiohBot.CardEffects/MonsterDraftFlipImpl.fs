@@ -13,21 +13,20 @@ module internal MonsterDraftFlipImpl =
         | Error _ -> Some (ActionResolution.Resolvable (fun _ -> []))
 
     let onFlipLayer
-        (resolveFlip: CardId -> GameState -> Result<ActionResolution, GameError>)
+        (resolveFlip: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match event with
-            | Flipped cardId when cardId = card.id ->
-                resolutionFromResult (resolveFlip card.id state)
-            | FlipSummoned cardId when cardId = card.id && GameQueries.isMainPhaseFromGameState state ->
-                resolutionFromResult (resolveFlip card.id state)
+            | Flipped cardId when cardId = card.Data.id ->
+                resolutionFromResult (resolveFlip card.Data.id state)
+            | FlipSummoned cardId when cardId = card.Data.id && BoardQueries.isMainPhase state ->
+                resolutionFromResult (resolveFlip card.Data.id state)
             | LookedAtDeck (player, _, sourceCardId) when
-                sourceCardId = card.id
-                && player = state.AnsweringPlayer
-                && match GameQueries.findCardLocationFromGameState state card.id with
-                   | OnField (owner, _) -> owner = player
-                   | InGraveyard owner -> owner = player
+                sourceCardId = card.Data.id
+                && match BoardQueries.findCardLocation state card.Data.id with
+                   | Some (BoardQueries.OnField (owner, _)) -> owner = player
+                   | Some (BoardQueries.InGraveyard owner) -> owner = player
                    | _ -> false
                 ->
                 resolutionFromResult (LookReorder.awaitReorderFromVisibility state)

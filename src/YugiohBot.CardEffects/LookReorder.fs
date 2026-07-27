@@ -5,14 +5,14 @@ module internal LookReorder =
     open YugiohBot.Board
 
     open YugiohBot.Duel
-    let private controllerOf (state: GameState) (sourceCardId: CardId) : PlayerId option =
-        match GameQueries.findCardLocationFromGameState state sourceCardId with
-        | OnField (owner, _) -> Some owner
-        | InGraveyard owner -> Some owner
+    let private controllerOf (state: Board.BoardState) (sourceCardId: CardId) : PlayerId option =
+        match BoardQueries.findCardLocation state sourceCardId with
+        | Some (BoardQueries.OnField (owner, _)) -> Some owner
+        | Some (BoardQueries.InGraveyard owner) -> Some owner
         | _ -> None
 
     let rec private buildPlaceDeckContinueWith
-        (remainingLooked: Card list)
+        (remainingLooked: CardData list)
         (placedSoFar: CardId list)
         : GameAction -> Result<ActionResolution, GameError> =
         fun action ->
@@ -43,14 +43,13 @@ module internal LookReorder =
                         )
             | other -> Error (ActionNotAvailable other)
 
-    let awaitReorderFromVisibility (state: GameState) : Result<ActionResolution, GameError> =
+    let awaitReorderFromVisibility (state: Board.BoardState) : Result<ActionResolution, GameError> =
         let looked =
             state.AdditionalVisibility
             |> List.choose (fun entry ->
                 match entry.scope with
-                | Private player when player = state.AnsweringPlayer -> Some entry.card
-                | Public
-                | Private _ -> None)
+                | Private _ -> Some entry.card
+                | Public -> None)
 
         if List.isEmpty looked then
             Ok (ActionResolution.Resolvable (fun _ -> []))
@@ -62,7 +61,7 @@ module internal LookReorder =
                 )
             )
 
-    let resolve (lookCount: int) (sourceCardId: CardId) (_state: GameState) : Result<ActionResolution, GameError> =
+    let resolve (lookCount: int) (sourceCardId: CardId) (_state: Board.BoardState) : Result<ActionResolution, GameError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
                 match controllerOf resolveState sourceCardId with

@@ -2,15 +2,24 @@ namespace YugiohBot.Duel
 
 
 open YugiohBot.Board
-type CardLocation =
-    | InHand of player: PlayerId
-    | OnField of player: PlayerId * zone: FieldZone
-    | InGraveyard of player: PlayerId
-    | InDeck of player: PlayerId
-    | NotFound
+type [<NoEquality; NoComparison>] CardEffects = {
+    canNormalSummon: Board.BoardState -> bool
+    canSet: Board.BoardState -> bool
+    canAttack: Board.BoardState -> bool
+    canActivate: Board.BoardState -> bool
+    canSpecialSummon: Board.BoardState -> bool
+    specialSummonTributes: Board.BoardState -> Board.FieldMonster list
+    triggerEffect: Board.BoardState -> Event -> ActionResolution
+    continuousEffect: Board.BoardState -> ActionResolution
+}
+
+and [<NoEquality; NoComparison>] Card = {
+    Data: CardData
+    Effects: CardEffects
+}
 
 and [<NoEquality; NoComparison>] ActionResolution =
-    | Resolvable of resolve: (GameState -> Events)
+    | Resolvable of resolve: (Board.BoardState -> Events)
     | AwaitingInput of
         choices: GameAction list *
         continueWith: (GameAction -> Result<ActionResolution, GameError>)
@@ -25,54 +34,7 @@ and [<NoEquality; NoComparison>] PendingResolution =
         passStreak: int *
         onClose: (GameState -> GameState) option
 
-and [<NoEquality; NoComparison>] Card = {
-    id: CardId
-    info: CardInfo
-
-    canNormalSummon: GameState -> bool
-    canSet: GameState -> bool
-    canAttack: GameState -> bool
-    canActivate: GameState -> bool
-    canSpecialSummon: GameState -> bool
-    specialSummonTributes: GameState -> FieldMonster list
-
-    triggerEffect: GameState -> Event -> ActionResolution
-    continuousEffect: GameState -> ActionResolution
-}
-
-and [<NoEquality; NoComparison>] AdditionalVisibility = {
-    card: Card
-    scope: VisibilityScope
-}
-
-and [<NoEquality; NoComparison>] FieldSpellTrap = {
-    Card: Card
-    Position: SpellTrapPosition
-    SetOnTurn: int option
-    EquippedTo: CardId option
-    ActivatedOnTurn: int option
-}
-
-and [<NoEquality; NoComparison>] FieldMonster = {
-    Card: Card
-    Position: Position
-    SummonedOnTurn: int
-    PositionChangedOnTurn: int option
-    AttackedOnTurn: int option
-    Modifications: Modification list
-}
-
-and [<NoEquality; NoComparison>] PlayerZones = {
-    Deck: Card list
-    Hand: Card list
-    MonsterZones: FieldMonster option list
-    SpellTrapZones: FieldSpellTrap option list
-    FieldZone: FieldSpellTrap option
-    Graveyard: Card list
-    NormalSummonOnTurn: int option
-}
-
-and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (GameState -> Events)) list) =
+and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (Board.BoardState -> Events)) list) =
     member _.IsEmpty = List.isEmpty links
     member _.CardIds = links |> List.map fst
     member _.Length = List.length links
@@ -85,10 +47,11 @@ and [<NoEquality; NoComparison>] GameState = {
     AnsweringPlayer: PlayerId
     TurnNumber: int
     Phase: Phase
-    Zones: Map<PlayerId, PlayerZones>
+    Zones: Map<PlayerId, Board.PlayerZones>
     LifePoints: Map<PlayerId, int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
     Chain: Chain
-    AdditionalVisibility: AdditionalVisibility list
+    AdditionalVisibility: Board.AdditionalVisibility list
+    Effects: Map<CardId, CardEffects>
 }

@@ -16,14 +16,14 @@ module internal MonsterDraftTriggerImpl =
 
     let onTriggerLayer
         (when_: TriggerWhen)
-        (resolveTrigger: CardId -> GameState -> Result<ActionResolution, GameError>)
+        (resolveTrigger: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match when_, event with
             | TurnEnd, TurnEnded ->
-                match GameQueries.findCardLocationFromGameState state card.id with
-                | OnField (controller, _) when controller = state.PlayerTurn ->
-                    resolutionFromResult (resolveTrigger card.id state)
+                match BoardQueries.findCardLocation state card.Data.id with
+                | Some (BoardQueries.OnField (controller, _)) when controller = state.PlayerTurn ->
+                    resolutionFromResult (resolveTrigger card.Data.id state)
                 | _ -> None
             | _ -> None) card

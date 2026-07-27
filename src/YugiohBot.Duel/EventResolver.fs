@@ -18,12 +18,15 @@ module internal EventResolver =
         | TriggerPaused of GameState
         | TriggerComplete of GameState
 
+    let private boardOf (state: GameState) =
+        CardDataProjection.ofGameStateBoardFields state
+
     let private isBattleBeforeDamage (state: GameState) =
         match state.Phase with
         | BattlePhase (BattleStep.Damage (_, DamageTiming.BeforeDamageCalculation)) -> true
         | _ -> false
 
-    let private collectFieldCardsForPlayer (state: GameState) (player: PlayerId) : Card list =
+    let private collectFieldCardDataForPlayer (state: GameState) (player: PlayerId) : CardData list =
         let zones = state.Zones.[player]
 
         [
@@ -35,29 +38,34 @@ module internal EventResolver =
             | None -> ()
         ]
 
-    let private collectGraveyardCardsForPlayer (state: GameState) (player: PlayerId) : Card list =
+    let private collectGraveyardCardDataForPlayer (state: GameState) (player: PlayerId) : CardData list =
         state.Zones.[player].Graveyard
+
+    let private asCards (state: GameState) (data: CardData list) : Card list =
+        data |> List.map (CardDataProjection.requireCard state.Effects)
 
     let private collectTriggerCards (state: GameState) : Card list =
         let playerTurn = state.PlayerTurn
-        let opponent = GameQueriesImpl.opponent playerTurn
+        let opponent = DuelStateAccess.opponent playerTurn
 
-        collectFieldCardsForPlayer state playerTurn
-        @ collectFieldCardsForPlayer state opponent
-        @ collectGraveyardCardsForPlayer state playerTurn
-        @ collectGraveyardCardsForPlayer state opponent
+        asCards state (
+            collectFieldCardDataForPlayer state playerTurn
+            @ collectFieldCardDataForPlayer state opponent
+            @ collectGraveyardCardDataForPlayer state playerTurn
+            @ collectGraveyardCardDataForPlayer state opponent
+        )
 
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
-        match GameQueriesImpl.findCardLocationFromGameState state card.id with
-        | OnField (player, FieldZone.MonsterZone zoneIndex) ->
+        match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) card.Data.id with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
             match state.Zones.[player].MonsterZones.[zoneIndex] with
             | Some { Position = FaceUpAttack | FaceUpDefense } -> true
             | _ -> false
-        | OnField (player, FieldZone.SpellTrapZone zoneIndex) ->
+        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
             match state.Zones.[player].SpellTrapZones.[zoneIndex] with
             | Some { Position = FaceUp } -> true
             | _ -> false
-        | OnField (player, FieldSpellZone) ->
+        | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
             match state.Zones.[player].FieldZone with
             | Some { Position = FaceUp } -> true
             | _ -> false
@@ -69,17 +77,17 @@ module internal EventResolver =
 
     let private shouldSkipTriggerForCard (state: GameState) (event: GameEvent) (card: Card) =
         match event with
-        | Flipped subjectId when isBattleBeforeDamage state && card.id = subjectId -> true
+        | Flipped subjectId when isBattleBeforeDamage state && card.Data.id = subjectId -> true
         | _ -> false
 
     let private withEffectOwnerAnsweringPlayer (state: GameState) (cardId: CardId) : GameState =
-        match GameQueriesImpl.findCardLocationFromGameState state cardId with
-        | OnField (owner, FieldZone.MonsterZone _) when owner <> state.PlayerTurn ->
+        match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) cardId with
+        | Some (BoardQueries.OnField (owner, FieldZone.MonsterZone _)) when owner <> state.PlayerTurn ->
             { state with AnsweringPlayer = owner }
         | _ -> state
 
     let private invokeTrigger (card: Card) (state: GameState) (event: GameEvent) : ActionResolution =
-        card.triggerEffect state event
+        card.Effects.triggerEffect (boardOf state) event
 
     let private withResolver (hooks: ApplyHooks) =
         let rec resolveEvent (state: GameState) (event: GameEvent) : GameState =
@@ -131,7 +139,7 @@ module internal EventResolver =
 
                                         Ok (ChainController.afterChainLinkDeclared registered)
                                     else
-                                        match resolve cleared with
+                                        match resolve (boardOf cleared) with
                                         | [] -> Ok cleared
                                         | events -> Ok (foldResolvedEvents cleared events)
                         )
@@ -158,7 +166,7 @@ module internal EventResolver =
                 let stateWithLink = ChainController.registerActivation state sourceCardId resolve
                 Some (TriggerComplete stateWithLink)
             | ActionResolution.Resolvable resolve when isFlipSummonedSubject event sourceCardId ->
-                match resolve state with
+                match resolve (boardOf state) with
                 | [] -> None
                 | _ ->
                     let stateWithLink =
@@ -166,7 +174,7 @@ module internal EventResolver =
 
                     Some (TriggerComplete stateWithLink)
             | ActionResolution.Resolvable resolve ->
-                match resolve state with
+                match resolve (boardOf state) with
                 | [] -> None
                 | events ->
                     let stateAfterEvents = foldResolvedEvents state events
@@ -197,7 +205,7 @@ module internal EventResolver =
                 | card :: rest ->
                     let resolution = invokeTrigger card currentState event
 
-                    match processTriggerResolution card.id event currentState resolution with
+                    match processTriggerResolution card.Data.id event currentState resolution with
                     | None -> loop rest currentState
                     | Some (TriggerPaused pausedState) -> TriggerPaused pausedState
                     | Some (TriggerComplete stateAfterEvents) -> loop rest stateAfterEvents
@@ -226,9 +234,9 @@ module internal EventResolver =
         and runContinuousEffects (state: GameState) : GameState =
             collectContinuousCards state
             |> List.fold (fun currentState card ->
-                match card.continuousEffect currentState with
+                match card.Effects.continuousEffect (boardOf currentState) with
                 | ActionResolution.Resolvable resolve ->
-                    match resolve currentState with
+                    match resolve (boardOf currentState) with
                     | [] -> currentState
                     | events -> foldResolvedEvents currentState events
                 | ActionResolution.AwaitingInput _ -> currentState) state
@@ -239,11 +247,12 @@ module internal EventResolver =
             |> hooks.CheckLifePointGameOver
 
         let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : GameState * bool =
-            match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state cardId with
+            match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) cardId with
             | None -> state, false
             | Some (_, _, monster) ->
                 let stateForEffect = withEffectOwnerAnsweringPlayer state cardId
-                let resolution = monster.Card.triggerEffect stateForEffect (Flipped cardId)
+                let card = CardDataProjection.requireCard state.Effects monster.Card
+                let resolution = card.Effects.triggerEffect (boardOf stateForEffect) (Flipped cardId)
 
                 match processTriggerResolution cardId (Flipped cardId) stateForEffect resolution with
                 | None -> state, false

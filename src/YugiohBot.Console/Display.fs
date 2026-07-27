@@ -3,7 +3,6 @@ namespace YugiohBot.Console
 open System
 open YugiohBot.Board
 open YugiohBot.Duel
-open YugiohBot.Duel.GameQueries
 
 module internal Display =
 
@@ -28,12 +27,12 @@ module internal Display =
         | FaceUpDefense -> "Face-Up Defense"
         | FaceDownDefense -> "Face-Down Defense"
 
-    let private formatSpellTrapLine (state: GameState) (zoneIndex: int) (spellTrap: FieldSpellTrap) : string =
+    let private formatSpellTrapLine (state: GameState) (zoneIndex: int) (spellTrap: Board.FieldSpellTrap) : string =
         let equippedSuffix =
             match spellTrap.EquippedTo with
             | None -> ""
             | Some monsterCardId ->
-                match GameQueries.findFieldMonsterByCardIdFromGameState state monsterCardId with
+                match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) monsterCardId with
                 | Some (_, monsterZoneIndex, fieldMonster) ->
                     match fieldMonster.Card.info with
                     | CardInfo.Monster (name, _, _, _, _, _) -> $" → \"{name}\" (zone {monsterZoneIndex})"
@@ -54,21 +53,21 @@ module internal Display =
         | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  [{zoneIndex}] \"{name}\" ({spellTrapPositionLabel spellTrap.Position}){equippedSuffix}"
 
-    let private formatFieldZoneLine (spellTrap: FieldSpellTrap) : string =
+    let private formatFieldZoneLine (spellTrap: Board.FieldSpellTrap) : string =
         match spellTrap.Card.info with
         | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
         | CardInfo.Monster (name, _, _, _, _, _) ->
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
 
-    let private formatSpellTrapZones (state: GameState) (zones: PlayerZones) : string list =
+    let private formatSpellTrapZones (state: GameState) (zones: Board.PlayerZones) : string list =
         [ 0 .. 4 ]
         |> List.map (fun zoneIndex ->
             match zones.SpellTrapZones.[zoneIndex] with
             | Some spellTrap -> formatSpellTrapLine state zoneIndex spellTrap
             | None -> $"  [{zoneIndex}] (empty)")
 
-    let private formatFieldZone (zones: PlayerZones) : string list =
+    let private formatFieldZone (zones: Board.PlayerZones) : string list =
         match zones.FieldZone with
         | Some fieldSpell -> [ formatFieldZoneLine fieldSpell ]
         | None -> [ "  (empty)" ]
@@ -101,8 +100,8 @@ module internal Display =
             let swapLabel = if hasSwap then " swapped" else ""
             $" (base {baseAttack}/{baseDefense}{swapLabel}, net {formatSigned netAttack}/{formatSigned netDefense})"
 
-    let private formatMonsterLine (zoneIndex: int) (fieldMonster: FieldMonster) : string =
-        let effectiveAttack, effectiveDefense = monsterStats fieldMonster
+    let private formatMonsterLine (zoneIndex: int) (fieldMonster: Board.FieldMonster) : string =
+        let effectiveAttack, effectiveDefense = BoardQueries.monsterStats fieldMonster
 
         match fieldMonster.Card.info with
         | CardInfo.Monster (name, printedAttack, printedDefense, _, _, _) ->
@@ -113,14 +112,14 @@ module internal Display =
         | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
             $"  [{zoneIndex}] \"{name}\" ({positionLabel fieldMonster.Position})"
 
-    let private formatMonsterZones (zones: PlayerZones) : string list =
+    let private formatMonsterZones (zones: Board.PlayerZones) : string list =
         [ 0 .. 4 ]
         |> List.map (fun zoneIndex ->
             match zones.MonsterZones.[zoneIndex] with
             | Some fieldMonster -> formatMonsterLine zoneIndex fieldMonster
             | None -> $"  [{zoneIndex}] (empty)")
 
-    let private formatHandDetail (zones: PlayerZones) : string list =
+    let private formatHandDetail (zones: Board.PlayerZones) : string list =
         zones.Hand
         |> List.map (fun card ->
             match card.info with
@@ -137,7 +136,7 @@ module internal Display =
             | CardInfo.Trap (name, _) ->
                 $"  - \"{name}\" (Normal Trap)")
 
-    let private formatGraveyard (zones: PlayerZones) : string =
+    let private formatGraveyard (zones: Board.PlayerZones) : string =
         match zones.Graveyard with
         | [] -> "(empty)"
         | cards ->
@@ -148,7 +147,7 @@ module internal Display =
                 | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> $"\"{name}\"")
             |> String.concat ", "
 
-    let private cardDisplayName (card: Card) : string =
+    let private cardDisplayName (card: CardData) : string =
         match card.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
@@ -192,7 +191,7 @@ module internal Display =
 
             humanLines @ opponentLines
 
-    let private findCardById (state: GameState) (cardId: CardId) : Card option =
+    let private findCardById (state: GameState) (cardId: CardId) : CardData option =
         state.Zones
         |> Map.toList
         |> List.tryPick (fun (_, zones) ->
@@ -241,8 +240,8 @@ module internal Display =
     let formatBoard (humanPlayer: PlayerId) (state: DuelState) : string =
         let gameState = DuelStateAccess.toGameState state
         let opponentPlayer = opponentOf humanPlayer
-        let humanZones = state.Zones.[humanPlayer]
-        let opponentZones = state.Zones.[opponentPlayer]
+        let humanZones = state.Board.Zones.[humanPlayer]
+        let opponentZones = state.Board.Zones.[opponentPlayer]
         let humanLp = state.Board.LifePoints.[humanPlayer]
         let opponentLp = state.Board.LifePoints.[opponentPlayer]
         let turnOwner =

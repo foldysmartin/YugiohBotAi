@@ -13,7 +13,6 @@
     <Compile Include="DuelStateType.fsi" />
     <Compile Include="DuelStateType.fs" />
     <Compile Include="DuelStateAccess.fs" />
-    <Compile Include="GameQueriesImpl.fs" />
     <Compile Include="PositionEligibility.fs" />
     <Compile Include="ZoneSelection.fs" />
     <Compile Include="SummonPipeline.fs" />
@@ -23,8 +22,6 @@
     <Compile Include="Game.fs" />
     <Compile Include="Duel.fsi" />
     <Compile Include="Duel.fs" />
-    <Compile Include="GameQueries.fsi" />
-    <Compile Include="GameQueries.fs" />
   </ItemGroup>
 
   <ItemGroup>

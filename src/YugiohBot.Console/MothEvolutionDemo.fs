@@ -1,8 +1,8 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+
 module MothEvolutionDemo =
 
     open DemoCommon
@@ -13,19 +13,26 @@ module MothEvolutionDemo =
         let larvaeMoth = catalogCard "LarvaeMoth"
         let greatMoth = catalogCard "GreatMoth"
         let perfectlyUltimateGreatMoth = catalogCard "PerfectlyUltimateGreatMoth"
+        let player1Deck = fillerDeck 36
+        let player2Deck = fillerDeck 40
+
+        let player1Hand =
+            [ cocoonOfEvolution
+              larvaeMoth
+              greatMoth
+              perfectlyUltimateGreatMoth ]
 
         let player1Zones =
-            emptyPlayerZones
-                (fillerDeck 36)
-                [ cocoonOfEvolution
-                  larvaeMoth
-                  greatMoth
-                  perfectlyUltimateGreatMoth ]
+            emptyPlayerZones player1Deck player1Hand
             |> fun zones -> placeMonster zones 0 (makeFieldMonster petitMoth FaceUpAttack 0)
 
-        let player2Zones = emptyPlayerZones (fillerDeck 40) []
+        let player2Zones = emptyPlayerZones player2Deck []
 
-        freshMainPhase1State player1Zones player2Zones
+        freshMainPhase1State
+            player1Zones
+            player2Zones
+            (player1Deck @ player1Hand @ [ petitMoth ])
+            player2Deck
 
     let private printIntro (io: ConsoleIO) =
         io.WriteLine "=== Moth evolution practice ==="

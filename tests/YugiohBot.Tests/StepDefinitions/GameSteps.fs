@@ -7,6 +7,10 @@ open YugiohBot.Duel
 open YugiohBot.CardEffects.Monster
 open StepHelpers
 
+type private FieldMonster = Board.FieldMonster
+type private FieldSpellTrap = Board.FieldSpellTrap
+type private PlayerZones = Board.PlayerZones
+
 module private BigEyeGameStepHelpers =
     let requirePlayerState (state: DuelState option) (playerName: string) =
         let current =
@@ -119,7 +123,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
 
-        match Duel.apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.Data.id) with
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
         | Ok afterDeclare ->
             let mutable currentState = afterDeclare
@@ -139,7 +143,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
 
-        match Duel.apply current (GameAction.Set card.id) with
+        match Duel.apply current (GameAction.Set card.Data.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
         | Ok afterDeclare ->
             let mutable currentState = afterDeclare
@@ -432,10 +436,10 @@ type GameSteps() =
     member _.``zone (.*) already has a face-up Machine monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
         let current = requireState ()
         let card = monsterCardWithType name (int atk) (int def) 6 Machine
-        registerCard name card.id
+        registerCard name card.Data.id
 
-        let fieldMonster = {
-            Card = card
+        let fieldMonster: FieldMonster = {
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
@@ -443,29 +447,29 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[(Duel.answeringPlayer current)]
+        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
             |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
 
+        rememberCard card
         state <-
-            Some {
-                current with
-                    Zones =
-                        current.Zones
-                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-            }
+            Some (
+                current.Board.Zones
+                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
+                |> withUpdatedZones current
+            )
 
     [<Given>]
     [<When>]
     member _.``zone (.*) already has a face-up Aqua monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
         let current = requireState ()
         let card = monsterCardWithType name (int atk) (int def) 4 Aqua
-        registerCard name card.id
+        registerCard name card.Data.id
 
-        let fieldMonster = {
-            Card = card
+        let fieldMonster: FieldMonster = {
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
@@ -473,29 +477,29 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[(Duel.answeringPlayer current)]
+        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
             |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
 
+        rememberCard card
         state <-
-            Some {
-                current with
-                    Zones =
-                        current.Zones
-                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-            }
+            Some (
+                current.Board.Zones
+                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
+                |> withUpdatedZones current
+            )
 
     [<Given>]
     [<When>]
     member _.``zone (.*) already has a face-up Dinosaur monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
         let current = requireState ()
         let card = monsterCardWithType name (int atk) (int def) 6 Dinosaur
-        registerCard name card.id
+        registerCard name card.Data.id
 
-        let fieldMonster = {
-            Card = card
+        let fieldMonster: FieldMonster = {
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
@@ -503,29 +507,29 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[(Duel.answeringPlayer current)]
+        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
             |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
 
+        rememberCard card
         state <-
-            Some {
-                current with
-                    Zones =
-                        current.Zones
-                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-            }
+            Some (
+                current.Board.Zones
+                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
+                |> withUpdatedZones current
+            )
 
     [<Given>]
     [<When>]
     member _.``zone (.*) already has a face-up Fairy monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
         let current = requireState ()
         let card = monsterCardWithType name (int atk) (int def) 5 Fairy
-        registerCard name card.id
+        registerCard name card.Data.id
 
-        let fieldMonster = {
-            Card = card
+        let fieldMonster: FieldMonster = {
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
@@ -533,29 +537,29 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[(Duel.answeringPlayer current)]
+        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
             |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
 
+        rememberCard card
         state <-
-            Some {
-                current with
-                    Zones =
-                        current.Zones
-                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-            }
+            Some (
+                current.Board.Zones
+                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
+                |> withUpdatedZones current
+            )
 
     [<Given>]
     [<When>]
     member _.``zone (.*) already has a face-up Dark monster "(.*)" with (.*) atk and (.*) def and attack modifier (.*) and defense modifier (.*)`` (zoneIndex, name, atk, def, attackModifier, defenseModifier) =
         let current = requireState ()
         let card = monsterCardWithTypeAndAttribute name (int atk) (int def) 4 Warrior Dark
-        registerCard name card.id
+        registerCard name card.Data.id
 
-        let fieldMonster = {
-            Card = card
+        let fieldMonster: FieldMonster = {
+            Card = card.Data
             Position = FaceUpAttack
             SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
@@ -563,19 +567,19 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[(Duel.answeringPlayer current)]
+        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
             |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
 
+        rememberCard card
         state <-
-            Some {
-                current with
-                    Zones =
-                        current.Zones
-                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-            }
+            Some (
+                current.Board.Zones
+                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
+                |> withUpdatedZones current
+            )
 
     [<Given>]
     [<When>]
@@ -1455,13 +1459,13 @@ type GameSteps() =
     member _.``the active player normal summons "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectOkPassingWindows (NormalSummon card.id)
+        applyActionExpectOkPassingWindows (NormalSummon card.Data.id)
 
     [<When>]
     member _.``the active player sets "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectOkPassingWindows (GameAction.Set card.id)
+        applyActionExpectOkPassingWindows (GameAction.Set card.Data.id)
 
     [<When>]
     member _.``the active player tributes "(.*)"`` (name) =
@@ -1483,49 +1487,49 @@ type GameSteps() =
     member _.``the active player attempts to set "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (GameAction.Set card.id)
+        applyActionExpectError (GameAction.Set card.Data.id)
 
     [<When>]
     member _.``the active player normal summons "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyDeclareAndSelectZone (NormalSummon card.id) (int zoneIndex)
+        applyDeclareAndSelectZone (NormalSummon card.Data.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player normal summons "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyDeclareAndSelectZoneWithoutResolving (NormalSummon card.id) (int zoneIndex)
+        applyDeclareAndSelectZoneWithoutResolving (NormalSummon card.Data.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player sets "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyDeclareAndSelectZone (GameAction.Set card.id) (int zoneIndex)
+        applyDeclareAndSelectZone (GameAction.Set card.Data.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player sets "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyDeclareAndSelectZoneWithoutResolving (GameAction.Set card.id) (int zoneIndex)
+        applyDeclareAndSelectZoneWithoutResolving (GameAction.Set card.Data.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (NormalSummon card.id)
+        applyActionExpectError (NormalSummon card.Data.id)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (NormalSummon card.id)
+        applyActionExpectError (NormalSummon card.Data.id)
 
     [<When>]
     member _.``the active player attempts to set "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (GameAction.Set card.id)
+        applyActionExpectError (GameAction.Set card.Data.id)
 
     [<When>]
     member _.``the active player attempts to normal summon with an unknown card`` () =
@@ -1539,14 +1543,14 @@ type GameSteps() =
     member _.``the active player attempts to normal summon non-monster "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (NormalSummon card.id)
+        applyActionExpectError (NormalSummon card.Data.id)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)" to invalid zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
 
-        match Duel.apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.Data.id) with
         | Error e -> applyError <- Some e
         | Ok afterDeclare ->
             match Duel.apply afterDeclare (SelectTarget (Target.MonsterZone (int zoneIndex))) with
@@ -1755,7 +1759,7 @@ type GameSteps() =
     member _.``the active player activates "(.*)" from hand allowing for fastActions`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActivateFromHandCompletingZoneWithoutResolving card.id
+        applyActivateFromHandCompletingZoneWithoutResolving card.Data.id
 
     [<Then>]
     member _.``EnterBattlePhase is not available`` () =
@@ -1782,7 +1786,7 @@ type GameSteps() =
         let current = requireState ()
 
         let assertEmptyZones (player: PlayerId) =
-            Assert.Equal<List<FieldMonster option>>(List.init 5 (fun _ -> None), current.Zones.[player].MonsterZones)
+            Assert.Equal<List<Board.FieldMonster option>>(List.init 5 (fun _ -> None), current.Board.Zones.[player].MonsterZones)
 
         assertEmptyZones Player1
         assertEmptyZones Player2
@@ -1791,16 +1795,16 @@ type GameSteps() =
     member _.``player (.*) has 5 empty spell trap zones`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let zones = current.Zones.[player]
+        let zones = current.Board.Zones.[player]
 
-        Assert.Equal(GameQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
-        Assert.True(GameQueries.allSpellTrapZonesEmpty zones)
+        Assert.Equal(BoardQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
+        Assert.True(BoardQueries.allSpellTrapZonesEmpty zones)
 
     [<Then>]
     member _.``player (.*) field zone is empty`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(GameQueries.isFieldZoneEmpty current.Zones.[player])
+        Assert.True(BoardQueries.isFieldZoneEmpty current.Board.Zones.[player])
 
     [<Given>]
     [<When>]
@@ -1997,14 +2001,14 @@ type GameSteps() =
     member _.``the active player sets spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectOkPassingWindows (GameAction.Set card.id)
+        applyActionExpectOkPassingWindows (GameAction.Set card.Data.id)
 
     [<When>]
     member _.``the active player sets spell trap "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
 
-        match Duel.apply current (GameAction.Set card.id) with
+        match Duel.apply current (GameAction.Set card.Data.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
         | Ok afterDeclare ->
             match Duel.apply afterDeclare (SelectTarget (Target.SpellTrapZone (int zoneIndex))) with
@@ -2018,7 +2022,7 @@ type GameSteps() =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
 
-        match Duel.apply current (GameAction.Set card.id) with
+        match Duel.apply current (GameAction.Set card.Data.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
         | Ok afterDeclare ->
             match Duel.apply afterDeclare (SelectTarget (Target.SpellTrapZone (int zoneIndex))) with
@@ -2031,14 +2035,14 @@ type GameSteps() =
     member _.``the active player activates "(.*)" from set zone`` (name) =
         let current = requireState ()
         let card = findCardByName current name
-        applyActionExpectOkPassingWindows (Activate card.id)
+        applyActionExpectOkPassingWindows (Activate card.Data.id)
 
     [<When>]
     member _.``the active player activates "(.*)" from set zone allowing for fastActions`` (name) =
         let current = requireState ()
         let card = findCardByName current name
 
-        match Duel.apply current (Activate card.id) with
+        match Duel.apply current (Activate card.Data.id) with
         | Ok next ->
             state <- Some next
             applyError <- None
@@ -2048,25 +2052,25 @@ type GameSteps() =
     member _.``the active player activates "(.*)" from hand`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActivateFromHandCompletingZone card.id
+        applyActivateFromHandCompletingZone card.Data.id
 
     [<When>]
     member _.``the active player attempts to activate "(.*)" from hand`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (Activate card.id)
+        applyActionExpectError (Activate card.Data.id)
 
     [<When>]
     member _.``the active player attempts to activate "(.*)" from set zone`` (name) =
         let current = requireState ()
         let card = findCardByName current name
-        applyActionExpectError (Activate card.id)
+        applyActionExpectError (Activate card.Data.id)
 
     [<When>]
     member _.``the active player attempts to set spell trap "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectError (GameAction.Set card.id)
+        applyActionExpectError (GameAction.Set card.Data.id)
 
     [<Given>]
     [<When>]
@@ -2190,7 +2194,7 @@ type GameSteps() =
         let afterSet = requireState ()
         let card = findCardByName afterSet "Wasteland"
 
-        match Duel.apply afterSet (Activate card.id) with
+        match Duel.apply afterSet (Activate card.Data.id) with
         | Ok next ->
             state <- Some (passThroughFastActionWindows next)
             applyError <- None
@@ -2217,8 +2221,8 @@ type GameSteps() =
         let player = parsePlayer playerName
         let cardId = lookupCardId name
 
-        match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+        match BoardQueries.findCardLocation current.Board cardId with
+        | Some (BoardQueries.OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex)) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
             ()
         | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
 
@@ -2228,15 +2232,15 @@ type GameSteps() =
         let player = parsePlayer playerName
         let cardId = lookupCardId name
 
-        match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, FieldSpellZone) when locatedPlayer = player -> ()
+        match BoardQueries.findCardLocation current.Board cardId with
+        | Some (BoardQueries.OnField (locatedPlayer, FieldSpellZone)) when locatedPlayer = player -> ()
         | location -> failwith $"Expected {name} in player {player} field zone, got {location}"
 
     [<Then>]
     member _.``player (.*) has an empty spell trap zone (.*)`` (playerName, zoneIndex) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(GameQueries.isSpellTrapZoneEmpty current.Zones.[player] (int zoneIndex))
+        Assert.True(BoardQueries.isSpellTrapZoneEmpty current.Board.Zones.[player] (int zoneIndex))
 
     [<Given>]
     [<When>]
@@ -2262,8 +2266,8 @@ type GameSteps() =
 
         let cardId = lookupCardId name
 
-        match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
+        match BoardQueries.findCardLocation current.Board cardId with
+        | Some (BoardQueries.OnField (locatedPlayer, FieldZone.SpellTrapZone locatedZoneIndex)) when locatedPlayer = player && locatedZoneIndex = int zoneIndex ->
             ()
         | location -> failwith $"Expected {name} in player {player} spell trap zone {zoneIndex}, got {location}"
 
@@ -2278,15 +2282,15 @@ type GameSteps() =
 
         let cardId = lookupCardId name
 
-        match GameQueries.findCardLocation current cardId with
-        | OnField (locatedPlayer, FieldSpellZone) when locatedPlayer = player -> ()
+        match BoardQueries.findCardLocation current.Board cardId with
+        | Some (BoardQueries.OnField (locatedPlayer, FieldSpellZone)) when locatedPlayer = player -> ()
         | location -> failwith $"Expected {name} in player {player} field zone, got {location}"
 
     [<Then>]
     member _.``available actions include SetSpellTrap for "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasSetSpellTrapAction current card.id)
+        Assert.True(hasSetSpellTrapAction current card.Data.id)
 
     [<Then>]
     member _.``available actions include SelectSpellTrapZone for zone (.*)`` (zoneIndex) =
@@ -2336,19 +2340,19 @@ type GameSteps() =
     member _.``SpecialSummon is not available for "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.False(hasSpecialSummonAction current card.id)
+        Assert.False(hasSpecialSummonAction current card.Data.id)
 
     [<Then>]
     member _.``SpecialSummon is available for "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasSpecialSummonAction current card.id)
+        Assert.True(hasSpecialSummonAction current card.Data.id)
 
     [<When>]
     member _.``the active player special summons "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        applyActionExpectOk (SpecialSummon card.id)
+        applyActionExpectOk (SpecialSummon card.Data.id)
 
     [<When>]
     member _.``the active player selects summon position Face-Up Attack`` () =
@@ -2361,8 +2365,8 @@ type GameSteps() =
     [<Then>]
     member _.``neither player has used normal summon this turn`` () =
         let current = requireState ()
-        Assert.Equal(None, current.Zones.[Player1].NormalSummonOnTurn)
-        Assert.Equal(None, current.Zones.[Player2].NormalSummonOnTurn)
+        Assert.Equal(None, current.Board.Zones.[Player1].NormalSummonOnTurn)
+        Assert.Equal(None, current.Board.Zones.[Player2].NormalSummonOnTurn)
 
     [<Then>]
     member _.``player (.*) deck list length is still (.*)`` (player, count) =
@@ -2376,14 +2380,14 @@ type GameSteps() =
     member _.``player (.*) in-game deck order differs from the ordered input deck`` (player) =
         let current = requireState ()
         let playerId = parsePlayer player
-        let zones = current.Zones.[playerId]
+        let zones = current.Board.Zones.[playerId]
 
         let inputDeck =
             match playerId with
             | Player1 -> player1Deck
             | Player2 -> player2Deck
 
-        let inputIds = inputDeck |> List.map (fun card -> card.id)
+        let inputIds = inputDeck |> List.map (fun card -> card.Data.id)
 
         let inGameIds =
             (zones.Hand @ zones.Deck)
@@ -2446,7 +2450,7 @@ type GameSteps() =
 
         Assert.Equal(
             Some current.Board.TurnNumber,
-            current.Zones.[(Duel.answeringPlayer current)].NormalSummonOnTurn
+            current.Board.Zones.[(Duel.answeringPlayer current)].NormalSummonOnTurn
         )
 
     [<Then>]
@@ -2458,14 +2462,14 @@ type GameSteps() =
     member _.``available actions include normal summon of "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasNormalSummonStarter current card.id)
+        Assert.True(hasNormalSummonStarter current card.Data.id)
 
     [<When>]
     [<Then>]
     member _.``available actions include set monster "(.*)"`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasSetMonsterStarter current card.id)
+        Assert.True(hasSetMonsterStarter current card.Data.id)
 
     [<When>]
     [<Then>]
@@ -2483,9 +2487,9 @@ type GameSteps() =
     member _.``available actions include normal summon of "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasNormalSummonStarter current card.id)
+        Assert.True(hasNormalSummonStarter current card.Data.id)
 
-        match Duel.apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.Data.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
 
@@ -2494,9 +2498,9 @@ type GameSteps() =
     member _.``available actions include set monster "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasSetMonsterStarter current card.id)
+        Assert.True(hasSetMonsterStarter current card.Data.id)
 
-        match Duel.apply current (GameAction.Set card.id) with
+        match Duel.apply current (GameAction.Set card.Data.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
 
@@ -2505,7 +2509,7 @@ type GameSteps() =
     member _.``available actions include tribute summon of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasNormalSummonStarter current card.id)
+        Assert.True(hasNormalSummonStarter current card.Data.id)
 
         for tributeId in parseTributeNames tributeNames do
             Assert.True(hasTributeChoice current tributeId)
@@ -2517,7 +2521,7 @@ type GameSteps() =
     member _.``available actions include tribute set of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.True(hasSetMonsterStarter current card.id)
+        Assert.True(hasSetMonsterStarter current card.Data.id)
 
         for tributeId in parseTributeNames tributeNames do
             Assert.True(hasTributeChoice current tributeId)
@@ -2536,8 +2540,8 @@ type GameSteps() =
     member _.``normal summon of "(.*)" is not available`` (name) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) name
-        Assert.False(hasNormalSummonStarter current card.id)
-        Assert.False(hasSetMonsterStarter current card.id)
+        Assert.False(hasNormalSummonStarter current card.Data.id)
+        Assert.False(hasSetMonsterStarter current card.Data.id)
 
     [<Then>]
     member _.``select zone (.*) is not available`` (zoneIndex) =
@@ -2813,7 +2817,7 @@ type GameSteps() =
         let current = requireState ()
         let playerId = parsePlayer player
 
-        match current.Zones.[playerId].Graveyard with
+        match current.Board.Zones.[playerId].Graveyard with
         | card :: _ ->
             match card.info with
             | CardInfo.Monster (cardName, _, _, _, _, _) -> Assert.Equal(name, cardName)
@@ -3039,11 +3043,16 @@ type GameSteps() =
         let current = requireState ()
         let player = parsePlayer playerName
         let card = create cardName 100 100 1 Warrior Earth |> build
-        registerCard cardName card.id
-        let zones = current.Zones.[player]
+        registerCard cardName card.Data.id
+        rememberCard card
+        let zones = current.Board.Zones.[player]
 
         state <-
-            Some { current with Zones = current.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+            Some (
+                current.Board.Zones
+                |> Map.add player { zones with Hand = card.Data :: zones.Hand }
+                |> withUpdatedZones current
+            )
 
     [<When>]
     member _.``player (.*) attacks with "(.*)" targeting opponent "(.*)"`` (playerName, attackerName, defenderName) =
@@ -3604,4 +3613,4 @@ type GameSteps() =
     member _.``player (.*) graveyard is empty`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(List.isEmpty current.Zones.[player].Graveyard)
+        Assert.True(List.isEmpty current.Board.Zones.[player].Graveyard)

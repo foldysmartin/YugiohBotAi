@@ -17,6 +17,8 @@ let formatDeckError = function
 let formatSetupError = function
     | SetupError.DeckTooSmall (player, required, actual) ->
         $"{player} deck too small: need at least {required} cards, got {actual}."
+    | SetupError.MissingCardEffects cardId ->
+        $"Missing card effects for card {cardId}."
 
 let formatWinner (winner: PlayerId) (reason: GameEndReason) : string =
     let winnerLabel =

@@ -15,24 +15,26 @@ module DemoCommon =
     let fillerDeck (count: int) : Card list =
         List.init count (fun _ -> catalogCard "SkullServant")
 
-    let emptyPlayerZones (deck: Card list) (hand: Card list) : PlayerZones =
-        { Deck = deck
-          Hand = hand
+    let private ofCard (card: Card) : CardData = card.Data
+
+    let emptyPlayerZones (deck: Card list) (hand: Card list) : Board.PlayerZones =
+        { Deck = List.map ofCard deck
+          Hand = List.map ofCard hand
           MonsterZones = List.init 5 (fun _ -> None)
           SpellTrapZones = List.init 5 (fun _ -> None)
           FieldZone = None
           Graveyard = []
           NormalSummonOnTurn = None }
 
-    let makeFieldMonster (card: Card) (position: Position) (summonedOnTurn: int) : FieldMonster =
-        { Card = card
+    let makeFieldMonster (card: Card) (position: Position) (summonedOnTurn: int) : Board.FieldMonster =
+        { Card = ofCard card
           Position = position
           SummonedOnTurn = summonedOnTurn
           PositionChangedOnTurn = None
           AttackedOnTurn = None
           Modifications = [] }
 
-    let placeMonster (zones: PlayerZones) (zoneIndex: int) (monster: FieldMonster) : PlayerZones =
+    let placeMonster (zones: Board.PlayerZones) (zoneIndex: int) (monster: Board.FieldMonster) : Board.PlayerZones =
         let updated =
             zones.MonsterZones
             |> List.mapi (fun index existing -> if index = zoneIndex then Some monster else existing)
@@ -40,13 +42,13 @@ module DemoCommon =
         { zones with MonsterZones = updated }
 
     let placeFaceDownSpellTrap
-        (zones: PlayerZones)
+        (zones: Board.PlayerZones)
         (zoneIndex: int)
         (card: Card)
         (setOnTurn: int)
-        : PlayerZones =
-        let fieldSpellTrap = {
-            Card = card
+        : Board.PlayerZones =
+        let fieldSpellTrap: Board.FieldSpellTrap = {
+            Card = ofCard card
             Position = FaceDown
             SetOnTurn = Some setOnTurn
             EquippedTo = None
@@ -86,7 +88,12 @@ module DemoCommon =
                     | _ -> None))
             |> Option.defaultValue legal.[0]
 
-    let freshMainPhase1State (player1Zones: PlayerZones) (player2Zones: PlayerZones) : DuelState =
+    let freshMainPhase1State
+        (player1Zones: Board.PlayerZones)
+        (player2Zones: Board.PlayerZones)
+        (player1Cards: Card list)
+        (player2Cards: Card list)
+        : DuelState =
         let zones = Map.ofList [ Player1, player1Zones; Player2, player2Zones ]
         let lifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
 
@@ -95,10 +102,22 @@ module DemoCommon =
                 Player1
                 1
                 MainPhase1
-                (CardDataProjection.ofZones zones)
+                zones
                 lifePoints
 
-        DuelStateAccess.createInitial board zones Player1 []
+        let effects =
+            (player1Cards @ player2Cards)
+            |> List.map (fun card -> card.Data.id, card.Effects)
+            |> Map.ofList
+
+        {
+            Board = board
+            EventHistory = []
+            AnsweringPlayer = Player1
+            PendingResolution = None
+            Chain = Chain.Empty
+            Effects = effects
+        }
 
     let runDemoWithOpponent
         (io: ConsoleIO)

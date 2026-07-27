@@ -24,7 +24,7 @@ type CardsSteps() =
         | None -> failwith $"Unknown definition key: {key}"
 
     let cardName (card: Card) : string =
-        match card.info with
+        match card.Data.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
@@ -58,11 +58,11 @@ type CardsSteps() =
         let deck, featuredCard = buildDeckFeaturing "SkullServant"
 
         let cardName =
-            match featuredCard.info with
+            match featuredCard.Data.info with
             | CardInfo.Monster (name, _, _, _, _, _) -> name
             | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
-        registerCard cardName featuredCard.id
+        registerCard cardName featuredCard.Data.id
 
         let opponentDeck = makeDeck "OpponentDeck" 5
         state <-
@@ -244,7 +244,7 @@ type CardsSteps() =
     member _.``the instantiated card is a normal spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->
-            match card.info with
+            match card.Data.info with
             | CardInfo.Spell (name, SpellType.Normal) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated normal spell"
         | None -> failwith "No instantiated card in context"
@@ -253,7 +253,7 @@ type CardsSteps() =
     member _.``the instantiated card is a field spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->
-            match card.info with
+            match card.Data.info with
             | CardInfo.Spell (name, SpellType.Field) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated field spell"
         | None -> failwith "No instantiated card in context"
@@ -262,7 +262,7 @@ type CardsSteps() =
     member _.``the instantiated card is an equip spell named "(.*)"`` (expectedName) =
         match instantiatedCard with
         | Some card ->
-            match card.info with
+            match card.Data.info with
             | CardInfo.Spell (name, SpellType.Equip) -> Assert.Equal(expectedName, name)
             | _ -> failwith "Expected instantiated equip spell"
         | None -> failwith "No instantiated card in context"
@@ -271,7 +271,7 @@ type CardsSteps() =
     member _.``the instantiated card is a monster named "(.*)" with type (.*) and attribute (.*)`` (expectedName, monsterTypeName, attributeName) =
         match instantiatedCard with
         | Some card ->
-            match card.info with
+            match card.Data.info with
             | CardInfo.Monster (name, _, _, _, monsterType, attribute) ->
                 Assert.Equal(expectedName, name)
 
@@ -356,8 +356,8 @@ type CardsSteps() =
     member _.``built Skull Servant can be normal summoned to zone (.*)`` (zoneIndex) =
         let current = requireState ()
         let card = findHandCardByName current (Duel.answeringPlayer current) "Skull Servant"
-        Assert.True(hasNormalSummonStarter current card.id)
+        Assert.True(hasNormalSummonStarter current card.Data.id)
 
-        match Duel.apply current (NormalSummon card.id) with
+        match Duel.apply current (NormalSummon card.Data.id) with
         | Ok afterDeclare -> Assert.True(hasSelectZoneChoice afterDeclare (int zoneIndex))
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"

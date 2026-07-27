@@ -45,7 +45,7 @@ module Monster =
     /// <summary>Appends a flip-effect behaviour layer that resolves when the monster is flipped face-up.</summary>
     /// <param name="resolveFlip">
     /// Resolution function invoked on battle or manual flip; receives this card's
-    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Board.Board.BoardState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the flip layer appended.</returns>
@@ -55,14 +55,14 @@ module Monster =
     /// opens deck-reorder input for that look.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withFlip:
-        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
     /// <remarks><c>TurnEnd</c> maps to the <c>TurnEnded</c> game event (before End Phase turn swap).</remarks>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Duel.GameState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.Board.BoardState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
     type TriggerWhen =
         /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the turn player.</summary>
         | TurnEnd
@@ -73,51 +73,51 @@ module Monster =
     /// <param name="when_">When the trigger fires.</param>
     /// <param name="resolveTrigger">
     /// Resolution function; receives this card's <see cref="T:YugiohBot.Board.CardId"/> then the current
-    /// <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.Board.BoardState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the trigger layer appended.</returns>
     /// <remarks>
     /// Delegates to internal monster builder implementation.
     /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/>, resolves only when this card is on the field
-    /// and its controller is <see cref="P:YugiohBot.Duel.GameState.PlayerTurn"/>.
+    /// and its controller is <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Monster.TriggerWhen"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withTrigger:
         TriggerWhen
-            -> (CardId -> GameState -> Result<ActionResolution, GameError>)
+            -> (CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
             -> T
             -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Attack Position.</summary>
     /// <param name="resolveChangeToAttack">
     /// Resolution function invoked after a flip summon or defense-to-attack position change; receives this card's
-    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Board.Board.BoardState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the attack-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withChangeToAttack:
-        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Defense Position.</summary>
     /// <param name="resolveChangeToDefense">
     /// Resolution function invoked after an attack-to-defense position change; receives this card's
-    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Duel.GameState"/>.
+    /// <see cref="T:YugiohBot.Board.CardId"/> then the current <see cref="T:YugiohBot.Board.Board.BoardState"/>.
     /// </param>
     /// <param name="builder">Monster builder to extend.</param>
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the defense-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
     /// <seealso cref="T:YugiohBot.Duel.GameError"/>
-    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Duel.GameState)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withChangeToDefense:
-        (CardId -> GameState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
 
     /// <summary>
     /// Appends a hand-activation layer that places this monster into a spell/trap zone as an equip

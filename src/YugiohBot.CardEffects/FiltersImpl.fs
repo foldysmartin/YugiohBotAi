@@ -10,12 +10,12 @@ module internal FiltersImpl =
         | Player1 -> Player2
         | Player2 -> Player1
 
-    let allFieldMonsters (state: GameState) : FieldMonster list =
+    let allFieldMonsters (state: Board.BoardState) : Board.FieldMonster list =
         state.Zones
         |> Map.toList
         |> List.collect (fun (_, zones) -> zones.MonsterZones |> List.choose id)
 
-    let allFieldSpellTrapsWithController (state: GameState) : (PlayerId * FieldSpellTrap) list =
+    let allFieldSpellTrapsWithController (state: Board.BoardState) : (PlayerId * Board.FieldSpellTrap) list =
         state.Zones
         |> Map.toList
         |> List.collect (fun (player, zones) ->
@@ -31,21 +31,21 @@ module internal FiltersImpl =
 
             fromSpellTrapZones @ fromFieldZone)
 
-    let isFaceUp (fieldMonster: FieldMonster) =
+    let isFaceUp (fieldMonster: Board.FieldMonster) =
         match fieldMonster.Position with
         | FaceUpAttack | FaceUpDefense -> true
         | FaceDownDefense -> false
 
-    let private cardName (card: Card) =
+    let private cardName (card: CardData) =
         match card.info with
         | CardInfo.Monster (name, _, _, _, _, _) -> name
         | CardInfo.Spell (name, _) -> name
         | CardInfo.Trap (name, _) -> name
 
-    let private byCardId (monsters: FieldMonster list) =
+    let private byCardId (monsters: Board.FieldMonster list) =
         monsters |> List.map (fun fieldMonster -> fieldMonster.Card.id) |> Set.ofList
 
-    let private bySpellTrapCardId (spellTraps: FieldSpellTrap list) =
+    let private bySpellTrapCardId (spellTraps: Board.FieldSpellTrap list) =
         spellTraps |> List.map (fun spellTrap -> spellTrap.Card.id) |> Set.ofList
 
     let hasType (monsterType: MonsterType) : Filter =
@@ -74,13 +74,13 @@ module internal FiltersImpl =
 
     let controlledByActivePlayer : Filter =
         fun state ->
-            match state.Zones |> Map.tryFind state.AnsweringPlayer with
+            match state.Zones |> Map.tryFind state.PlayerTurn with
             | Some zones -> zones.MonsterZones |> List.choose id
             | None -> []
 
     let opponentMonster : FieldTargetFilter =
         fun state _source ->
-            match state.Zones |> Map.tryFind (opponentOf state.AnsweringPlayer) with
+            match state.Zones |> Map.tryFind (opponentOf state.PlayerTurn) with
             | Some zones ->
                 zones.MonsterZones
                 |> List.choose id
@@ -102,25 +102,25 @@ module internal FiltersImpl =
 
             if onField then [ source ] else []
 
-    let private allSpellTrapZoneOccupants (state: GameState) : FieldSpellTrap list =
+    let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
         |> Map.toList
         |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> List.choose id)
 
-    let private fieldTargetIds (spellTraps: FieldSpellTrap list) =
+    let private fieldTargetIds (spellTraps: Board.FieldSpellTrap list) =
         spellTraps |> List.map (fun spellTrap -> spellTrap.Card.id)
 
-    let private isSpellTrapFaceUp (spellTrap: FieldSpellTrap) =
+    let private isSpellTrapFaceUp (spellTrap: Board.FieldSpellTrap) =
         match spellTrap.Position with
         | FaceUp -> true
         | FaceDown -> false
 
-    let private isSpellTrapFaceDown (spellTrap: FieldSpellTrap) =
+    let private isSpellTrapFaceDown (spellTrap: Board.FieldSpellTrap) =
         match spellTrap.Position with
         | FaceDown -> true
         | FaceUp -> false
 
-    let private isTrapCard (card: Card) =
+    let private isTrapCard (card: CardData) =
         match card.info with
         | CardInfo.Trap _ -> true
         | _ -> false
@@ -239,14 +239,14 @@ module internal FiltersImpl =
             |> List.filter (fun spellTrap -> cardName spellTrap.Card = name)
 
     // Rule B: count turns strictly after ActivatedOnTurn whose turn player was the equip controller.
-    let private ownerOfTurn (state: GameState) (turn: int) : PlayerId =
+    let private ownerOfTurn (state: Board.BoardState) (turn: int) : PlayerId =
         if (state.TurnNumber - turn) % 2 = 0 then
             state.PlayerTurn
         else
             opponentOf state.PlayerTurn
 
     let private yourTurnCountSinceActivation
-        (state: GameState)
+        (state: Board.BoardState)
         (controller: PlayerId)
         (activatedOn: int)
         : int =
