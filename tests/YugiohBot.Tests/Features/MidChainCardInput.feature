@@ -7,8 +7,6 @@ Scenario: Completing mid-chain deck reorder resumes remaining chain links
     And the active player has spell "BlueMedicine" in hand
     When the active player activates "BlueMedicine" from hand allowing for fastActions
     And the active player activates "Deck Peek" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then resolving card is "Deck Peek"
     And only reorder deck actions are available for player 2
     When player 2 reorders deck top to "C", "A", "B", "D", "E"

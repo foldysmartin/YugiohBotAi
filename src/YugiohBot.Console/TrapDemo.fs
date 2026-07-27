@@ -52,7 +52,7 @@ module TrapDemo =
         io.WriteLine "  • After Normal Summon / Set / Change Position, a fast-action window opens — Pass or respond."
         io.WriteLine "  • Opponent auto-activates Just Desserts when legal (summon windows and your trap chains)."
         io.WriteLine "  • Just Desserts burns 500 LP per opponent monster at resolution, then goes to GY."
-        io.WriteLine "  • Chain links resolve last-in-first-out; Pass twice with no further activation to resolve."
+        io.WriteLine "  • Chain links resolve last-in-first-out; one Pass yields priority, empty windows auto-skip."
         io.WriteLine ""
         io.WriteLine "Type a number to choose an action. Chain contents appear on the board when non-empty."
         io.WriteLine ""

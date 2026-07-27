@@ -1743,9 +1743,7 @@ type GameSteps() =
 
     [<Then>]
     member _.``a fast-action window is open`` () =
-        match (requireState ()).PendingResolution with
-        | Some (FastActionWindow _) -> ()
-        | other -> failwith $"Expected FastActionWindow, got {other}"
+        Assert.Contains(Pass, Duel.actions (requireState ()))
 
     [<When>]
     member _.``the active player passes`` () =

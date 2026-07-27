@@ -65,8 +65,6 @@ Scenario: Target leaves field before resolve fizzles
     When the active player selects target "Target" allowing for fastActions
     Then the chain is not empty
     When the active player activates "Test Destroy" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then opponent zone 1 is empty
     And player 2 graveyard top is "Test Destroy"
     And zone 0 has a face-up attack monster "Man-Eater Bug"

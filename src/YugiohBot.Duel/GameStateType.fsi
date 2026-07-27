@@ -96,6 +96,13 @@ and [<NoEquality; NoComparison>] ActionResolution =
         choices: Action list *
         continueWith: (Action -> Result<ActionResolution, DuelError>)
 
+/// <summary>Which side holds fast-effect priority relative to <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>.</summary>
+and WindowKind =
+    /// <summary>Turn player may Activate or Pass.</summary>
+    | TurnPlayerFast
+    /// <summary>Non-turn player may Activate or Pass.</summary>
+    | OpponentFast
+
 /// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.Action"/> choice.</summary>
 and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
@@ -106,13 +113,15 @@ and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>
     /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.Action.Activate"/> choices for
     /// the answering player plus <see cref="F:YugiohBot.Duel.Action.Pass"/>.
-    /// <paramref name="passStreak"/> counts consecutive Passes; <paramref name="onClose"/> runs once when the window
-    /// closes (e.g. deferred phase change) and is not re-opened.
+    /// One Pass yields priority (<see cref="F:YugiohBot.Duel.WindowKind.TurnPlayerFast"/> →
+    /// <see cref="F:YugiohBot.Duel.WindowKind.OpponentFast"/> → <paramref name="onPassClose"/>).
+    /// Empty windows (no Activates) are auto-skipped. After a chain fully resolves, <paramref name="afterChain"/> runs.
     /// </summary>
     | FastActionWindow of
+        kind: WindowKind *
         choices: Action list *
-        passStreak: int *
-        onClose: (GameState -> GameState) option
+        afterChain: (GameState -> GameState) *
+        onPassClose: (GameState -> GameState)
 
 /// <summary>
 /// Opaque stack of unresolved activations. Resolve bodies stay private to the duel engine;

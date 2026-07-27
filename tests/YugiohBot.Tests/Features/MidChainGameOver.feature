@@ -10,8 +10,6 @@ Scenario: Trap burn to zero LP aborts remaining chain links
     And the active player has spell "BlueMedicine" in hand
     When the active player activates "BlueMedicine" from hand allowing for fastActions
     And the active player activates "Just Desserts" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then the game is over with player 2 winning by life points
     And player 1 has 0 life points
     And player 1 graveyard is empty
@@ -31,10 +29,9 @@ Scenario: Mid-chain Game Over on phase-exit window does not apply the phase chan
     When the active player enters Main Phase 2 allowing for fastActions
     Then a fast-action window is open
     And the phase is Battle Phase
-    When the active player passes
-    And the active player activates "Just Desserts" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
+    And the active player is player 1
+    And available actions include Activate for "Just Desserts"
+    When the active player activates "Just Desserts" from set zone allowing for fastActions
     Then the game is over with player 1 winning by life points
     And player 2 has 0 life points
     And the phase is Battle Phase

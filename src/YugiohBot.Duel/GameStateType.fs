@@ -24,15 +24,20 @@ and [<NoEquality; NoComparison>] ActionResolution =
         choices: Action list *
         continueWith: (Action -> Result<ActionResolution, DuelError>)
 
+and WindowKind =
+    | TurnPlayerFast
+    | OpponentFast
+
 and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
         choices: Action list *
         continueWith: (Action -> Result<GameState, DuelError>)
     | FastActionWindow of
+        kind: WindowKind *
         choices: Action list *
-        passStreak: int *
-        onClose: (GameState -> GameState) option
+        afterChain: (GameState -> GameState) *
+        onPassClose: (GameState -> GameState)
 
 and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (Board.BoardState -> Events)) list) =
     member _.IsEmpty = List.isEmpty links

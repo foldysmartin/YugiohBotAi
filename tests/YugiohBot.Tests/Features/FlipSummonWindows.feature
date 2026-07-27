@@ -1,6 +1,6 @@
 Feature: Flip Summon Windows
 
-Scenario: Flip Summon without flip effect opens an empty fast-action window
+Scenario: Flip Summon without flip effect and no fast effects returns to Main Phase actions
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -8,26 +8,11 @@ Scenario: Flip Summon without flip effect opens an empty fast-action window
     And the active player ends their turn
     And zone 0 already has a face-down defense monster "Dragon"
     When the active player flips monster in zone 0 allowing for fastActions
-    Then a fast-action window is open
-    And the active player is player 1
-    And available actions include Pass
-    And EnterEndPhase is not available
-    And the chain is empty
-    And zone 0 has a face-up attack monster "Dragon"
-
-Scenario: Both Pass after Flip Summon without effect returns to Main Phase actions
-    Given player 1 has a deck of 10 cards
-    And player 2 has a deck of 10 cards
-    When a game is created with player 1 going first
-    And the active player ends their turn
-    And the active player ends their turn
-    And zone 0 already has a face-down defense monster "Dragon"
-    When the active player flips monster in zone 0 allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then no pending resolution is open
     And available actions include EnterEndPhase
     And the active player is player 1
+    And available actions do not include Pass
+    And the chain is empty
     And zone 0 has a face-up attack monster "Dragon"
 
 Scenario: Flip Summon with flip effect declares CL1 and opponent may respond
@@ -47,8 +32,6 @@ Scenario: After flip-effect chain resolves the window does not re-open
     And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
     When player 1 flips monster in zone 0 allowing for fastActions
     And the active player activates "Just Desserts" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then player 1 has 7500 life points
     And player 2 graveyard top is "Just Desserts"
     And the chain is empty

@@ -14,8 +14,6 @@ Scenario: Just Desserts as CL2 resolves before Blue Medicine and SS1 cannot chai
     And available actions include Activate for "Just Desserts"
     And Activate is not available for "BlueMedicine"
     When the active player activates "Just Desserts" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then player 1 has 7900 life points
     And player 1 graveyard top is "BlueMedicine"
     And player 2 graveyard top is "Just Desserts"

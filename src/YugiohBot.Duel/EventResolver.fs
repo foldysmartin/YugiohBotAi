@@ -103,6 +103,10 @@ module internal EventResolver =
         and foldResolvedEvents (state: GameState) (events: Events) : GameState =
             List.fold resolveEvent state events
 
+        and foldChainEvents (state: GameState) (events: Events) : GameState =
+            foldResolvedEvents state events
+            |> hooks.CheckLifePointGameOver
+
         and pauseOnAwaitingInput
             (sourceCardId: CardId)
             (state: GameState)
@@ -137,7 +141,7 @@ module internal EventResolver =
                                         let registered =
                                             ChainController.registerActivation cleared sourceCardId resolve
 
-                                        Ok (ChainController.afterChainLinkDeclared registered)
+                                        Ok (ChainController.afterChainLinkDeclared foldChainEvents registered)
                                     else
                                         match resolve (boardOf cleared) with
                                         | [] -> Ok cleared
@@ -219,7 +223,7 @@ module internal EventResolver =
                 match state.PendingResolution with
                 | None
                 | Some (FastActionWindow _) ->
-                    ChainController.afterChainLinkDeclared state
+                    ChainController.afterChainLinkDeclared foldChainEvents state
                 | Some (CardInput _) -> state
 
         and runTriggerEffects (state: GameState) (event: Event) : TriggerPassResult =

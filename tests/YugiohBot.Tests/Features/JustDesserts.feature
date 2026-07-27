@@ -44,8 +44,6 @@ Scenario: Just Desserts counts opponent monsters at chain resolution not declara
     And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 1
     When the active player activates "Just Desserts" from set zone allowing for fastActions
     And the active player activates "Test Destroy" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then player 1 has 7500 life points
     And opponent zone 0 is empty
     And player 1 graveyard top is "Test Destroy"

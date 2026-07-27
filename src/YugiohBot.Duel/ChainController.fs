@@ -29,65 +29,18 @@ module internal ChainController =
         | [] -> Chain.Empty
         | _ :: rest -> Chain.FromLinks (List.rev rest)
 
-    let private currentOnClose (state: GameState) : (GameState -> GameState) option =
-        match state.PendingResolution with
-        | Some (FastActionWindow (_, _, onClose)) -> onClose
-        | _ -> None
-
-    let private clearWindowShell (state: GameState) : GameState =
+    let private idle (state: GameState) : GameState =
         { state with
             PendingResolution = None
             AnsweringPlayer = state.PlayerTurn }
 
-    let private finishWindow (state: GameState) : GameState =
-        let onClose = currentOnClose state
-        let cleared = clearWindowShell state
-
-        match onClose with
-        | Some apply -> apply cleared
-        | None -> cleared
+    let private currentContinuations (state: GameState) : (GameState -> GameState) * (GameState -> GameState) =
+        match state.PendingResolution with
+        | Some (FastActionWindow (_, _, afterChain, onPassClose)) -> afterChain, onPassClose
+        | _ -> idle, idle
 
     let private discardWindowContinuation (state: GameState) : GameState =
-        clearWindowShell state
-
-    /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
-    let resolveLIFO (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
-        let rec loop (current: GameState) : GameState =
-            match List.rev current.Chain.Links with
-            | [] ->
-                match current.PendingResolution with
-                | Some (CardInput _) -> current
-                | Some (FastActionWindow _)
-                | None -> finishWindow current
-            | (cardId, resolve) :: _ ->
-                let stateWithoutLink = { current with Chain = dropLastLink current.Chain }
-
-                let stateForResolve =
-                    match controllerOf stateWithoutLink cardId with
-                    | Some owner -> { stateWithoutLink with AnsweringPlayer = owner }
-                    | None -> stateWithoutLink
-
-                let events = resolve (boardOf stateForResolve)
-                let afterEvents =
-                    if List.isEmpty events then
-                        stateForResolve
-                    else
-                        foldEvents stateForResolve events
-
-                if afterEvents.GameOver.IsSome then
-                    let cleared = discardWindowContinuation afterEvents
-
-                    { cleared with
-                        Chain = Chain.Empty
-                        PendingResolution = None
-                        AnsweringPlayer = cleared.PlayerTurn }
-                else
-                    match afterEvents.PendingResolution with
-                    | Some (CardInput _) -> afterEvents
-                    | Some (FastActionWindow _)
-                    | None -> loop afterEvents
-
-        loop state
+        idle state
 
     let private isTrap (data: CardData) =
         match data.info with
@@ -128,66 +81,126 @@ module internal ChainController =
 
         fromHand @ fromSpellTrap @ fromField
 
+    let private answeringForKind (state: GameState) (kind: WindowKind) : PlayerId =
+        match kind with
+        | TurnPlayerFast -> state.PlayerTurn
+        | OpponentFast -> opponentOf state.PlayerTurn
+
     let private windowChoices (state: GameState) (answering: PlayerId) : Action list =
         Pass :: activateActionsFor state answering
 
-    let private withFastActionWindow
+    let private kindForPlayer (state: GameState) (player: PlayerId) : WindowKind =
+        if player = state.PlayerTurn then
+            TurnPlayerFast
+        else
+            OpponentFast
+
+    /// <summary>
+    /// Open a fast window for <paramref name="kind"/>. If that player has no Activates, immediately take Pass
+    /// (<paramref name="onPassClose"/>).
+    /// </summary>
+    let rec private openWindow
         (state: GameState)
-        (answering: PlayerId)
-        (passStreak: int)
-        (onClose: (GameState -> GameState) option)
+        (kind: WindowKind)
+        (afterChain: GameState -> GameState)
+        (onPassClose: GameState -> GameState)
         : GameState =
-        let stateForChoices =
+        let answering = answeringForKind state kind
+        let activates = activateActionsFor state answering
+
+        if List.isEmpty activates then
+            onPassClose (idle state)
+        else
+            let stateForChoices =
+                { state with
+                    AnsweringPlayer = answering
+                    PendingResolution = Some (FastActionWindow (kind, [], afterChain, onPassClose)) }
+
+            let choices = windowChoices stateForChoices answering
+
             { state with
                 AnsweringPlayer = answering
-                PendingResolution = Some (FastActionWindow ([], passStreak, onClose)) }
+                PendingResolution = Some (FastActionWindow (kind, choices, afterChain, onPassClose)) }
 
-        let choices = windowChoices stateForChoices answering
+    /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
+    let resolveLIFO
+        (foldEvents: GameState -> Events -> GameState)
+        (afterChain: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        let rec loop (current: GameState) : GameState =
+            match List.rev current.Chain.Links with
+            | [] -> afterChain (idle current)
+            | (cardId, resolve) :: _ ->
+                let stateWithoutLink = { current with Chain = dropLastLink current.Chain }
 
-        { state with
-            AnsweringPlayer = answering
-            PendingResolution = Some (FastActionWindow (choices, passStreak, onClose)) }
+                let stateForResolve =
+                    match controllerOf stateWithoutLink cardId with
+                    | Some owner -> { stateWithoutLink with AnsweringPlayer = owner }
+                    | None -> stateWithoutLink
 
-    let openResponseWindow (state: GameState) : GameState =
-        let onClose = currentOnClose state
+                let resolveEvents = resolve (boardOf stateForResolve)
+                let events = resolveEvents @ [ Resolved cardId ]
+                let afterEvents = foldEvents stateForResolve events
 
-        let answering =
-            match List.tryLast state.Chain.Links with
-            | Some (cardId, _) ->
-                match controllerOf state cardId with
-                | Some controller -> opponentOf controller
-                | None -> opponentOf state.PlayerTurn
-            | None -> state.PlayerTurn
+                if afterEvents.GameOver.IsSome then
+                    let cleared = discardWindowContinuation afterEvents
 
-        withFastActionWindow state answering 0 onClose
-
-    let afterChainLinkDeclared (state: GameState) : GameState =
-        openResponseWindow state
-
-    let openOpportunityWindow (state: GameState) (onClose: (GameState -> GameState) option) : GameState =
-        withFastActionWindow state state.PlayerTurn 0 onClose
-
-    let handlePass (foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
-        match state.PendingResolution with
-        | Some (FastActionWindow (_, passStreak, onClose)) ->
-            let streak = passStreak + 1
-
-            if streak >= 2 then
-                let state = { state with PendingResolution = Some (FastActionWindow ([], streak, onClose)) }
-
-                if not state.Chain.IsEmpty then
-                    resolveLIFO foldEvents state
+                    { cleared with
+                        Chain = Chain.Empty
+                        PendingResolution = None
+                        AnsweringPlayer = cleared.PlayerTurn }
                 else
-                    finishWindow state
-            else
-                let answering = opponentOf state.AnsweringPlayer
-                withFastActionWindow state answering streak onClose
-        | _ -> state
+                    match afterEvents.PendingResolution with
+                    | Some (CardInput _) -> afterEvents
+                    | Some (FastActionWindow _)
+                    | None -> loop afterEvents
 
-    let resetPassStreak (state: GameState) : GameState =
+        loop state
+
+    /// <summary>
+    /// After a new chain link: opponent-of-activator window, then activator, then LIFO resolve.
+    /// Continuations come from the surrounding window when present; otherwise idle.
+    /// </summary>
+    let afterChainLinkDeclared
+        (foldEvents: GameState -> Events -> GameState)
+        (state: GameState)
+        : GameState =
+        let afterChain, _ = currentContinuations state
+
+        match List.tryLast state.Chain.Links with
+        | None -> afterChain (idle state)
+        | Some (cardId, _) ->
+            match controllerOf state cardId with
+            | None -> afterChain (idle state)
+            | Some activator ->
+                let opponent = opponentOf activator
+
+                let resolveThenAfter (s: GameState) =
+                    resolveLIFO foldEvents afterChain s
+
+                let openActivatorWindow (s: GameState) =
+                    openWindow s (kindForPlayer s activator) afterChain resolveThenAfter
+
+                openWindow state (kindForPlayer state opponent) afterChain openActivatorWindow
+
+    /// <summary>
+    /// Opportunity pair: turn-player window, then non-turn-player window, then <paramref name="onPassClose"/>.
+    /// </summary>
+    let openOpportunityWindow
+        (state: GameState)
+        (afterChain: GameState -> GameState)
+        (onPassClose: GameState -> GameState)
+        : GameState =
+        let openOpponentWindow (s: GameState) =
+            openWindow s OpponentFast afterChain onPassClose
+
+        openWindow state TurnPlayerFast afterChain openOpponentWindow
+
+    /// <summary>One Pass yields: run this window's <c>onPassClose</c> (next window, resolve, or commit).</summary>
+    let handlePass (_foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =
         match state.PendingResolution with
-        | Some (FastActionWindow (choices, _, onClose)) ->
-            { state with PendingResolution = Some (FastActionWindow (choices, 0, onClose)) }
+        | Some (FastActionWindow (_, _, _, onPassClose)) -> onPassClose (idle state)
         | _ -> state
 
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =

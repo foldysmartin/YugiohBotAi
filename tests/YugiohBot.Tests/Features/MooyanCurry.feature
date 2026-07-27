@@ -1,16 +1,17 @@
 Feature: Mooyan Curry
 
-Scenario: After player target selection Mooyan declares CL1 and opens a response window
+Scenario: After player target selection Mooyan with no responses resolves immediately
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And the active player has spell "Mooyan Curry" in hand
     When the active player activates "Mooyan Curry" from hand
     And the active player selects player 1 allowing for fastActions
-    Then a fast-action window is open
-    And the chain is not empty
-    And the active player is player 2
-    And available actions include Pass
+    Then player 1 has 8200 life points
+    And player 1 graveyard top is "Mooyan Curry"
+    And the chain is empty
+    And no pending resolution is open
+    And available actions do not include Pass
 
 Scenario: Activate and select self gains 200 LP
     Given player 1 has a deck of 10 cards

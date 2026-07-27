@@ -112,7 +112,6 @@ Scenario: Selected Set Trap leaves field before resolve fizzles
     Then the chain is not empty
     When the active player activates "Test Destroy" from set zone allowing for fastActions
     And the active player passes
-    And the active player passes
     Then player 2 has an empty spell trap zone 0
     And player 2 graveyard top is "Test Destroy"
     And zone 0 has a face-up attack monster "Reaper of the Cards"

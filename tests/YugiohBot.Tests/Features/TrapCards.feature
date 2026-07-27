@@ -24,9 +24,13 @@ Scenario: Activate from set records ActivatedOnTurn and keeps SetOnTurn
     And the active player has trap "Just Desserts" in hand
     And the active player sets spell trap "Just Desserts" to zone 0
     And the active player ends their turn
+    And player 2 spell trap zone 1 has face-down test trap "Test Destroy" for monster "Alpha" set on turn 1
+    And player 1 zone 0 already has a face-up attack monster "Alpha" with 1000 atk and 1000 def
     And the active player ends their turn
     When the active player activates "Just Desserts" from set zone allowing for fastActions
-    Then "Just Desserts" ActivatedOnTurn is 3
+    Then a fast-action window is open
+    And the chain is not empty
+    And "Just Desserts" ActivatedOnTurn is 3
     And "Just Desserts" SetOnTurn is 1
 
 Scenario: Same-turn Activate via apply returns CannotActivate

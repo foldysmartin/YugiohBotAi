@@ -305,6 +305,11 @@ module internal Game =
     let private findDefender (state: GameState) defenderCardId =
         BattlePipeline.findDefender state defenderCardId
 
+    let private idleWindowContinuation (s: GameState) : GameState =
+        { s with
+            PendingResolution = None
+            AnsweringPlayer = s.PlayerTurn }
+
     let rec private handleCardApplyResult
         (sourceCardId: CardId)
         (state: DuelState)
@@ -338,16 +343,19 @@ module internal Game =
                             { gs with PendingResolution = None })
 
                 if ChainController.isFaceUpSpellOrTrap (DuelStateAccess.toGameState stateAfterContinue) sourceCardId then
-                    let cleared =
-                        DuelStateAccess.withGameState stateAfterContinue (fun gs ->
-                            { gs with PendingResolution = None })
-
                     let registered =
-                        fromGameState cleared (
-                            ChainController.registerActivation (DuelStateAccess.toGameState cleared) sourceCardId resolve)
+                        fromGameState stateAfterContinue (
+                            ChainController.registerActivation
+                                (DuelStateAccess.toGameState stateAfterContinue)
+                                sourceCardId
+                                resolve)
+
+                    let foldGs (gs: GameState) (events: Events) =
+                        foldEventsForChain stateAfterContinue gs events
 
                     let afterDeclare =
-                        fromGameState registered (ChainController.afterChainLinkDeclared (DuelStateAccess.toGameState registered))
+                        fromGameState registered (
+                            ChainController.afterChainLinkDeclared foldGs (DuelStateAccess.toGameState registered))
 
                     match tryResumeBattleDamage afterDeclare with
                     | stateAfter when (DuelStateAccess.pendingResolution stateAfter).IsSome -> stateAfter
@@ -364,7 +372,10 @@ module internal Game =
 
                         match afterIdle with
                         | OpenOpportunityWindow when (DuelStateAccess.chain idle).IsEmpty && (DuelStateAccess.gameOver idle).IsNone ->
-                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState idle) None
+                            ChainController.openOpportunityWindow
+                                (DuelStateAccess.toGameState idle)
+                                idleWindowContinuation
+                                idleWindowContinuation
                             |> fun gs -> fromGameState idle gs
                         | OpenOpportunityWindow
                         | RemainIdle -> idle)
@@ -545,7 +556,7 @@ module internal Game =
         | None ->
             match DuelStateAccess.pendingResolution state with
             | Some (CardInput (_, choices, _)) -> choices
-            | Some (FastActionWindow (choices, _, _)) -> choices
+            | Some (FastActionWindow (_, choices, _, _)) -> choices
             | None ->
                 match DuelStateAccess.phase state with
                 | MainPhase1 ->
@@ -593,9 +604,7 @@ module internal Game =
                     match activateFromFieldEvents state fieldCard player zone with
                     | Error error -> Error error
                     | Ok events ->
-                        let afterReset =
-                            fromGameState state (ChainController.resetPassStreak (DuelStateAccess.toGameState state))
-                        handleCardApplyResult fieldCard.Data.id afterReset RemainIdle (
+                        handleCardApplyResult fieldCard.Data.id state RemainIdle (
                             Ok (ActionResolution.Resolvable (fun _ -> events))
                         )
         | Some (BoardQueries.InHand _) -> Error (CardNotOnField cardId)
@@ -622,13 +631,16 @@ module internal Game =
                                 && (DuelStateAccess.pendingResolution stateAfterInput).IsNone
                                 && not (DuelStateAccess.chain stateAfterInput).IsEmpty
                             then
-                                ChainController.resolveLIFO (fun gs events -> foldEventsForChain state gs events) (DuelStateAccess.toGameState stateAfterInput)
+                                ChainController.resolveLIFO
+                                    (fun gs events -> foldEventsForChain state gs events)
+                                    idleWindowContinuation
+                                    (DuelStateAccess.toGameState stateAfterInput)
                                 |> fun gs -> fromGameState stateAfterInput gs
                             else
                                 stateAfterInput
 
                         tryResumeBattleDamage afterLifo)
-            | Some (FastActionWindow (choices, _, _)) ->
+            | Some (FastActionWindow (_, choices, _, _)) ->
                 if not (List.contains action choices) then
                     Error (ActionNotAvailable action)
                 else
@@ -638,9 +650,7 @@ module internal Game =
                             ChainController.handlePass (fun gs events -> foldEventsForChain state gs events) (DuelStateAccess.toGameState state)
                             |> fun gs -> fromGameState state gs)
                     | Activate cardId ->
-                        let afterReset =
-                            fromGameState state (ChainController.resetPassStreak (DuelStateAccess.toGameState state))
-                        applyActivate afterReset cardId
+                        applyActivate state cardId
                     | _ -> Error (ActionNotAvailable action)
             | None ->
                 let gs = DuelStateAccess.toGameState state
@@ -737,17 +747,21 @@ module internal Game =
                     match DuelStateAccess.phase state with
                     | MainPhase1 when DuelStateAccess.turnNumber state = 1 -> Error BattlePhaseNotAllowedOnTurnOne
                     | MainPhase1 ->
+                        let commit (s: GameState) =
+                            eventResolver.ResolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))
+
                         Ok (
-                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState state) (Some (fun s ->
-                                eventResolver.ResolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))))
+                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState state) commit commit
                             |> fun gs -> fromGameState state gs)
                     | _ -> Error (ActionNotAvailable action)
                 | EnterMainPhase2 ->
                     match DuelStateAccess.phase state with
                     | BattlePhase BattleStep.Battle ->
+                        let commit (s: GameState) =
+                            eventResolver.ResolveEvent s (PhaseChanged MainPhase2)
+
                         Ok (
-                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState state) (Some (fun s ->
-                                eventResolver.ResolveEvent s (PhaseChanged MainPhase2)))
+                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState state) commit commit
                             |> fun gs -> fromGameState state gs)
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
@@ -774,7 +788,10 @@ module internal Game =
                     match DuelStateAccess.phase state with
                     | MainPhase1 | MainPhase2 | BattlePhase BattleStep.Battle ->
                         Ok (
-                            ChainController.openOpportunityWindow (DuelStateAccess.toGameState state) (Some applyEndTurn)
+                            ChainController.openOpportunityWindow
+                                (DuelStateAccess.toGameState state)
+                                applyEndTurn
+                                applyEndTurn
                             |> fun gs -> fromGameState state gs)
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)

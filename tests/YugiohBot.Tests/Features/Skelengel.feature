@@ -63,8 +63,6 @@ Scenario: Flip Summon still draws when Skelengel leaves the field mid-chain
     When the active player flips monster in zone 0 allowing for fastActions
     Then the chain is not empty
     When the active player activates "Test Destroy" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then zone 0 is empty
     And player 1 graveyard top is "Skelengel"
     And player 2 graveyard top is "Test Destroy"

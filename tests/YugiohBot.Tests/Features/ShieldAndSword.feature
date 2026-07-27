@@ -96,8 +96,6 @@ Scenario: CL2 destroy removes a monster before Shield & Sword resolves
     And the active player has spell "Shield & Sword" in hand
     When the active player activates "Shield & Sword" from hand allowing for fastActions
     And the active player activates "Test Destroy" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then zone 0 is empty
     And zone 1 has effective attack 200 and defense 300
     And player 1 graveyard top is "Shield & Sword"
@@ -115,8 +113,6 @@ Scenario: Shield & Sword reads the board at chain resolution not declaration
     And the active player has spell "Shield & Sword" in hand
     When the active player activates "Shield & Sword" from hand allowing for fastActions
     And the active player activates "Test Reveal" from set zone allowing for fastActions
-    And the active player passes
-    And the active player passes
     Then zone 0 has effective attack 1500 and defense 2200
     And zone 1 has effective attack 200 and defense 300
     And player 1 graveyard top is "Shield & Sword"
