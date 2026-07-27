@@ -11,25 +11,28 @@ module internal GameQueriesImpl =
 
     let answeringPlayer (state: DuelState) = state.AnsweringPlayer
 
-    let playerTurn (state: DuelState) = state.Board.PlayerTurn
+    let private toBoardCardLocation =
+        function
+        | BoardQueries.InHand player -> InHand player
+        | BoardQueries.OnField (player, zone) -> OnField (player, zone)
+        | BoardQueries.InGraveyard player -> InGraveyard player
+        | BoardQueries.InDeck player -> InDeck player
 
-    let answeringPlayerZones (state: DuelState) = state.Zones.[state.AnsweringPlayer]
+    let private boardFromGameState (state: GameState) =
+        CardDataProjection.ofGameStateBoardFields state
 
-    let playerTurnZones (state: DuelState) = state.Zones.[state.Board.PlayerTurn]
-
-    let private findInPlayerZones (player: PlayerId) (zones: PlayerZones) (cardId: CardId) : CardLocation =
+    let private findInPlayerZones (player: PlayerId) (zones: PlayerZones) (cardId: CardId) : CardLocation option =
         if zones.Hand |> List.exists (fun card -> card.id = cardId) then
-            InHand player
+            Some (InHand player)
         else
             let monsterZone =
                 zones.MonsterZones
                 |> List.mapi (fun index monster ->
-                    monster |> Option.bind (fun fieldMonster ->
-                        if fieldMonster.Card.id = cardId then Some index else None))
+                    monster |> Option.bind (fun fieldMonster -> if fieldMonster.Card.id = cardId then Some index else None))
                 |> List.tryPick id
 
             match monsterZone with
-            | Some zoneIndex -> OnField (player, FieldZone.MonsterZone zoneIndex)
+            | Some zoneIndex -> Some (OnField (player, FieldZone.MonsterZone zoneIndex))
             | None ->
                 let spellTrapZone =
                     zones.SpellTrapZones
@@ -40,148 +43,25 @@ module internal GameQueriesImpl =
                     |> List.tryPick id
 
                 match spellTrapZone with
-                | Some zoneIndex -> OnField (player, FieldZone.SpellTrapZone zoneIndex)
+                | Some zoneIndex -> Some (OnField (player, FieldZone.SpellTrapZone zoneIndex))
                 | None ->
                     match zones.FieldZone with
-                    | Some fieldSpell when fieldSpell.Card.id = cardId -> OnField (player, FieldSpellZone)
+                    | Some fieldSpell when fieldSpell.Card.id = cardId -> Some (OnField (player, FieldSpellZone))
                     | _ ->
                         if zones.Graveyard |> List.exists (fun card -> card.id = cardId) then
-                            InGraveyard player
+                            Some (InGraveyard player)
                         elif zones.Deck |> List.exists (fun card -> card.id = cardId) then
-                            InDeck player
+                            Some (InDeck player)
                         else
-                            NotFound
+                            None
 
-    let findCardLocation (state: DuelState) (cardId: CardId) : CardLocation =
-        state.Zones
+    let private findCardLocationInZones (zonesMap: Map<PlayerId, PlayerZones>) (cardId: CardId) =
+        zonesMap
         |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            match findInPlayerZones player zones cardId with
-            | NotFound -> None
-            | location -> Some location)
+        |> List.tryPick (fun (player, zones) -> findInPlayerZones player zones cardId)
         |> Option.defaultValue NotFound
 
-    let findCardLocationFromGameState (state: GameState) (cardId: CardId) : CardLocation =
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            match findInPlayerZones player zones cardId with
-            | NotFound -> None
-            | location -> Some location)
-        |> Option.defaultValue NotFound
-
-    let emptyMonsterZoneIndices (zones: PlayerZones) =
-        zones.MonsterZones
-        |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
-        |> List.choose id
-
-    let emptySpellTrapZoneIndices (zones: PlayerZones) =
-        zones.SpellTrapZones
-        |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
-        |> List.choose id
-
-    let monstersInZone (zones: PlayerZones) =
-        zones.MonsterZones
-        |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
-        |> List.choose id
-
-    let monsterStats (monster: FieldMonster) =
-        match monster.Card.info with
-        | CardInfo.Monster (_, printedAtk, printedDef, _, _, _) ->
-            let originalBase =
-                monster.Modifications
-                |> List.tryFindBack (function OriginalAttackDefense _ -> true | _ -> false)
-                |> Option.map (function
-                    | OriginalAttackDefense (attack, defense, _) -> attack, defense
-                    | _ -> printedAtk, printedDef)
-
-            let baseAtk, baseDef =
-                match originalBase with
-                | Some (attack, defense) -> attack, defense
-                | None -> printedAtk, printedDef
-
-            let swapCount =
-                monster.Modifications
-                |> List.filter (function SwapAttackAndDefense _ -> true | _ -> false)
-                |> List.length
-
-            let swappedAtk, swappedDef =
-                if swapCount % 2 = 1 then (baseDef, baseAtk)
-                else (baseAtk, baseDef)
-
-            let atkBonus =
-                monster.Modifications
-                |> List.sumBy (function
-                    | AttackIncrease (amount, _) -> amount
-                    | AttackDecrease (amount, _) -> -amount
-                    | _ -> 0)
-
-            let defBonus =
-                monster.Modifications
-                |> List.sumBy (function
-                    | DefenseIncrease (amount, _) -> amount
-                    | DefenseDecrease (amount, _) -> -amount
-                    | _ -> 0)
-
-            max 0 (swappedAtk + atkBonus), max 0 (swappedDef + defBonus)
-        | _ -> 0, 0
-
-    let canNormalSummonOrSet (state: DuelState) =
-        match state.Zones |> Map.tryFind state.AnsweringPlayer with
-        | None -> false
-        | Some zones -> zones.NormalSummonOnTurn <> Some state.Board.TurnNumber
-
-    let canNormalSummonOrSetFromGameState (state: GameState) =
-        match state.Zones |> Map.tryFind state.AnsweringPlayer with
-        | None -> false
-        | Some zones -> zones.NormalSummonOnTurn <> Some state.TurnNumber
-
-    let isMainPhase (state: DuelState) =
-        state.Board.Phase = MainPhase1 || state.Board.Phase = MainPhase2
-
-    let isMainPhaseFromGameState (state: GameState) =
-        state.Phase = MainPhase1 || state.Phase = MainPhase2
-
-    let isBattlePhaseIdle (state: DuelState) =
-        state.Board.Phase = BattlePhase BattleStep.Battle
-
-    let isBattlePhaseIdleFromGameState (state: GameState) =
-        state.Phase = BattlePhase BattleStep.Battle
-
-    let spellTrapZoneCount = 5
-
-    let isSpellTrapZoneEmpty (zones: PlayerZones) (zoneIndex: int) =
-        zones.SpellTrapZones.[zoneIndex].IsNone
-
-    let allSpellTrapZonesEmpty (zones: PlayerZones) =
-        zones.SpellTrapZones |> List.forall Option.isNone
-
-    let isFieldZoneEmpty (zones: PlayerZones) =
-        zones.FieldZone.IsNone
-
-    let findFieldMonsterByCardId (state: DuelState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            zones.MonsterZones
-            |> List.mapi (fun index monster ->
-                monster
-                |> Option.bind (fun fieldMonster ->
-                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
-            |> List.tryPick id)
-
-    let findFieldMonsterByCardIdFromGameState (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            zones.MonsterZones
-            |> List.mapi (fun index monster ->
-                monster
-                |> Option.bind (fun fieldMonster ->
-                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
-            |> List.tryPick id)
-
-    let private equippedToInZones (zonesMap: Map<PlayerId, PlayerZones>) (equipCardId: CardId) : CardId option =
+    let private equippedToInDuelZones (zonesMap: Map<PlayerId, PlayerZones>) (equipCardId: CardId) : CardId option =
         let fromSpellTrapZones =
             zonesMap
             |> Map.toList
@@ -203,13 +83,7 @@ module internal GameQueriesImpl =
                     fieldSpell.EquippedTo
                 | _ -> None)
 
-    let equippedTo (state: DuelState) (equipCardId: CardId) : CardId option =
-        equippedToInZones state.Zones equipCardId
-
-    let equippedToFromGameState (state: GameState) (equipCardId: CardId) : CardId option =
-        equippedToInZones state.Zones equipCardId
-
-    let private equipsOnMonsterInZones (zonesMap: Map<PlayerId, PlayerZones>) (monsterCardId: CardId) : CardId list =
+    let private equipsOnMonsterInDuelZones (zonesMap: Map<PlayerId, PlayerZones>) (monsterCardId: CardId) : CardId list =
         let fromSpellTrapZones =
             zonesMap
             |> Map.toList
@@ -234,14 +108,119 @@ module internal GameQueriesImpl =
 
         fromSpellTrapZones @ fromFieldZone
 
+    let playerTurn (state: DuelState) = BoardQueries.playerTurn state.Board
+
+    let answeringPlayerZones (state: DuelState) = state.Zones.[state.AnsweringPlayer]
+
+    let playerTurnZones (state: DuelState) = state.Zones.[BoardQueries.playerTurn state.Board]
+
+    let findCardLocation (state: DuelState) (cardId: CardId) : CardLocation =
+        BoardQueries.findCardLocation state.Board cardId
+        |> Option.map toBoardCardLocation
+        |> Option.defaultWith (fun () -> findCardLocationInZones state.Zones cardId)
+
+    let findCardLocationFromGameState (state: GameState) (cardId: CardId) : CardLocation =
+        BoardQueries.findCardLocation (boardFromGameState state) cardId
+        |> Option.map toBoardCardLocation
+        |> Option.defaultValue NotFound
+
+    let emptyMonsterZoneIndices (zones: PlayerZones) =
+        zones
+        |> CardDataProjection.ofPlayerZones
+        |> BoardQueries.emptyMonsterZoneIndices
+
+    let emptySpellTrapZoneIndices (zones: PlayerZones) =
+        zones
+        |> CardDataProjection.ofPlayerZones
+        |> BoardQueries.emptySpellTrapZoneIndices
+
+    let monstersInZone (zones: PlayerZones) =
+        zones.MonsterZones
+        |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
+        |> List.choose id
+
+    let monsterStats (monster: FieldMonster) =
+        monster
+        |> CardDataProjection.ofFieldMonster
+        |> BoardQueries.monsterStats
+
+    let canNormalSummonOrSet (state: DuelState) =
+        BoardQueries.canNormalSummonOrSet state.AnsweringPlayer state.Board
+
+    let canNormalSummonOrSetFromGameState (state: GameState) =
+        BoardQueries.canNormalSummonOrSet state.AnsweringPlayer (boardFromGameState state)
+
+    let isMainPhase (state: DuelState) =
+        BoardQueries.isMainPhase state.Board
+
+    let isMainPhaseFromGameState (state: GameState) =
+        BoardQueries.isMainPhase (boardFromGameState state)
+
+    let isBattlePhaseIdle (state: DuelState) =
+        BoardQueries.isBattlePhaseIdle state.Board
+
+    let isBattlePhaseIdleFromGameState (state: GameState) =
+        BoardQueries.isBattlePhaseIdle (boardFromGameState state)
+
+    let spellTrapZoneCount = BoardQueries.spellTrapZoneCount
+
+    let isSpellTrapZoneEmpty (zones: PlayerZones) (zoneIndex: int) =
+        zones
+        |> CardDataProjection.ofPlayerZones
+        |> fun boardZones -> BoardQueries.isSpellTrapZoneEmpty boardZones zoneIndex
+
+    let allSpellTrapZonesEmpty (zones: PlayerZones) =
+        zones
+        |> CardDataProjection.ofPlayerZones
+        |> BoardQueries.allSpellTrapZonesEmpty
+
+    let isFieldZoneEmpty (zones: PlayerZones) =
+        zones
+        |> CardDataProjection.ofPlayerZones
+        |> BoardQueries.isFieldZoneEmpty
+
+    let findFieldMonsterByCardId (state: DuelState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (player, zones) ->
+            zones.MonsterZones
+            |> List.mapi (fun index monster ->
+                monster
+                |> Option.bind (fun fieldMonster ->
+                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
+            |> List.tryPick id)
+
+    let findFieldMonsterByCardIdFromGameState (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (player, zones) ->
+            zones.MonsterZones
+            |> List.mapi (fun index monster ->
+                monster
+                |> Option.bind (fun fieldMonster ->
+                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
+            |> List.tryPick id)
+
+    let equippedTo (state: DuelState) (equipCardId: CardId) : CardId option =
+        BoardQueries.equippedTo state.Board equipCardId
+        |> Option.orElseWith (fun () -> equippedToInDuelZones state.Zones equipCardId)
+
+    let equippedToFromGameState (state: GameState) (equipCardId: CardId) : CardId option =
+        BoardQueries.equippedTo (boardFromGameState state) equipCardId
+
     let equipsOnMonster (state: DuelState) (monsterCardId: CardId) : CardId list =
-        equipsOnMonsterInZones state.Zones monsterCardId
+        let fromBoard = BoardQueries.equipsOnMonster state.Board monsterCardId
+
+        if List.isEmpty fromBoard then
+            equipsOnMonsterInDuelZones state.Zones monsterCardId
+        else
+            fromBoard
 
     let equipsOnMonsterFromGameState (state: GameState) (monsterCardId: CardId) : CardId list =
-        equipsOnMonsterInZones state.Zones monsterCardId
+        BoardQueries.equipsOnMonster (boardFromGameState state) monsterCardId
 
     let answeringPlayerZonesFromGameState (state: GameState) = state.Zones.[state.AnsweringPlayer]
 
-    let playerTurnFromGameState (state: GameState) = state.PlayerTurn
+    let playerTurnFromGameState (state: GameState) = BoardQueries.playerTurn (boardFromGameState state)
 
     let playerTurnZonesFromGameState (state: GameState) = state.Zones.[state.PlayerTurn]

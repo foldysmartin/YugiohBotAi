@@ -9,6 +9,8 @@
     <Compile Include="BoardType.fs" />
     <Compile Include="Board.fsi" />
     <Compile Include="Board.fs" />
+    <Compile Include="BoardQueries.fsi" />
+    <Compile Include="BoardQueries.fs" />
   </ItemGroup>
 
 </Project>
