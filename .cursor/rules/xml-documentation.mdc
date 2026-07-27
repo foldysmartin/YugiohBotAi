@@ -22,11 +22,11 @@ Use **full XML signatures** in `cref` (F# format). Validate with `WarnOn 3390` (
 ## Record types
 
 - Document every public `type`.
-- For `Card` in `GameStateType.fsi`, document **each** of the 14 function fields with `<summary>`, `<returns>` where applicable, and `<seealso>` for public type dependencies.
+- For public records with many function fields (for example effect hooks on `CardEffects`), document **each** field with `<summary>`, `<returns>` where applicable, and `<seealso>` for public type dependencies.
 
 ## Module functions
 
-Every public `val` in facade modules (`Duel`, `BoardQueries`, `Shuffle`, `Cards`, …) requires full XML including cross-references to types in signatures and `<remarks>` when delegating to internal modules.
+Every public `val` in facade modules (`Duel`, `Board`, `BoardQueries`, `Shuffle`, `Cards`, …) requires full XML including cross-references to types in signatures and `<remarks>` when delegating to internal modules.
 
 ## Do not
 

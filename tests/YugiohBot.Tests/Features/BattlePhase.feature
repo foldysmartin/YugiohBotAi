@@ -182,7 +182,6 @@ Scenario: Enter Battle Phase with no fast effects reaches idle Battle Step
     And zone 0 already has a face-up attack monster "Dragon" with 2500 atk and 2000 def
     And the active player enters Battle Phase
     Then the phase is Battle Phase Battle
-    And no pending resolution is open
     And available actions include EnterMainPhase2
     And available actions do not include Pass
 
@@ -198,8 +197,8 @@ Scenario: Attack with no fast effects returns to idle Battle Step
     And the active player attacks with "Dragon" targeting opponent "Warrior"
     Then the phase is Battle Phase Battle
     And opponent zone 1 is empty
-    And no pending resolution is open
     And available actions include EnterMainPhase2
+    And available actions do not include Pass
 
 Scenario: Cannot attack own monster
     Given player 1 has a deck of 10 cards

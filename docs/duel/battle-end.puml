@@ -1,0 +1,42 @@
+@startuml battle-end
+title Battle End (BES1 / BES2 → MP2 or End)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> EnterEnd : leave-Battle commit\nPhaseChanged (BattlePhase End)
+EnterEnd --> BA
+BA --> BES1
+
+state BES1 as "BES1 — TP fast" {
+  BES1 : Activate → afterChain = BES1
+  BES1 : Pass / auto-skip → BES2
+}
+state BES2 as "BES2 — NTP fast" {
+  BES2 : Activate → afterChain = BES1
+  BES2 : Pass / auto-skip → destination
+}
+
+BES1 --> BES2
+BES2 --> MP2 : EnterMainPhase2 path\nPhaseChanged MainPhase2
+BES2 --> EndFlow : EnterEndPhase path\n→ End Phase flow (end.puml)
+
+MP2 --> [*]
+EndFlow --> [*]
+
+note right of CA
+  Empty BES windows auto-skip;
+  callers observe MP2 or End idle.
+end note
+
+TE -[hidden]-> CR
+@enduml

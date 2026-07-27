@@ -1,0 +1,52 @@
+@startuml end
+title End Phase (Ep1–Ep3 → TurnEnded → Draw)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> EnterEnd : leave commit\nPhaseChanged EndPhase
+EnterEnd --> BA
+BA --> Ep1
+
+state Ep1 as "Ep1 — trigger checkpoint" {
+  Ep1 : triggers / open chain → stay Ep1
+  Ep1 : clear → Ep2
+}
+state Ep2 as "Ep2 — TP fast" {
+  Ep2 : Activate → afterChain = Ep1
+  Ep2 : Pass / auto-skip → Ep3
+}
+state Ep3 as "Ep3 — NTP fast" {
+  Ep3 : Activate → afterChain = Ep1
+  Ep3 : Pass / auto-skip → TurnEnded
+}
+
+Ep1 --> Ep2
+Ep2 --> Ep3
+Ep3 --> TurnEnded : Board.apply TurnEnded\n(triggers see ending PlayerTurn first)
+TurnEnded --> DrawPhase : PhaseChanged DrawPhase
+DrawPhase --> Drawn : TurnNumber > 1 → Drawn
+DrawPhase --> D1 : turn-1 skip Drawn
+Drawn --> D1
+D1 --> D2 : see draw.puml
+D2 --> MainPhase1 : PhaseChanged MainPhase1
+
+MainPhase1 --> [*]
+
+note bottom
+  No hand-size discard in this engine.
+  Empty Ep/D windows are not player-visible.
+end note
+
+TE -[hidden]-> CR
+CA -[hidden]-> BA
+@enduml

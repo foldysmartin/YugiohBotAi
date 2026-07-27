@@ -1,0 +1,40 @@
+@startuml battle-start
+title Battle Start (BS1 / BS2)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> EnterStart : leave-MP1 commit\nPhaseChanged (BattlePhase Start)
+EnterStart --> BA
+BA --> BS1
+
+state BS1 as "BS1 — TP fast" {
+  BS1 : Activate → afterChain = BS1
+  BS1 : Pass / auto-skip → BS2
+}
+state BS2 as "BS2 — NTP fast" {
+  BS2 : Activate → afterChain = BS1
+  BS2 : Pass / auto-skip → Battle Step
+}
+
+BS1 --> BS2
+BS2 --> EnterBattle : PhaseChanged (BattlePhase Battle)
+EnterBattle --> BA2 : Board.apply
+BA2 --> BB1 : idle Battle Step (BB1)
+
+note right of CA
+  Start windows appear only when
+  Pass ∈ actions (legal Activates).
+end note
+
+TE -[hidden]-> CR
+@enduml

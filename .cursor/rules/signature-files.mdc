@@ -9,7 +9,7 @@ Each library project under `src/` exposes its cross-project surface through **`.
 
 ## Scope
 
-Applies to the six library projects: `YugiohBot.Shuffle`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`.
+Applies to the seven library projects: `YugiohBot.Shuffle`, `Board`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`.
 
 Console and test projects do not use `.fsi` files.
 
@@ -20,10 +20,11 @@ Console and test projects do not use `.fsi` files.
 - **Internal `*.fs` files** — `module internal` or `type internal`; no `.fsi`.
 - **`Program.fs`** — exempt from pairing and internal-module requirement.
 
-## Duel type clusters
+## Type clusters
 
-- `DuelType.fsi` — standalone domain types (`PlayerId`, `Phase`, `GameAction`, …).
-- `GameStateType.fsi` — mutually recursive cluster (`CardEffects` through `GameState`); do not split `and`-linked types.
+- `BoardType.fsi` — mechanical domain types (`PlayerId`, `Phase`, `Event`, `BoardState`, …).
+- `DuelType.fsi` / `DuelStateType.fsi` / related Duel signatures — actions, errors, `Card` / `CardEffects`, `DuelState`.
+- Do not split mutually recursive `and`-linked type clusters across files.
 
 ## Compile order
 
@@ -52,10 +53,11 @@ Unpaired `.fs` files (no matching `.fsi`) must declare `module internal` or `typ
 
 - Downstream projects and TickSpec step bindings use **`.fsi` surface only** — never call `internal` modules.
 - Test helpers live in `tests/YugiohBot.Tests/StepDefinitions/` — not in production `.fsi`.
+- Tests must not call `Board.apply`; use `Duel.createGame` / `createOnGoingGame` / `apply`.
 
 ## Architecture tests
 
-`SignatureFilesExist`, `FsiImplementationPairs`, `NonPublicFilesAreInternal`, `NoLegacyPublicApiFiles`.
+`SignatureFilesExist`, `FsiImplementationPairs`, `NonPublicFilesAreInternal`, `NoLegacyPublicApiFiles`, `NoModuleLevelMutable`, `NoBoardApplyCalls under tests`.
 
 ## Do not
 

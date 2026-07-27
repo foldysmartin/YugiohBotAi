@@ -145,34 +145,38 @@ let private cardsFromExistingEffects (state: DuelState) (zones: Map<PlayerId, Bo
         | Some data -> Some { Data = data; Effects = effects }
         | None -> None)
 
-let private rebindFixtureState (state: DuelState) (zones: Map<PlayerId, Board.PlayerZones>) : DuelState =
+let private rebindFixtureBoard
+    (state: DuelState)
+    (board: Board.BoardState)
+    (answeringPlayer: PlayerId)
+    : DuelState =
     let board =
         Board.create
-            state.Board.PlayerTurn
-            state.Board.TurnNumber
-            state.Board.Phase
-            zones
-            state.Board.LifePoints
+            board.PlayerTurn
+            board.TurnNumber
+            board.Phase
+            board.Zones
+            board.LifePoints
         |> fun created ->
             {
                 created with
-                    GameOver = state.Board.GameOver
-                    Chain = state.Board.Chain
-                    AdditionalVisibility = state.Board.AdditionalVisibility
+                    GameOver = board.GameOver
+                    Chain = board.Chain
+                    AdditionalVisibility = board.AdditionalVisibility
             }
 
     let skeleton =
         {
             Board = board
             EventHistory = state.EventHistory
-            AnsweringPlayer = state.AnsweringPlayer
+            AnsweringPlayer = answeringPlayer
             PendingResolution = state.PendingResolution
             Chain = state.Chain
             Effects = Map.empty
         }
 
     let allCards =
-        cardsFromExistingEffects state zones
+        cardsFromExistingEffects state board.Zones
         |> List.fold (fun map card -> Map.add card.Data.id card map) cardBag
         |> Map.toList
         |> List.map snd
@@ -181,8 +185,21 @@ let private rebindFixtureState (state: DuelState) (zones: Map<PlayerId, Board.Pl
     | Ok rebound -> rebound
     | Error error -> failwith $"createOnGoingGame fixture rebind failed: {error}"
 
+let private rebindFixtureState (state: DuelState) (zones: Map<PlayerId, Board.PlayerZones>) : DuelState =
+    rebindFixtureBoard state { state.Board with Zones = zones } state.AnsweringPlayer
+
 let withUpdatedZones (state: DuelState) (updatedZones: Map<PlayerId, Board.PlayerZones>) : DuelState =
     rebindFixtureState state updatedZones
+
+let withUpdatedBoard (state: DuelState) (board: Board.BoardState) : DuelState =
+    rebindFixtureBoard state board state.AnsweringPlayer
+
+let withUpdatedBoardAndAnsweringPlayer
+    (state: DuelState)
+    (board: Board.BoardState)
+    (answeringPlayer: PlayerId)
+    : DuelState =
+    rebindFixtureBoard state board answeringPlayer
 
 let buildMainPhase1State
     (activePlayer: PlayerId)
@@ -216,11 +233,11 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
     | Player2 -> Map.ofList [ Player1, emptyPlayerZones; Player2, active ]
 
 let setBattlePhase (turnNumber: int) (state: DuelState) : DuelState =
-    { state with
-        Board =
-            { state.Board with
-                Phase = BattlePhase BattleStep.Battle
-                TurnNumber = turnNumber } }
+    withUpdatedBoard
+        state
+        { state.Board with
+            Phase = BattlePhase BattleStep.Battle
+            TurnNumber = turnNumber }
 
 let findHandCardByName (state: DuelState) (player: PlayerId) (name: string) : Card =
     state.Board.Zones.[player].Hand
@@ -375,8 +392,9 @@ let setDamagePhase
             target = target
         }
 
-        { state with
-            Board = { state.Board with Phase = BattlePhase (Damage (context, timing)) } }
+        withUpdatedBoard
+            state
+            { state.Board with Phase = BattlePhase (Damage (context, timing)) }
 
 let selectTargetCardActionCount (state: DuelState) =
     Duel.actions state

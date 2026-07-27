@@ -1,0 +1,49 @@
+@startuml draw
+title Draw Phase (D1 / D2)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> EnterDraw : Duel commits PhaseChanged DrawPhase
+EnterDraw --> DrawCheck : Board.apply PhaseChanged
+DrawCheck --> Drawn : TurnNumber > 1\n(Board.apply Drawn)
+DrawCheck --> D1 : TurnNumber = 1\n(skip Drawn)
+Drawn --> D1
+
+state D1 as "D1 — TP fast window" {
+  D1 : visible when Pass ∈ actions
+  D1 : Activate → chain → afterChain = D1
+  D1 : empty → auto-skip
+}
+state D2 as "D2 — NTP fast window" {
+  D2 : visible when Pass ∈ actions
+  D2 : Activate → chain → afterChain = D1
+  D2 : empty → auto-skip
+}
+
+D1 --> D2 : Pass (or auto-skip)
+D2 --> MainPhase1 : Pass (or auto-skip)\nPhaseChanged MainPhase1
+MainPhase1 --> [*]
+
+note right of BA
+  Mechanical only: Phase / Drawn.
+  No orchestration here.
+end note
+
+note right of CA
+  Empty windows auto-skip
+  when canActivate yields none.
+end note
+
+TE -[hidden]-> CR
+BA -[hidden]-> CA
+@enduml

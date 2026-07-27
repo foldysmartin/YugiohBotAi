@@ -1,0 +1,51 @@
+@startuml battle-step
+title Battle Step (BB1–BB3 + leave)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> BB1 : idle Battle Phase Battle
+
+state BB1 as "BB1 — turn player must act" {
+  BB1 : Attack
+  BB1 : EnterMainPhase2
+  BB1 : EnterEndPhase
+}
+
+state BB2 as "BB2 — TP fast (after DeclaredAttack)"
+state BB3 as "BB3 — NTP fast"
+
+BB1 --> Declared : Attack
+Declared --> BA : Board.apply DeclaredAttack
+BA --> BB2
+BB2 --> BB3 : Pass / auto-skip
+BB3 --> Damage : Pass / auto-skip\n→ Damage Step pipeline
+Damage --> BB1 : return after damage
+
+BB1 --> LeaveTP : EnterMainPhase2 / EnterEndPhase
+state LeaveTP as "TP leave window"
+state LeaveNTP as "NTP leave window"
+LeaveTP --> LeaveNTP : Pass / auto-skip
+LeaveNTP --> BattleEnd : both Pass\nPhaseChanged (BattlePhase End)
+LeaveTP --> BB1 : Activate\n(stay Battle)
+LeaveNTP --> BB1 : Activate\n(stay Battle)
+
+BattleEnd --> [*] : see battle-end.puml
+
+note right of BB1
+  DeclaredAttack is emitted at BB1,
+  not at Damage Start.
+end note
+
+TE -[hidden]-> CR
+CA -[hidden]-> BA
+@enduml

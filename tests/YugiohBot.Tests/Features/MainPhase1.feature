@@ -106,8 +106,7 @@ Scenario: Normal summon with no fast effects returns to idle Main Phase without 
     When a game is created with player 1 going first
     And the active player has monster "Dragon" in hand
     And the active player normal summons "Dragon" to zone 0 allowing for fastActions
-    Then no pending resolution is open
-    And available actions do not include Pass
+    Then available actions do not include Pass
     And available actions include EnterEndPhase
     And the active player is player 1
     And zone 0 has a face-up attack monster "Dragon"

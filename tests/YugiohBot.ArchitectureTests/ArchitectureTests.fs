@@ -182,3 +182,43 @@ let ``NoModuleLevelMutable under src libraries`` () =
             (violations |> String.concat "; ")
 
     Assert.True(List.isEmpty violations, message)
+
+let private testsRoot = Path.Combine(solutionRoot, "tests")
+
+let private behaviouralTestRoots =
+    [|
+        Path.Combine(testsRoot, "YugiohBot.Tests")
+    |]
+
+let private isBoardApplyCall (line: string) =
+    let trimmed = line.TrimStart()
+
+    not (isCommentOrBlankLine line)
+    && (trimmed.Contains("Board.apply ", StringComparison.Ordinal)
+        || trimmed.Contains("Board.apply(", StringComparison.Ordinal)
+        || trimmed.Contains("Board.apply<", StringComparison.Ordinal)
+        || trimmed.Contains("YugiohBot.Board.Board.apply ", StringComparison.Ordinal)
+        || trimmed.Contains("YugiohBot.Board.Board.apply(", StringComparison.Ordinal))
+
+[<Fact>]
+let ``NoBoardApplyCalls under tests`` () =
+    let violations =
+        [
+            for root in behaviouralTestRoots do
+                if Directory.Exists root then
+                    for path in Directory.EnumerateFiles(root, "*.fs", SearchOption.AllDirectories) do
+                        let lines = File.ReadAllLines path
+
+                        for lineNumber = 1 to lines.Length do
+                            let line = lines.[lineNumber - 1]
+
+                            if isBoardApplyCall line then
+                                yield sprintf "%s:%d" path lineNumber
+        ]
+
+    let message =
+        sprintf
+            "tests/ must not call Board.apply; mutate boards via Duel.createGame / createOnGoingGame / Duel.apply. Found: %s"
+            (violations |> String.concat "; ")
+
+    Assert.True(List.isEmpty violations, message)

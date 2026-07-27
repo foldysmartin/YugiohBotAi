@@ -8,28 +8,39 @@
 ## Module boundaries
 
 - Each library project exposes its cross-project contract through **`.fsi` signature files** paired with **`.fs` implementations** (see `.cursor/rules/signature-files.mdc`; enforced by `YugiohBot.ArchitectureTests`)
-- Related rules: `xml-documentation.mdc`, `compiler-settings.mdc`
+- Related rules: `xml-documentation.mdc`, `compiler-settings.mdc`, `duel-state-purity.mdc`
 - Dependency direction (each project may only reference projects above it in this list):
 
 ```text
 YugiohBot.Shuffle
-YugiohBot.Duel → Shuffle
-YugiohBot.CardEffects → Duel
-YugiohBot.Cards → CardEffects, Duel, Shuffle
+YugiohBot.Board → (standalone mechanical board)
+YugiohBot.Duel → Board, Shuffle
+YugiohBot.CardEffects → Duel, Board
+YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
 YugiohBot.GameLoop → Duel
 YugiohBot.RandomPlayer → GameLoop
 YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
 YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
-- Card construction and effects live in `YugiohBot.CardEffects` via `Spell`, `Monster`, `Targeting`, and `Filters`; card catalog wiring is in `YugiohBot.Cards` (`SpellDefinitions`, `MonsterDefinitions`, `CardsLogic`).
+- **Board** owns pure mechanical state (`BoardState`, zones as `CardData`, `Event` / `Board.apply`, `BoardQueries`)
+- **Duel** owns orchestration (`DuelState`, timing windows, chains, effects map, `createGame` / `createOnGoingGame` / `actions` / `apply`)
+- Card construction and effects live in `YugiohBot.CardEffects` via `Spell`, `Monster`, `Targeting`, and `Filters`; card catalog wiring is in `YugiohBot.Cards` (`SpellDefinitions`, `MonsterDefinitions`, `CardsLogic`)
 
 ### Architecture tests (`YugiohBot.ArchitectureTests`)
 
-- **Signature files** — `SignatureFilesExist`, `FsiImplementationPairs`.
-- **Internal-only files** — `NonPublicFilesAreInternal` (exempts paired `.fs`, `Program.fs`).
-- **Legacy forbidden** — `NoLegacyPublicApiFiles`.
-- **No module-level mutable** — `NoModuleLevelMutable under src libraries`.
+- **Signature files** — `SignatureFilesExist`, `FsiImplementationPairs` (includes `YugiohBot.Board`)
+- **Internal-only files** — `NonPublicFilesAreInternal` (exempts paired `.fs`, `Program.fs`)
+- **Legacy forbidden** — `NoLegacyPublicApiFiles`
+- **No module-level mutable** — `NoModuleLevelMutable under src libraries`
+- **No `Board.apply` in tests** — `NoBoardApplyCalls under tests` (behavioural tests must use `Duel` only)
+
+## Board purity / Duel orchestration
+
+- Mutate zones, LP, phase, turn, chain ids, and visibility **only** via `Board.apply` (from Duel internals)
+- Public duel snapshot is `DuelState` (`Board` + `EventHistory` + orchestration fields); prefer `Duel.answeringPlayer`
+- Coordinate timing (Pass-yield windows, auto-skip, phase machines) in Duel — not with process-global flags
+- Timing diagrams: `docs/duel/*.puml`
 
 ## Parse, don't validate
 
@@ -46,11 +57,13 @@ YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ## Testing
 
 - All behavioural tests are TickSpec `.feature` files in `tests/YugiohBot.Tests/Features/`
-- Use `StepDefinitions/StepHelpers.fs` to build Given-state; do not duplicate game logic in test code
+- Board changes in tests only via `Duel.createGame` / `Duel.createOnGoingGame` / `Duel.apply` — never `Board.apply`
+- Given-state: build a `DuelState` skeleton and rebind effects with `createOnGoingGame` (`StepHelpers.fs`)
+- Assert **player-visible** states only; detect fast windows by `Pass` in `Duel.actions` (not pending-resolution internals)
+- Do not assert empty auto-skipped windows or automatic Damage Step sub-steps
 - Register new feature files in `TickSpecDiscovery.fs` and `YugiohBot.Tests.fsproj`
-- Tests should be written in domain language rather than technical language
 - Step bindings are the only non-feature test code (plus `StepHelpers.fs`)
-- TickSpec remains the primary behavioural spec. **Engine invariants** may additionally live in `tests/YugiohBot.Tests/Property/*.fs` using FsCheck; these assert cross-cutting properties, not individual game rules.
+- TickSpec remains the primary behavioural spec. **Engine invariants** may additionally live in `tests/YugiohBot.Tests/Property/*.fs` using FsCheck; these assert cross-cutting properties via Duel APIs, not individual game rules
 
 ## Debugging
 
@@ -92,4 +105,5 @@ Template:
 
 - Add xUnit/NUnit modules with `[<Fact>]` or `[<Theory>]` that assert engine behaviour (`TickSpecDiscovery.fs` uses xUnit only as the scenario runner; `Property/*.fs` uses FsCheck property tests for cross-cutting invariants only; `YugiohBot.ArchitectureTests` enforces module-boundary structure)
 - Add or keep legacy facade files (`Duel.fs`, `CardData.fs`, `CardEffects.fs`, public `Types.fs`) or convention files (`*.Public.fs`, `PublicApi.fs`) — use `.fsi`/`.fs` pairs instead
+- Call `Board.apply` from `tests/` (enforced by ArchitectureTests)
 - No module-level mutable duel orchestration in `src/` (enforced by ArchitectureTests)

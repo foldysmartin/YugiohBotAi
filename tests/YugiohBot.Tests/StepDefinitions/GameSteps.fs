@@ -39,8 +39,10 @@ type GameSteps() =
 
     let setGameOver (winner: PlayerId) (current: DuelState) =
         let loser = opponentOf winner
-        { current with
-            Board = { current.Board with GameOver = Some (winner, DeckOut loser) } }
+
+        withUpdatedBoard
+            current
+            { current.Board with GameOver = Some (winner, DeckOut loser) }
 
     let attackerCardIdFromName (_current: DuelState) (name: string) : CardId =
         lookupCardId name
@@ -1298,12 +1300,12 @@ type GameSteps() =
         let playerId = parsePlayer player
 
         state <-
-            Some {
-                current with
-                    Board =
-                        { current.Board with
-                            LifePoints = current.Board.LifePoints |> Map.add playerId (int lifePoints) }
-            }
+            Some(
+                withUpdatedBoard
+                    current
+                    { current.Board with
+                        LifePoints = current.Board.LifePoints |> Map.add playerId (int lifePoints) }
+            )
 
     [<Given>]
     [<When>]
@@ -2948,15 +2950,15 @@ type GameSteps() =
         let turn = int turnNumber
 
         state <-
-            Some {
-                current with
-                    AnsweringPlayer = player
-                    Board =
-                        { current.Board with
-                            PlayerTurn = player
-                            TurnNumber = turn
-                            Phase = BattlePhase BattleStep.Battle }
-            }
+            Some(
+                withUpdatedBoardAndAnsweringPlayer
+                    current
+                    { current.Board with
+                        PlayerTurn = player
+                        TurnNumber = turn
+                        Phase = BattlePhase BattleStep.Battle }
+                    player
+            )
 
     [<Given>]
     [<When>]
@@ -2966,15 +2968,15 @@ type GameSteps() =
         let turn = int turnNumber
 
         state <-
-            Some {
-                current with
-                    AnsweringPlayer = player
-                    Board =
-                        { current.Board with
-                            PlayerTurn = player
-                            TurnNumber = turn
-                            Phase = MainPhase1 }
-            }
+            Some(
+                withUpdatedBoardAndAnsweringPlayer
+                    current
+                    { current.Board with
+                        PlayerTurn = player
+                        TurnNumber = turn
+                        Phase = MainPhase1 }
+                    player
+            )
 
     [<Given>]
     [<When>]

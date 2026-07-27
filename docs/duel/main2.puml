@@ -1,0 +1,51 @@
+@startuml main2
+title Main Phase 2 (same M1–M4 machine; no EnterBattlePhase)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> M1 : idle Main Phase 2\n(after Battle End → MP2)
+
+state M1 as "M1 — turn player must act" {
+  M1 : same main actions as MP1
+  M1 : EnterEndPhase only (no EnterBattlePhase)
+}
+
+state M2 as "M2 — trigger checkpoint"
+state M3 as "M3 — TP fast"
+state M4 as "M4 — NTP fast"
+
+M1 --> BA : non-chain action Events
+BA --> TE
+TE --> M2
+M1 --> ChainBuild : Activate
+ChainBuild --> M2
+
+M1 --> LeaveTP : EnterEndPhase
+state LeaveTP as "TP leave window"
+state LeaveNTP as "NTP leave window"
+LeaveTP --> LeaveNTP : Pass / auto-skip
+LeaveNTP --> EndFlow : both Pass\n→ End Phase flow
+LeaveTP --> M2 : Activate (stay MP2)
+LeaveNTP --> M2 : Activate (stay MP2)
+
+M2 --> M3
+M3 --> M4 : Pass / auto-skip
+M4 --> M1 : Pass / auto-skip
+
+note bottom of M1
+  Player-visible leave from MP2 is EnterEndPhase only.
+end note
+
+BA -[hidden]-> CA
+TE -[hidden]-> CR
+@enduml

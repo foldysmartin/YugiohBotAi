@@ -1,18 +1,22 @@
 ---
-description: Keep duel/effect orchestration free of process-global mutable state
+description: Keep board mechanical and duel orchestration free of process-global mutable state
 alwaysApply: true
 ---
 
-# Duel state purity
+# Board / Duel state purity
 
 ## Do not
 
 - Use module-level `let mutable` in `src/` libraries for duel or effect orchestration.
 - Gate triggers or cross-action coordination with process-global flags.
+- Mutate zones, life points, phase, turn, chain ids, or visibility outside `Board.apply`.
 
 ## Do
 
-- Treat `GameState` as the sole mutable-facing duel snapshot.
-- Coordinate cross-action effects via `GameState` fields, game events, or card-local trigger layers.
+- Treat `BoardState` as the pure mechanical snapshot; mutate it only via `Board.apply`.
+- Treat `DuelState` as the public duel snapshot (`Board` + `EventHistory` + orchestration).
+- Coordinate timing windows, chains, and effect resolution in Duel (pending / continuations), not with module globals.
+- Prefer `Duel.answeringPlayer` over reading orchestration fields ad hoc.
 
 Enforced by `YugiohBot.ArchitectureTests` (`NoModuleLevelMutable under src libraries`).
+Timing flows: `docs/duel/*.puml`.

@@ -1,5 +1,5 @@
 ---
-description: All tests must be Gherkin feature scenarios; no internal xUnit tests
+description: All tests must be Gherkin feature scenarios; board changes via Duel only
 alwaysApply: true
 ---
 
@@ -10,14 +10,19 @@ All behavior tests live in `tests/YugiohBot.Tests/Features/*.feature` and run th
 ## Do
 
 - Add or change scenarios in `.feature` files
-- Implement steps in `StepDefinitions/` that call the **public API** only: `createGame`, `actions`, `apply`
-- Use `StepHelpers.fs` to build Given-state when a scenario needs a specific starting position
+- Implement steps in `StepDefinitions/` that call the **public Duel API** for mutation: `createGame`, `createOnGoingGame`, `actions`, `apply`
+- Read board state via `BoardQueries` (or `DuelState.Board` fields) when asserting — queries are fine; **`Board.apply` is not**
+- Build Given-state with `StepHelpers.fs` skeletons and **`createOnGoingGame`** to rebind effects
+- Assert player-visible outcomes (zones, LP, phase, turn, chain membership, listed actions)
+- Detect fast windows by **`Pass` in `Duel.actions`**, not by reading pending resolution
 - Register new feature files in `TickSpecDiscovery.fs` and `YugiohBot.Tests.fsproj`
 
 ## Do not
 
+- Call `Board.apply` from tests (ArchitectureTests `NoBoardApplyCalls under tests`) — Board **queries** are allowed
+- Assert empty auto-skipped windows or automatic Damage Step sub-steps
 - Add `*Tests.fs` modules with `[<Fact>]` or `[<Theory>]` that assert engine behavior
-- Test private/internal modules (`Game`, `Types` internals) directly from tests
+- Test private/internal modules directly from tests
 - Duplicate game logic in test code — steps must delegate to `YugiohBot.Duel`
 
 ## Examples
@@ -27,6 +32,7 @@ All behavior tests live in `tests/YugiohBot.Tests/Features/*.feature` and run th
 When the active player ends their turn
 Then the active player is player 2
 And turn number is 2
+And available actions do not include Pass
 ```
 
 ```fsharp
@@ -36,3 +42,4 @@ let ``EnterEndPhase swaps player`` () = ...
 ```
 
 `TickSpecDiscovery.fs` uses xUnit only as the scenario runner; it is not a place for new test cases.
+Property tests under `Property/*.fs` may use FsCheck for cross-cutting invariants via Duel APIs only.

@@ -1,0 +1,47 @@
+@startuml damage-step
+title Damage Step (BDS1 automatic + BDS2)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> BDS1 : from BB3 (after DeclaredAttack windows)
+
+state BDS1 as "BDS1 — fully automatic (no fast windows)" {
+  state EnterStart as "EnterStartOfDamageStep"
+  state EnterBefore as "EnterBeforeDamageCalculation"
+  state EnterCalc as "EnterDamageCalculation"
+  state EnterAfter as "EnterAfterDamageCalculation"
+  EnterStart --> EnterBefore
+  EnterBefore --> EnterCalc
+  EnterCalc --> Compute : battle / LP / flips\nvia Board.apply events
+  Compute --> EnterAfter
+}
+
+BDS1 --> BDS2
+
+state BDS2 as "BDS2 — flip / trigger checkpoint" {
+  BDS2 : triggerEffect → chains as needed
+  BDS2 : EnterEndOfDamageStep
+  BDS2 : Destroyed… via Board.apply
+}
+
+BDS2 --> BB1 : return to idle Battle Step
+
+note right of BDS1
+  Do not assert BDS1 intermediates
+  from TickSpec — not player-visible.
+  AttackContext remains on Phase.
+end note
+
+CA -[hidden]-> TE
+CR -[hidden]-> BA
+@enduml

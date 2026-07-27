@@ -1,0 +1,65 @@
+@startuml main1
+title Main Phase 1 (M1–M4 + leave windows)
+
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam state {
+  BackgroundColor<<blackbox>> #E8E8E8
+  BorderColor<<blackbox>> #666666
+}
+
+state "Board.apply" as BA <<blackbox>>
+state "canActivate" as CA <<blackbox>>
+state "triggerEffect" as TE <<blackbox>>
+state "continuous reconcile" as CR <<blackbox>>
+
+[*] --> M1 : idle Main Phase 1
+
+state M1 as "M1 — turn player must act" {
+  M1 : NormalSummon / Set / ChangePosition / FlipSummon / …
+  M1 : Activate (starts chain)
+  M1 : EnterBattlePhase | EnterEndPhase (leave)
+}
+
+state M2 as "M2 — trigger checkpoint" {
+  M2 : triggers → chain → back to M2
+  M2 : else → M3
+}
+state M3 as "M3 — TP fast" {
+  M3 : Activate → afterChain = M2
+  M3 : Pass / auto-skip → M4
+}
+state M4 as "M4 — NTP fast" {
+  M4 : Activate → afterChain = M2
+  M4 : Pass / auto-skip → M1
+}
+
+M1 --> BA : emit action Events
+BA --> TE : non-chain success
+TE --> M2
+M1 --> ChainBuild : Activate
+ChainBuild --> M2 : chain resolve complete
+
+state Leave as "Leave MP1 (EnterBattlePhase / EnterEndPhase)" {
+  state LeaveTP as "TP leave window"
+  state LeaveNTP as "NTP leave window"
+  LeaveTP --> LeaveNTP : Pass / auto-skip
+  LeaveNTP --> Commit : both Pass
+  LeaveTP --> M2 : Activate\n(phase not changed)
+  LeaveNTP --> M2 : Activate\n(phase not changed)
+}
+
+M1 --> LeaveTP : EnterBattlePhase / EnterEndPhase
+Commit --> BattleOrEnd : PhaseChanged / end flow
+
+M2 --> M3 : no open triggers
+M3 --> M4
+M4 --> M1
+
+note right of CA
+  Windows with no legal Activate
+  are never player-visible (auto-skip).
+end note
+
+BA -[hidden]-> CR
+@enduml
