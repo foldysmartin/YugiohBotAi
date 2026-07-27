@@ -77,3 +77,11 @@ type GameError =
     /// <summary>Chosen <see cref="T:YugiohBot.Board.Target"/> is not among the pending resolution choices.</summary>
     /// <param name="target">The target the player selected.</param>
     | InvalidSelectTarget of target: Target
+
+/// <summary>Setup failure when creating or rebinding a duel state.</summary>
+type SetupError =
+    /// <summary>A player's deck does not contain enough cards for the opening hand.</summary>
+    | DeckTooSmall of PlayerId * required: int * actual: int
+    /// <summary>A board card id could not be rebound to a card with effect hooks.</summary>
+    /// <param name="cardId">Card id present on the board without a matching card bundle.</param>
+    | MissingCardEffects of cardId: CardId

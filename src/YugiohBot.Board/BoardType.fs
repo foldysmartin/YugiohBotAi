@@ -112,9 +112,6 @@ type GameEndReason =
     | DeckOut of Loser: PlayerId
     | LifePointsDepleted of Loser: PlayerId
 
-type SetupError =
-    | DeckTooSmall of PlayerId * required: int * actual: int
-
 type VisibilityScope =
     | Private of PlayerId
     | Public

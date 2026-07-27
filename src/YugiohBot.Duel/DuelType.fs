@@ -44,3 +44,7 @@ type GameError =
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
     | InvalidSelectTarget of target: Target
+
+type SetupError =
+    | DeckTooSmall of PlayerId * required: int * actual: int
+    | MissingCardEffects of cardId: CardId

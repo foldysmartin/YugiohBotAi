@@ -62,3 +62,10 @@ Scenario: createGame shuffles deck order
     When a game is created with player 1 going first
     Then player 1 in-game deck order differs from the ordered input deck
     And player 1 deck list length is still 40
+
+Scenario: Fixture-added field spell remains activatable
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has field spell "Forest" in hand
+    Then available actions include Activate for "Forest"

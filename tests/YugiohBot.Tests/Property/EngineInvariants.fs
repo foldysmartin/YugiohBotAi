@@ -109,6 +109,38 @@ module private Helpers =
         | CardInfo.Spell (_, spellType) -> { card with info = CardInfo.Spell (displayName, spellType) }
         | _ -> card
 
+    let private cardsInPlayerZones (zones: PlayerZones) : Card list =
+        let monsters = zones.MonsterZones |> List.choose id |> List.map (fun monster -> monster.Card)
+        let spellTraps = zones.SpellTrapZones |> List.choose id |> List.map (fun spellTrap -> spellTrap.Card)
+        let field = zones.FieldZone |> Option.toList |> List.map (fun fieldSpellTrap -> fieldSpellTrap.Card)
+        zones.Deck @ zones.Hand @ zones.Graveyard @ monsters @ spellTraps @ field
+
+    let private rebindZones (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : DuelState =
+        let board =
+            Board.create
+                state.Board.PlayerTurn
+                state.Board.TurnNumber
+                state.Board.Phase
+                (CardDataProjection.ofZones zones)
+                state.Board.LifePoints
+            |> fun created ->
+                {
+                    created with
+                        GameOver = state.Board.GameOver
+                        Chain = state.Board.Chain
+                        AdditionalVisibility =
+                            state.AdditionalVisibility
+                            |> List.map CardDataProjection.ofAdditionalVisibility
+                }
+
+        let skeleton = { state with Board = board; Zones = zones }
+        let player1Cards = zones.[Player1] |> cardsInPlayerZones
+        let player2Cards = zones.[Player2] |> cardsInPlayerZones
+
+        match Duel.createOnGoingGame (System.Random(0)) player1Cards player2Cards skeleton with
+        | Ok rebound -> rebound
+        | Error error -> failwith $"createOnGoingGame invariant fixture rebind failed: {error}"
+
     let setForestInFieldZone (state: DuelState) (displayName: string) (position: SpellTrapPosition) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
@@ -122,20 +154,18 @@ module private Helpers =
             ActivatedOnTurn = None
         }
 
-        { state with
-            Zones =
-                state.Zones
-                |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+        state.Zones
+        |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
+        |> rebindZones state
 
     let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
         let zones = state.Zones.[player]
 
-        { state with
-            Zones =
-                state.Zones
-                |> Map.add player { zones with Hand = spell :: zones.Hand } }
+        state.Zones
+        |> Map.add player { zones with Hand = spell :: zones.Hand }
+        |> rebindZones state
 
 [<Property(MaxTest = 100)>]
 let ``Destroyed removes exactly one field occupant`` (seed: int) =

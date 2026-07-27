@@ -381,6 +381,111 @@ module internal Game =
                         | Ok _ -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
                     | Direct -> Ok (runDamageTimingPipeline state attacker.Card.id target DamageTiming.Start)
 
+    let private bindCardPool (cards: Card list) : Map<CardId, Card> =
+        cards |> List.fold (fun pool card -> Map.add card.id card pool) Map.empty
+
+    let private requireBoundCard (cardPool: Map<CardId, Card>) (cardData: CardData) : Result<Card, SetupError> =
+        match Map.tryFind cardData.id cardPool with
+        | Some card -> Ok card
+        | None -> Error (MissingCardEffects cardData.id)
+
+    let private traverseResultList (items: Result<'value, SetupError> list) : Result<'value list, SetupError> =
+        items
+        |> List.fold
+            (fun acc next ->
+                match acc, next with
+                | Ok values, Ok value -> Ok (value :: values)
+                | Error error, _
+                | _, Error error -> Error error)
+            (Ok [])
+        |> Result.map List.rev
+
+    let private rebindFieldMonster
+        (cardPool: Map<CardId, Card>)
+        (fieldMonster: Board.FieldMonster)
+        : Result<FieldMonster, SetupError> =
+        requireBoundCard cardPool fieldMonster.Card
+        |> Result.map (fun card ->
+            {
+                Card = card
+                Position = fieldMonster.Position
+                SummonedOnTurn = fieldMonster.SummonedOnTurn
+                PositionChangedOnTurn = fieldMonster.PositionChangedOnTurn
+                AttackedOnTurn = fieldMonster.AttackedOnTurn
+                Modifications = fieldMonster.Modifications
+            })
+
+    let private rebindFieldSpellTrap
+        (cardPool: Map<CardId, Card>)
+        (fieldSpellTrap: Board.FieldSpellTrap)
+        : Result<FieldSpellTrap, SetupError> =
+        requireBoundCard cardPool fieldSpellTrap.Card
+        |> Result.map (fun card ->
+            {
+                Card = card
+                Position = fieldSpellTrap.Position
+                SetOnTurn = fieldSpellTrap.SetOnTurn
+                EquippedTo = fieldSpellTrap.EquippedTo
+                ActivatedOnTurn = fieldSpellTrap.ActivatedOnTurn
+            })
+
+    let private rebindPlayerZones
+        (cardPool: Map<CardId, Card>)
+        (zones: Board.PlayerZones)
+        : Result<PlayerZones, SetupError> =
+        let deck = zones.Deck |> List.map (requireBoundCard cardPool) |> traverseResultList
+        let hand = zones.Hand |> List.map (requireBoundCard cardPool) |> traverseResultList
+        let graveyard = zones.Graveyard |> List.map (requireBoundCard cardPool) |> traverseResultList
+
+        let monsterZones =
+            zones.MonsterZones
+            |> List.map (function
+                | Some monster -> rebindFieldMonster cardPool monster |> Result.map Some
+                | None -> Ok None)
+            |> traverseResultList
+
+        let spellTrapZones =
+            zones.SpellTrapZones
+            |> List.map (function
+                | Some spellTrap -> rebindFieldSpellTrap cardPool spellTrap |> Result.map Some
+                | None -> Ok None)
+            |> traverseResultList
+
+        let fieldZone =
+            match zones.FieldZone with
+            | Some fieldSpell -> rebindFieldSpellTrap cardPool fieldSpell |> Result.map Some
+            | None -> Ok None
+
+        match deck, hand, graveyard, monsterZones, spellTrapZones, fieldZone with
+        | Ok reboundDeck, Ok reboundHand, Ok reboundGraveyard, Ok reboundMonsters, Ok reboundSpellTraps, Ok reboundFieldZone ->
+            Ok
+                {
+                    Deck = reboundDeck
+                    Hand = reboundHand
+                    MonsterZones = reboundMonsters
+                    SpellTrapZones = reboundSpellTraps
+                    FieldZone = reboundFieldZone
+                    Graveyard = reboundGraveyard
+                    NormalSummonOnTurn = zones.NormalSummonOnTurn
+                }
+        | Error error, _, _, _, _, _
+        | _, Error error, _, _, _, _
+        | _, _, Error error, _, _, _
+        | _, _, _, Error error, _, _
+        | _, _, _, _, Error error, _
+        | _, _, _, _, _, Error error -> Error error
+
+    let private rebindAdditionalVisibility
+        (cardPool: Map<CardId, Card>)
+        (visibility: Board.AdditionalVisibility)
+        : Result<AdditionalVisibility, SetupError> =
+        requireBoundCard cardPool visibility.card
+        |> Result.map (fun card ->
+            {
+                card = card
+                scope = visibility.scope
+            })
+
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<DuelState, SetupError> =
         let validateDeck playerId deck =
             let count = List.length deck
@@ -431,6 +536,41 @@ module internal Game =
                 let initialState = DuelStateAccess.createInitial board zones firstPlayer []
 
                 Ok (advanceToMainPhase1 initialState)
+
+    let createOnGoingGame
+        (_rng: System.Random)
+        (player1Cards: Card list)
+        (player2Cards: Card list)
+        (state: DuelState)
+        : Result<DuelState, SetupError> =
+        let cardPool =
+            bindCardPool player1Cards
+            |> Map.fold (fun pool cardId card -> Map.add cardId card pool) (bindCardPool player2Cards)
+
+        let reboundZones =
+            state.Board.Zones
+            |> Map.toList
+            |> List.map (fun (player, zones) ->
+                rebindPlayerZones cardPool zones
+                |> Result.map (fun reboundPlayerZones -> player, reboundPlayerZones))
+            |> traverseResultList
+            |> Result.map Map.ofList
+
+        let reboundVisibility =
+            state.Board.AdditionalVisibility
+            |> List.map (rebindAdditionalVisibility cardPool)
+            |> traverseResultList
+
+        match reboundZones, reboundVisibility with
+        | Ok zones, Ok additionalVisibility ->
+            Ok
+                {
+                    state with
+                        Zones = zones
+                        AdditionalVisibility = additionalVisibility
+                }
+        | Error error, _
+        | _, Error error -> Error error
 
     let private canPerformMainPhaseAction (state: DuelState) =
         GameQueriesImpl.isMainPhase state

@@ -144,10 +144,6 @@ type GameEndReason =
     | DeckOut of Loser: PlayerId
     | LifePointsDepleted of Loser: PlayerId
 
-/// <summary>Setup failure when creating a new duel.</summary>
-type SetupError =
-    | DeckTooSmall of PlayerId * required: int * actual: int
-
 /// <summary>Who may see an additional-visibility entry.</summary>
 /// <seealso cref="T:YugiohBot.Board.Board.AdditionalVisibility"/>
 /// <seealso cref="T:YugiohBot.Board.PlayerId"/>

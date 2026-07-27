@@ -75,6 +75,47 @@ let buildMonsterZones () = List.init 5 (fun _ -> None)
 let defaultLifePoints =
     Map.ofList [ Player1, 8000; Player2, 8000 ]
 
+let private fixtureRng = System.Random(0)
+
+let private cardsInPlayerZones (zones: PlayerZones) : Card list =
+    let monsters = zones.MonsterZones |> List.choose id |> List.map (fun monster -> monster.Card)
+    let spellTraps = zones.SpellTrapZones |> List.choose id |> List.map (fun spellTrap -> spellTrap.Card)
+    let field = zones.FieldZone |> Option.toList |> List.map (fun fieldSpellTrap -> fieldSpellTrap.Card)
+    zones.Deck @ zones.Hand @ zones.Graveyard @ monsters @ spellTraps @ field
+
+let private rebindFixtureState (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : DuelState =
+    let board =
+        Board.create
+            state.Board.PlayerTurn
+            state.Board.TurnNumber
+            state.Board.Phase
+            (CardDataProjection.ofZones zones)
+            state.Board.LifePoints
+        |> fun created ->
+            {
+                created with
+                    GameOver = state.Board.GameOver
+                    Chain = state.Board.Chain
+                    AdditionalVisibility =
+                        state.AdditionalVisibility
+                        |> List.map CardDataProjection.ofAdditionalVisibility
+            }
+
+    let skeleton = { state with Board = board; Zones = zones }
+
+    let player1Cards =
+        zones.[Player1] |> cardsInPlayerZones
+
+    let player2Cards =
+        zones.[Player2] |> cardsInPlayerZones
+
+    match Duel.createOnGoingGame fixtureRng player1Cards player2Cards skeleton with
+    | Ok rebound -> rebound
+    | Error error -> failwith $"createOnGoingGame fixture rebind failed: {error}"
+
+let private withUpdatedZones (state: DuelState) (updatedZones: Map<PlayerId, PlayerZones>) : DuelState =
+    rebindFixtureState state updatedZones
+
 let buildMainPhase1State
     (activePlayer: PlayerId)
     (turnNumber: int)
@@ -105,7 +146,8 @@ let buildMainPhase1State
             (CardDataProjection.ofZones zones)
             defaultLifePoints
 
-    DuelStateAccess.createInitial board zones activePlayer []
+    let initial = DuelStateAccess.createInitial board zones activePlayer []
+    rebindFixtureState initial zones
 
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
     let empty =
@@ -149,8 +191,9 @@ let addMonsterToHand (state: DuelState) (player: PlayerId) (name: string) : Duel
     registerCard name card.id
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let placeMonsterInZoneWithStatsAndFlags
     (state: DuelState)
@@ -181,10 +224,9 @@ let placeMonsterInZoneWithStatsAndFlags
         zones.MonsterZones
         |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let placeMonsterInZoneWithStats
     (state: DuelState)
@@ -238,10 +280,9 @@ let placeMonsterWithModifiers
         zones.MonsterZones
         |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let effectiveMonsterStats (state: DuelState) (player: PlayerId) (zoneIndex: int) : int * int =
     match state.Zones.[player].MonsterZones.[zoneIndex] with
@@ -595,10 +636,9 @@ let placeTypedMonsterInZoneWithStats
         zones.MonsterZones
         |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let placeBeastMonsterInZoneWithStats
     (state: DuelState)
@@ -616,8 +656,9 @@ let addLevelMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (
     let card = monsterCardWithLevel name 100 100 level
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let hasNormalSummonStarter (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (NormalSummon cardId)
@@ -683,10 +724,9 @@ let appendModificationsToMonsterInZone
             |> List.mapi (fun index existing ->
                 if index = zoneIndex then Some updatedMonster else existing)
 
-        { state with
-            Zones =
-                state.Zones
-                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+        state.Zones
+        |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+        |> withUpdatedZones state
 
 let removeModificationsFromSourceInZone
     (state: DuelState)
@@ -717,10 +757,9 @@ let removeModificationsFromSourceInZone
             |> List.mapi (fun index existing ->
                 if index = zoneIndex then Some updatedMonster else existing)
 
-        { state with
-            Zones =
-                state.Zones
-                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+        state.Zones
+        |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+        |> withUpdatedZones state
 
 let remapMonsterTestSourceTo (state: DuelState) (monsterCardId: CardId) (newSource: CardId) : DuelState =
     match GameQueries.findFieldMonsterByCardId state monsterCardId with
@@ -739,10 +778,9 @@ let remapMonsterTestSourceTo (state: DuelState) (monsterCardId: CardId) (newSour
             |> List.mapi (fun index existing ->
                 if index = zoneIndex then Some updatedMonster else existing)
 
-        { state with
-            Zones =
-                state.Zones
-                |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+        state.Zones
+        |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+        |> withUpdatedZones state
 
 let placeFaceUpEquipInFieldZoneEquippedTo
     (state: DuelState)
@@ -763,10 +801,10 @@ let placeFaceUpEquipInFieldZoneEquippedTo
 
     let zones = state.Zones.[player]
 
-    let stateWithEquip = {
-        state with
-            Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
-    }
+    let stateWithEquip =
+        state.Zones
+        |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
+        |> withUpdatedZones state
 
     remapMonsterTestSourceTo stateWithEquip monsterCardId card.id
 
@@ -803,10 +841,9 @@ let placeFaceUpSpellTrapEquippedTo
         zones.SpellTrapZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+    state.Zones
+    |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones }
+    |> withUpdatedZones state
 
 let cocoonHasEquipTurnsSinceActivatedAtLeast (minimum: int) : Filter =
     hasEquip (
@@ -860,8 +897,9 @@ let hasSummonOrSetActions (state: DuelState) =
 let addSpellToHand (state: DuelState) (player: PlayerId) (card: Card) : DuelState =
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addBlueMedicineToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     addSpellToHand state player (blueMedicineCard name)
@@ -876,8 +914,9 @@ let addBeastMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (
     let card = monsterCardWithType name attack defense 1 Beast
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addTypedMonsterToHand
     (state: DuelState)
@@ -891,29 +930,33 @@ let addTypedMonsterToHand
     let card = monsterCardWithType name attack defense level monsterType
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addWindInsectMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (attack: int) (defense: int) : DuelState =
     let card = monsterCardWithTypeAndAttribute name attack defense 4 Insect Wind
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addEarthMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (attack: int) (defense: int) (level: int) : DuelState =
     let card = monsterCardWithTypeAndAttribute name attack defense level Beast Earth
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addBladeflyToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = bladeflyCard name
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let addCocoonOfEvolutionToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = cocoonOfEvolutionCard name
@@ -935,8 +978,9 @@ let addCatalogMonsterToHand (state: DuelState) (player: PlayerId) (name: string)
         let card = catalogCard key name
         let zones = state.Zones.[player]
 
-        { state with
-            Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+        state.Zones
+        |> Map.add player { zones with Hand = card :: zones.Hand }
+        |> withUpdatedZones state
 
 let placeTypedMonsterInZoneWithStatsAndAttribute
     (state: DuelState)
@@ -969,10 +1013,9 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
         zones.MonsterZones
         |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let placeWindInsectMonsterInZoneWithStats
     (state: DuelState)
@@ -1024,10 +1067,9 @@ let placeBladeflyMonsterInZoneWithStats
         zones.MonsterZones
         |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let spellTrapZoneAt (state: DuelState) (player: PlayerId) (zoneIndex: int) : FieldSpellTrap option =
     state.Zones.[player].SpellTrapZones.[zoneIndex]
@@ -1058,10 +1100,9 @@ let placeSpellTrapInZone
         zones.SpellTrapZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+    state.Zones
+    |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones }
+    |> withUpdatedZones state
 
 let placeFaceDownTrapInZone
     (state: DuelState)
@@ -1086,10 +1127,9 @@ let placeFaceDownTrapInZone
         zones.SpellTrapZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+    state.Zones
+    |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones }
+    |> withUpdatedZones state
 
 let placeFaceUpTrapInZone
     (state: DuelState)
@@ -1113,10 +1153,9 @@ let placeFaceUpTrapInZone
         zones.SpellTrapZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+    state.Zones
+    |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones }
+    |> withUpdatedZones state
 
 let placeFaceDownTestTrapInZone
     (state: DuelState)
@@ -1146,10 +1185,9 @@ let placeFaceDownTestTrapInZone
         zones.SpellTrapZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
+    state.Zones
+    |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones }
+    |> withUpdatedZones state
 
 let placeFieldSpell
     (state: DuelState)
@@ -1169,8 +1207,9 @@ let placeFieldSpell
 
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
+    state.Zones
+    |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
+    |> withUpdatedZones state
 
 let occupySpellTrapZones (state: DuelState) (player: PlayerId) (zoneIndices: int list) : DuelState =
     zoneIndices
@@ -1271,8 +1310,9 @@ let addNonMonsterToHand (state: DuelState) (player: PlayerId) (name: string) : D
     let card = blueMedicineCard name
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
+    state.Zones
+    |> Map.add player { zones with Hand = card :: zones.Hand }
+    |> withUpdatedZones state
 
 let setActivePlayerHandMonsters (state: DuelState) (names: string list) : DuelState =
     let player = Duel.answeringPlayer state
@@ -1281,8 +1321,9 @@ let setActivePlayerHandMonsters (state: DuelState) (names: string list) : DuelSt
         names
         |> List.map (fun name -> vanillaMonster name 100 100 1 Warrior Earth)
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Hand = cards } }
+    state.Zones
+    |> Map.add player { zones with Hand = cards }
+    |> withUpdatedZones state
 
 let countNormalSummonActions (state: DuelState) =
     Duel.actions state |> List.filter (function NormalSummon _ -> true | _ -> false) |> List.length
@@ -1363,10 +1404,9 @@ let private placeBigEyeMonsterInZoneWithCard
         zones.MonsterZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let placeBigEyeMonsterInZone
     (state: DuelState)
@@ -1434,10 +1474,9 @@ let private placeCatalogMonsterInZoneWithCard
         zones.MonsterZones
         |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
 
-    { state with
-        Zones =
-            state.Zones
-            |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
+    state.Zones
+    |> Map.add player { zones with MonsterZones = updatedMonsterZones }
+    |> withUpdatedZones state
 
 let placeCrassClownInZone
     (state: DuelState)
@@ -1534,8 +1573,9 @@ let playerHasCardInHand (state: DuelState) (player: PlayerId) (cardName: string)
 let setPlayerDeck (state: DuelState) (player: PlayerId) (deck: Card list) : DuelState =
     let zones = state.Zones.[player]
 
-    { state with
-        Zones = state.Zones |> Map.add player { zones with Deck = deck } }
+    state.Zones
+    |> Map.add player { zones with Deck = deck }
+    |> withUpdatedZones state
 
 let deckTopNames (state: DuelState) (player: PlayerId) : string list =
     state.Zones.[player].Deck |> List.map cardName
@@ -1650,4 +1690,5 @@ let buildGameOverState (winner: PlayerId) : DuelState =
     let board =
         { board with GameOver = Some (winner, DeckOut loser) }
 
-    DuelStateAccess.createInitial board zones loser []
+    let initial = DuelStateAccess.createInitial board zones loser []
+    rebindFixtureState initial zones
