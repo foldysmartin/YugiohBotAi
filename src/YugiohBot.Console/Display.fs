@@ -33,7 +33,7 @@ module internal Display =
             match spellTrap.EquippedTo with
             | None -> ""
             | Some monsterCardId ->
-                match GameQueries.findFieldMonsterByCardId state monsterCardId with
+                match GameQueries.findFieldMonsterByCardIdFromGameState state monsterCardId with
                 | Some (_, monsterZoneIndex, fieldMonster) ->
                     match fieldMonster.Card.info with
                     | CardInfo.Monster (name, _, _, _, _, _) -> $" → \"{name}\" (zone {monsterZoneIndex})"
@@ -238,16 +238,18 @@ module internal Display =
 
             [ ""; $"Chain ({state.Chain.Length} link(s), resolve last first):"; yield! linkLines ]
 
-    let formatBoard (humanPlayer: PlayerId) (state: GameState) : string =
+    let formatBoard (humanPlayer: PlayerId) (state: DuelState) : string =
+        let gameState = DuelStateAccess.toGameState state
         let opponentPlayer = opponentOf humanPlayer
         let humanZones = state.Zones.[humanPlayer]
         let opponentZones = state.Zones.[opponentPlayer]
-        let humanLp = state.LifePoints.[humanPlayer]
-        let opponentLp = state.LifePoints.[opponentPlayer]
-        let turnOwner = if state.ActivePlayer = humanPlayer then "Your turn" else "Opponent's turn"
+        let humanLp = state.Board.LifePoints.[humanPlayer]
+        let opponentLp = state.Board.LifePoints.[opponentPlayer]
+        let turnOwner =
+            if Duel.answeringPlayer state = humanPlayer then "Your turn" else "Opponent's turn"
 
         let lines =
-            [ $"=== {turnOwner} | Turn {state.TurnNumber} | {phaseLabel state.Phase} ==="
+            [ $"=== {turnOwner} | Turn {state.Board.TurnNumber} | {phaseLabel state.Board.Phase} ==="
               $"LP: You {humanLp} | Opponent {opponentLp}"
               ""
               "Your monsters (zones 0-4):"
@@ -257,10 +259,10 @@ module internal Display =
               yield! formatMonsterZones opponentZones
               ""
               "Your spell/trap zones (zones 0-4):"
-              yield! formatSpellTrapZones state humanZones
+              yield! formatSpellTrapZones gameState humanZones
               ""
               "Opponent spell/trap zones (zones 0-4):"
-              yield! formatSpellTrapZones state opponentZones
+              yield! formatSpellTrapZones gameState opponentZones
               ""
               "Your field zone:"
               yield! formatFieldZone humanZones
@@ -277,15 +279,15 @@ module internal Display =
               ""
               $"Opponent hand: {opponentZones.Hand.Length} cards (hidden)"
               $"Your deck: {humanZones.Deck.Length} | Opponent deck: {opponentZones.Deck.Length}"
-              yield! formatLookedCards humanPlayer state
+              yield! formatLookedCards humanPlayer gameState
               $"Your graveyard: {formatGraveyard humanZones}"
               $"Opponent graveyard: {formatGraveyard opponentZones}"
-              yield! formatChain state ]
+              yield! formatChain gameState ]
 
         lines |> String.concat Environment.NewLine
 
-    let formatAction humanPlayer state action =
-        ActionLabels.formatAction humanPlayer state action
+    let formatAction (humanPlayer: PlayerId) (state: DuelState) (action: GameAction) =
+        ActionLabels.formatAction humanPlayer (DuelStateAccess.toGameState state) action
 
     let formatActionWithoutState action =
         ActionLabels.formatActionWithoutState action

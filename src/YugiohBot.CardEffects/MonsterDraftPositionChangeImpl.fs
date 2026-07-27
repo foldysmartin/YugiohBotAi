@@ -6,12 +6,12 @@ module internal MonsterDraftPositionChangeImpl =
 
     open YugiohBot.Duel
     let private isFaceUpAttack (state: GameState) (cardId: CardId) =
-        match GameQueries.findFieldMonsterByCardId state cardId with
+        match GameQueries.findFieldMonsterByCardIdFromGameState state cardId with
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpAttack
         | None -> false
 
     let private isFaceUpDefense (state: GameState) (cardId: CardId) =
-        match GameQueries.findFieldMonsterByCardId state cardId with
+        match GameQueries.findFieldMonsterByCardIdFromGameState state cardId with
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpDefense
         | None -> false
 

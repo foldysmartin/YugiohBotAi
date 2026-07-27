@@ -12,7 +12,7 @@ module internal Summon =
         | _ -> 2
 
     let private getActiveZones (state: GameState) =
-        GameQueries.activePlayerZones state
+        GameQueries.answeringPlayerZonesFromGameState state
 
     let private eligibleTributeTargets (state: GameState) : CardId list =
         getActiveZones state
@@ -69,12 +69,12 @@ module internal Summon =
         | _ -> false
 
     let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
-        match card.info, GameQueries.findCardLocation state card.id with
-        | CardInfo.Monster _, InHand player when player = GameQueries.activePlayer state -> true
+        match card.info, GameQueries.findCardLocationFromGameState state card.id with
+        | CardInfo.Monster _, InHand player when player = state.AnsweringPlayer -> true
         | _ -> false
 
     let private canDeclare (state: GameState) (card: Card) : bool =
-        GameQueries.canNormalSummonOrSet state
+        GameQueries.canNormalSummonOrSetFromGameState state
         && isEligibleHandMonster state card
         && canReachResolved state card
 

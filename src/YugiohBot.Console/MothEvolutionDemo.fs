@@ -7,7 +7,7 @@ module MothEvolutionDemo =
 
     open DemoCommon
 
-    let buildInitialState () : GameState =
+    let buildInitialState () : DuelState =
         let petitMoth = catalogCard "PetitMoth"
         let cocoonOfEvolution = catalogCard "CocoonOfEvolution"
         let larvaeMoth = catalogCard "LarvaeMoth"

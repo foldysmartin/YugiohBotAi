@@ -9,13 +9,13 @@ module internal GameQueriesImpl =
         | Player1 -> Player2
         | Player2 -> Player1
 
-    let activePlayer (state: GameState) = state.ActivePlayer
+    let answeringPlayer (state: DuelState) = state.AnsweringPlayer
 
-    let playerTurn (state: GameState) = state.PlayerTurn
+    let playerTurn (state: DuelState) = state.Board.PlayerTurn
 
-    let activePlayerZones (state: GameState) = state.Zones.[state.ActivePlayer]
+    let answeringPlayerZones (state: DuelState) = state.Zones.[state.AnsweringPlayer]
 
-    let playerTurnZones (state: GameState) = state.Zones.[state.PlayerTurn]
+    let playerTurnZones (state: DuelState) = state.Zones.[state.Board.PlayerTurn]
 
     let private findInPlayerZones (player: PlayerId) (zones: PlayerZones) (cardId: CardId) : CardLocation =
         if zones.Hand |> List.exists (fun card -> card.id = cardId) then
@@ -52,7 +52,16 @@ module internal GameQueriesImpl =
                         else
                             NotFound
 
-    let findCardLocation (state: GameState) (cardId: CardId) : CardLocation =
+    let findCardLocation (state: DuelState) (cardId: CardId) : CardLocation =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (player, zones) ->
+            match findInPlayerZones player zones cardId with
+            | NotFound -> None
+            | location -> Some location)
+        |> Option.defaultValue NotFound
+
+    let findCardLocationFromGameState (state: GameState) (cardId: CardId) : CardLocation =
         state.Zones
         |> Map.toList
         |> List.tryPick (fun (player, zones) ->
@@ -117,15 +126,26 @@ module internal GameQueriesImpl =
             max 0 (swappedAtk + atkBonus), max 0 (swappedDef + defBonus)
         | _ -> 0, 0
 
-    let canNormalSummonOrSet (state: GameState) =
-        match state.Zones |> Map.tryFind state.ActivePlayer with
+    let canNormalSummonOrSet (state: DuelState) =
+        match state.Zones |> Map.tryFind state.AnsweringPlayer with
+        | None -> false
+        | Some zones -> zones.NormalSummonOnTurn <> Some state.Board.TurnNumber
+
+    let canNormalSummonOrSetFromGameState (state: GameState) =
+        match state.Zones |> Map.tryFind state.AnsweringPlayer with
         | None -> false
         | Some zones -> zones.NormalSummonOnTurn <> Some state.TurnNumber
 
-    let isMainPhase (state: GameState) =
+    let isMainPhase (state: DuelState) =
+        state.Board.Phase = MainPhase1 || state.Board.Phase = MainPhase2
+
+    let isMainPhaseFromGameState (state: GameState) =
         state.Phase = MainPhase1 || state.Phase = MainPhase2
 
-    let isBattlePhaseIdle (state: GameState) =
+    let isBattlePhaseIdle (state: DuelState) =
+        state.Board.Phase = BattlePhase BattleStep.Battle
+
+    let isBattlePhaseIdleFromGameState (state: GameState) =
         state.Phase = BattlePhase BattleStep.Battle
 
     let spellTrapZoneCount = 5
@@ -139,7 +159,7 @@ module internal GameQueriesImpl =
     let isFieldZoneEmpty (zones: PlayerZones) =
         zones.FieldZone.IsNone
 
-    let findFieldMonsterByCardId (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
+    let findFieldMonsterByCardId (state: DuelState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
         state.Zones
         |> Map.toList
         |> List.tryPick (fun (player, zones) ->
@@ -150,9 +170,20 @@ module internal GameQueriesImpl =
                     if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
             |> List.tryPick id)
 
-    let equippedTo (state: GameState) (equipCardId: CardId) : CardId option =
+    let findFieldMonsterByCardIdFromGameState (state: GameState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
+        state.Zones
+        |> Map.toList
+        |> List.tryPick (fun (player, zones) ->
+            zones.MonsterZones
+            |> List.mapi (fun index monster ->
+                monster
+                |> Option.bind (fun fieldMonster ->
+                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
+            |> List.tryPick id)
+
+    let private equippedToInZones (zonesMap: Map<PlayerId, PlayerZones>) (equipCardId: CardId) : CardId option =
         let fromSpellTrapZones =
-            state.Zones
+            zonesMap
             |> Map.toList
             |> List.tryPick (fun (_, zones) ->
                 zones.SpellTrapZones
@@ -164,7 +195,7 @@ module internal GameQueriesImpl =
         match fromSpellTrapZones with
         | Some monsterCardId -> Some monsterCardId
         | None ->
-            state.Zones
+            zonesMap
             |> Map.toList
             |> List.tryPick (fun (_, zones) ->
                 match zones.FieldZone with
@@ -172,9 +203,15 @@ module internal GameQueriesImpl =
                     fieldSpell.EquippedTo
                 | _ -> None)
 
-    let equipsOnMonster (state: GameState) (monsterCardId: CardId) : CardId list =
+    let equippedTo (state: DuelState) (equipCardId: CardId) : CardId option =
+        equippedToInZones state.Zones equipCardId
+
+    let equippedToFromGameState (state: GameState) (equipCardId: CardId) : CardId option =
+        equippedToInZones state.Zones equipCardId
+
+    let private equipsOnMonsterInZones (zonesMap: Map<PlayerId, PlayerZones>) (monsterCardId: CardId) : CardId list =
         let fromSpellTrapZones =
-            state.Zones
+            zonesMap
             |> Map.toList
             |> List.collect (fun (_, zones) ->
                 zones.SpellTrapZones
@@ -187,7 +224,7 @@ module internal GameQueriesImpl =
                         | _ -> None)))
 
         let fromFieldZone =
-            state.Zones
+            zonesMap
             |> Map.toList
             |> List.choose (fun (_, zones) ->
                 match zones.FieldZone with
@@ -196,3 +233,15 @@ module internal GameQueriesImpl =
                 | _ -> None)
 
         fromSpellTrapZones @ fromFieldZone
+
+    let equipsOnMonster (state: DuelState) (monsterCardId: CardId) : CardId list =
+        equipsOnMonsterInZones state.Zones monsterCardId
+
+    let equipsOnMonsterFromGameState (state: GameState) (monsterCardId: CardId) : CardId list =
+        equipsOnMonsterInZones state.Zones monsterCardId
+
+    let answeringPlayerZonesFromGameState (state: GameState) = state.Zones.[state.AnsweringPlayer]
+
+    let playerTurnFromGameState (state: GameState) = state.PlayerTurn
+
+    let playerTurnZonesFromGameState (state: GameState) = state.Zones.[state.PlayerTurn]

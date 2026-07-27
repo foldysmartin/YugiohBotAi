@@ -59,7 +59,7 @@ module Filters =
     val hasName: string -> Filter
 
     /// <summary>
-    /// Returns monsters in the <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/>'s monster zones.
+    /// Returns monsters in the <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/>'s monster zones.
     /// </summary>
     /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing the active player's field monsters.</returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
@@ -68,7 +68,7 @@ module Filters =
     val controlledByActivePlayer: Filter
 
     /// <summary>
-    /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/>'s monster zones.
+    /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/>'s monster zones.
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets.

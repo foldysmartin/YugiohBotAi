@@ -86,24 +86,24 @@ module DemoCommon =
                     | _ -> None))
             |> Option.defaultValue legal.[0]
 
-    let freshMainPhase1State (player1Zones: PlayerZones) (player2Zones: PlayerZones) : GameState =
-        {
-            PlayerTurn = Player1
-            ActivePlayer = Player1
-            TurnNumber = 1
-            Phase = MainPhase1
-            Zones = Map.ofList [ Player1, player1Zones; Player2, player2Zones ]
-            LifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
-            GameOver = None
-            PendingResolution = None
-            Chain = Chain.Empty
-            AdditionalVisibility = []
-        }
+    let freshMainPhase1State (player1Zones: PlayerZones) (player2Zones: PlayerZones) : DuelState =
+        let zones = Map.ofList [ Player1, player1Zones; Player2, player2Zones ]
+        let lifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
+
+        let board =
+            Board.create
+                Player1
+                1
+                MainPhase1
+                (CardDataProjection.ofZones zones)
+                lifePoints
+
+        DuelStateAccess.createInitial board zones Player1 []
 
     let runDemoWithOpponent
         (io: ConsoleIO)
         (printIntro: ConsoleIO -> unit)
-        (initialState: GameState)
+        (initialState: DuelState)
         (opponent: Player)
         : int =
         printIntro io
@@ -119,11 +119,11 @@ module DemoCommon =
 
         io.WriteLine ""
         io.WriteLine $"Duel ended. Winner: {winner}. Reason: {reason}."
-        io.WriteLine $"Your LP: {finalState.LifePoints.[Player1]} | Opponent LP: {finalState.LifePoints.[Player2]}"
+        io.WriteLine $"Your LP: {finalState.Board.LifePoints.[Player1]} | Opponent LP: {finalState.Board.LifePoints.[Player2]}"
 
-        match finalState.GameOver with
+        match finalState.Board.GameOver with
         | Some _ -> 0
         | None -> 1
 
-    let runDemo (io: ConsoleIO) (printIntro: ConsoleIO -> unit) (initialState: GameState) : int =
+    let runDemo (io: ConsoleIO) (printIntro: ConsoleIO -> unit) (initialState: DuelState) : int =
         runDemoWithOpponent io printIntro initialState passiveOpponent

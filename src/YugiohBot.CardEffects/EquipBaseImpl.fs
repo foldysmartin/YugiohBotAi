@@ -10,7 +10,7 @@ module internal EquipBaseImpl =
             BuffBehaviourCore.faceUpMonstersOnField state
 
         let hasEmptySpellTrapZone (state: GameState) =
-            GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+            GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZonesFromGameState state)
             |> List.isEmpty
             |> not
 
@@ -21,19 +21,19 @@ module internal EquipBaseImpl =
             | None ->
                 if not state.Chain.IsEmpty then
                     false
-                elif not (GameQueries.isMainPhase state) then
+                elif not (GameQueries.isMainPhaseFromGameState state) then
                     false
                 elif faceUpEligibleMonsters state |> List.isEmpty then
                     false
                 else
-                    match GameQueries.findCardLocation state card.id with
-                    | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state ->
+                    match GameQueries.findCardLocationFromGameState state card.id with
+                    | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurnFromGameState state ->
                         true
-                    | InHand player when player = GameQueries.playerTurn state -> hasEmptySpellTrapZone state
+                    | InHand player when player = GameQueries.playerTurnFromGameState state -> hasEmptySpellTrapZone state
                     | _ -> false
 
         let canSetEquip (card: Card) (state: GameState) =
-            if not (GameQueries.isMainPhase state) then
+            if not (GameQueries.isMainPhaseFromGameState state) then
                 false
             else
                 match card.info with
@@ -42,7 +42,7 @@ module internal EquipBaseImpl =
 
         let continueWith (activationState: GameState) (card: Card) (action: GameAction) : Result<ActionResolution, GameError> =
             let isValidTarget (monsterCardId: CardId) =
-                match GameQueries.findFieldMonsterByCardId activationState monsterCardId with
+                match GameQueries.findFieldMonsterByCardIdFromGameState activationState monsterCardId with
                 | Some (_, _, fieldMonster) -> FiltersImpl.isFaceUp fieldMonster
                 | None -> false
 
@@ -86,7 +86,7 @@ module internal EquipBaseImpl =
             | Activated cardId when cardId = card.id -> activateTrigger state card
             | Destroyed cardId when cardId = card.id -> onDestroyedTrigger state card
             | Destroyed monsterCardId ->
-                match GameQueries.equippedTo state card.id with
+                match GameQueries.equippedToFromGameState state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                     ActionResolution.Resolvable (fun _ -> [
                         ModificationRemoved (monsterCardId, card.id)
@@ -94,7 +94,7 @@ module internal EquipBaseImpl =
                     ])
                 | _ -> ActionResolution.Resolvable (fun _ -> [])
             | Tributed monsterCardId ->
-                match GameQueries.equippedTo state card.id with
+                match GameQueries.equippedToFromGameState state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                     ActionResolution.Resolvable (fun _ -> [
                         ModificationRemoved (monsterCardId, card.id)

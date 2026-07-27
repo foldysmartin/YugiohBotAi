@@ -82,7 +82,7 @@ and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (GameSt
 
 and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
-    ActivePlayer: PlayerId
+    AnsweringPlayer: PlayerId
     TurnNumber: int
     Phase: Phase
     Zones: Map<PlayerId, PlayerZones>

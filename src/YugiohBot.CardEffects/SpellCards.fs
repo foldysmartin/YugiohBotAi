@@ -13,15 +13,15 @@ module internal SpellCards =
         | None ->
             if not state.Chain.IsEmpty then
                 false
-            elif not (GameQueries.isMainPhase state) then
+            elif not (GameQueries.isMainPhaseFromGameState state) then
                 false
             else
-                match GameQueries.findCardLocation state card.id with
-                | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurn state -> true
-                | InHand player when player = GameQueries.playerTurn state ->
+                match GameQueries.findCardLocationFromGameState state card.id with
+                | OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone)) when player = GameQueries.playerTurnFromGameState state -> true
+                | InHand player when player = GameQueries.playerTurnFromGameState state ->
                     match card.info with
                     | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
-                        GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+                        GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZonesFromGameState state)
                         |> List.isEmpty
                         |> not
                     | CardInfo.Spell (_, SpellType.Field) -> true
@@ -29,12 +29,12 @@ module internal SpellCards =
                 | _ -> false
 
     let private canSetSpell (card: Card) (state: GameState) =
-        if not (GameQueries.isMainPhase state) then
+        if not (GameQueries.isMainPhaseFromGameState state) then
             false
         else
             match card.info with
             | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
-                GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+                GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZonesFromGameState state)
                 |> List.isEmpty
                 |> not
             | CardInfo.Spell (_, SpellType.Field) -> true

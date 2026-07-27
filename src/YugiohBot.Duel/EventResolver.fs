@@ -48,7 +48,7 @@ module internal EventResolver =
         @ collectGraveyardCardsForPlayer state opponent
 
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
-        match GameQueriesImpl.findCardLocation state card.id with
+        match GameQueriesImpl.findCardLocationFromGameState state card.id with
         | OnField (player, FieldZone.MonsterZone zoneIndex) ->
             match state.Zones.[player].MonsterZones.[zoneIndex] with
             | Some { Position = FaceUpAttack | FaceUpDefense } -> true
@@ -72,10 +72,10 @@ module internal EventResolver =
         | Flipped subjectId when isBattleBeforeDamage state && card.id = subjectId -> true
         | _ -> false
 
-    let private withEffectOwnerActivePlayer (state: GameState) (cardId: CardId) : GameState =
-        match GameQueriesImpl.findCardLocation state cardId with
+    let private withEffectOwnerAnsweringPlayer (state: GameState) (cardId: CardId) : GameState =
+        match GameQueriesImpl.findCardLocationFromGameState state cardId with
         | OnField (owner, FieldZone.MonsterZone _) when owner <> state.PlayerTurn ->
-            { state with ActivePlayer = owner }
+            { state with AnsweringPlayer = owner }
         | _ -> state
 
     let private invokeTrigger (card: Card) (state: GameState) (event: GameEvent) : ActionResolution =
@@ -102,7 +102,7 @@ module internal EventResolver =
             (continueWith: GameAction -> Result<ActionResolution, GameError>)
             (declareAsChainLink: bool)
             : GameState =
-            let stateWithOwner = withEffectOwnerActivePlayer state sourceCardId
+            let stateWithOwner = withEffectOwnerAnsweringPlayer state sourceCardId
 
             { stateWithOwner with
                 PendingResolution =
@@ -239,10 +239,10 @@ module internal EventResolver =
             |> hooks.CheckLifePointGameOver
 
         let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : GameState * bool =
-            match GameQueriesImpl.findFieldMonsterByCardId state cardId with
+            match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state cardId with
             | None -> state, false
             | Some (_, _, monster) ->
-                let stateForEffect = withEffectOwnerActivePlayer state cardId
+                let stateForEffect = withEffectOwnerAnsweringPlayer state cardId
                 let resolution = monster.Card.triggerEffect stateForEffect (Flipped cardId)
 
                 match processTriggerResolution cardId (Flipped cardId) stateForEffect resolution with

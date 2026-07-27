@@ -272,7 +272,7 @@ module internal ActionLabels =
 
             | Card cardId ->
 
-                match GameQueries.findFieldMonsterByCardId state cardId with
+                match GameQueries.findFieldMonsterByCardIdFromGameState state cardId with
 
                 | Some (owner, zoneIndex, fieldMonster) ->
 

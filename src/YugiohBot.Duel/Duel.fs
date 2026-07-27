@@ -7,4 +7,7 @@ module Duel =
         Game.createGame rng firstPlayer player1Deck player2Deck
 
     let actions state = Game.actions state
+
     let apply state action = Game.apply state action
+
+    let answeringPlayer state = DuelStateAccess.answeringPlayer state

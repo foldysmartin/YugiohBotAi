@@ -93,7 +93,7 @@ let private runStandardDuel (io: ConsoleIO) =
             io.WriteLine (formatHumanResult winner reason)
             io.WriteLine (formatWinner winner reason)
 
-            match finalState.GameOver with
+            match finalState.Board.GameOver with
             | Some _ -> 0
             | None -> 1
 

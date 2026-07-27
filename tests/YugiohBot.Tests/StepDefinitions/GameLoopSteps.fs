@@ -12,7 +12,7 @@ open StepHelpers
 type GameLoopSteps() =
     let mutable player1Deck: Card list = []
     let mutable player2Deck: Card list = []
-    let mutable gameState: GameState option = None
+    let mutable gameState: DuelState option = None
     let mutable seededRng: System.Random option = None
     let mutable loggedActionCount = 0
 
@@ -21,13 +21,13 @@ type GameLoopSteps() =
         | Some state -> state
         | None -> failwith "No game state in game loop context"
 
-    let stubPlayer (_state: GameState) (legal: GameAction list) : GameAction =
+    let stubPlayer (_state: DuelState) (legal: GameAction list) : GameAction =
         legal.Head
 
     let retryingStubPlayer =
         let attempts = ref 0
 
-        fun (_state: GameState) (legal: GameAction list) ->
+        fun (_state: DuelState) (legal: GameAction list) ->
             attempts := !attempts + 1
 
             if !attempts = 1 then
@@ -117,9 +117,9 @@ type GameLoopSteps() =
     [<Then>]
     member _.``the duel ends with a winner`` () =
         let state = requireState ()
-        Assert.True(state.GameOver.IsSome, "Expected GameOver to be Some")
+        Assert.True(state.Board.GameOver.IsSome, "Expected GameOver to be Some")
 
-        match state.GameOver with
+        match state.Board.GameOver with
         | Some (Player1, _) | Some (Player2, _) -> ()
         | None -> failwith "Expected GameOver to be Some"
 

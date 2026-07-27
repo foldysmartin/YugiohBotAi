@@ -6,18 +6,18 @@ module internal MonsterDraftHandEquipImpl =
 
     open YugiohBot.Duel
     let private hasEmptySpellTrapZone (state: GameState) =
-        GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+        GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZonesFromGameState state)
         |> List.isEmpty
         |> not
 
     let private canActivateHandEquip (card: Card) (filter: Filter) (state: GameState) =
-        if not (GameQueries.isMainPhase state) then
+        if not (GameQueries.isMainPhaseFromGameState state) then
             false
         elif List.isEmpty (filter state) then
             false
         else
-            match GameQueries.findCardLocation state card.id with
-            | InHand player when player = GameQueries.playerTurn state -> hasEmptySpellTrapZone state
+            match GameQueries.findCardLocationFromGameState state card.id with
+            | InHand player when player = GameQueries.playerTurnFromGameState state -> hasEmptySpellTrapZone state
             | _ -> false
 
     let private isValidEquipTarget (filter: Filter) (state: GameState) (monsterCardId: CardId) =
@@ -68,7 +68,7 @@ module internal MonsterDraftHandEquipImpl =
                     |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                 | other -> other
             | Destroyed monsterCardId ->
-                match GameQueries.equippedTo state card.id with
+                match GameQueries.equippedToFromGameState state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                     innerTrigger state event
                     |> ResolutionHelpers.mergeResolvedEventsBefore [
@@ -77,7 +77,7 @@ module internal MonsterDraftHandEquipImpl =
                     ]
                 | _ -> innerTrigger state event
             | Tributed monsterCardId ->
-                match GameQueries.equippedTo state card.id with
+                match GameQueries.equippedToFromGameState state card.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                     innerTrigger state event
                     |> ResolutionHelpers.mergeResolvedEventsBefore [
@@ -103,7 +103,7 @@ module internal MonsterDraftHandEquipImpl =
             | _ -> false)
 
     let private equippedMonsterTargets (state: GameState) (equipCardId: CardId) =
-        match GameQueries.equippedTo state equipCardId with
+        match GameQueries.equippedToFromGameState state equipCardId with
         | Some monsterCardId ->
             BuffBehaviourCore.allMonstersOnField state
             |> List.filter (fun fieldMonster -> fieldMonster.Card.id = monsterCardId)
@@ -176,7 +176,7 @@ module internal MonsterDraftHandEquipImpl =
                         innerTrigger state event
                         |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                     | Destroyed monsterCardId ->
-                        match GameQueries.equippedTo state card.id with
+                        match GameQueries.equippedToFromGameState state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             innerTrigger state event
                             |> ResolutionHelpers.mergeResolvedEventsBefore [
@@ -184,7 +184,7 @@ module internal MonsterDraftHandEquipImpl =
                             ]
                         | _ -> innerTrigger state event
                     | Tributed monsterCardId ->
-                        match GameQueries.equippedTo state card.id with
+                        match GameQueries.equippedToFromGameState state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             innerTrigger state event
                             |> ResolutionHelpers.mergeResolvedEventsBefore [

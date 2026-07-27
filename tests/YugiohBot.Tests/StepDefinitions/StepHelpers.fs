@@ -48,10 +48,10 @@ let parsePlayer (name: string) : PlayerId =
     | "2" | "player 2" | "player2" -> Player2
     | _ -> failwith $"Unknown player: {name}"
 
-let parsePlayerOrRole (name: string) (state: GameState) : PlayerId =
+let parsePlayerOrRole (name: string) (state: DuelState) : PlayerId =
     match name.Trim().ToLowerInvariant() with
-    | "active player" -> state.ActivePlayer
-    | "opponent" -> opponentOf state.ActivePlayer
+    | "active player" -> Duel.answeringPlayer state
+    | "opponent" -> opponentOf (Duel.answeringPlayer state)
     | other -> parsePlayer other
 
 let vanillaMonster name attack defense level monsterType attribute : Card =
@@ -64,10 +64,10 @@ let makeDeck (prefix: string) (count: int) : Card list =
         let name = $"{prefix}{i}"
         vanillaMonster name 100 100 1 Warrior Earth)
 
-let deckCount (state: GameState) (player: PlayerId) : int =
+let deckCount (state: DuelState) (player: PlayerId) : int =
     state.Zones.[player].Deck.Length
 
-let handCount (state: GameState) (player: PlayerId) : int =
+let handCount (state: DuelState) (player: PlayerId) : int =
     state.Zones.[player].Hand.Length
 
 let buildMonsterZones () = List.init 5 (fun _ -> None)
@@ -82,7 +82,7 @@ let buildMainPhase1State
     (p1Hand: Card list)
     (p2Deck: Card list)
     (p2Hand: Card list)
-    : GameState =
+    : DuelState =
     let buildPlayerZones deck hand =
         { Deck = deck
           Hand = hand
@@ -92,21 +92,20 @@ let buildMainPhase1State
           Graveyard = []
           NormalSummonOnTurn = None }
 
-    {
-        PlayerTurn = activePlayer
-        ActivePlayer = activePlayer
-        TurnNumber = turnNumber
-        Phase = MainPhase1
-        Zones =
-            Map.ofList
-                [ Player1, buildPlayerZones p1Deck p1Hand
-                  Player2, buildPlayerZones p2Deck p2Hand ]
-        LifePoints = defaultLifePoints
-        GameOver = None
-        PendingResolution = None
-        Chain = Chain.Empty
-        AdditionalVisibility = []
-    }
+    let zones =
+        Map.ofList
+            [ Player1, buildPlayerZones p1Deck p1Hand
+              Player2, buildPlayerZones p2Deck p2Hand ]
+
+    let board =
+        Board.create
+            activePlayer
+            turnNumber
+            MainPhase1
+            (CardDataProjection.ofZones zones)
+            defaultLifePoints
+
+    DuelStateAccess.createInitial board zones activePlayer []
 
 let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Map<PlayerId, PlayerZones> =
     let empty =
@@ -131,17 +130,21 @@ let buildZones (activePlayer: PlayerId) (deck: Card list) (hand: Card list) : Ma
     | Player1 -> Map.ofList [ Player1, active; Player2, empty ]
     | Player2 -> Map.ofList [ Player1, empty; Player2, active ]
 
-let setBattlePhase (turnNumber: int) (state: GameState) : GameState =
-    { state with Phase = BattlePhase BattleStep.Battle; TurnNumber = turnNumber }
+let setBattlePhase (turnNumber: int) (state: DuelState) : DuelState =
+    { state with
+        Board =
+            { state.Board with
+                Phase = BattlePhase BattleStep.Battle
+                TurnNumber = turnNumber } }
 
-let findHandCardByName (state: GameState) (player: PlayerId) (name: string) : Card =
+let findHandCardByName (state: DuelState) (player: PlayerId) (name: string) : Card =
     state.Zones.[player].Hand
     |> List.find (fun card ->
         match card.info with
         | CardInfo.Monster (cardName, _, _, _, _, _) -> cardName = name
         | CardInfo.Spell (cardName, _) | CardInfo.Trap (cardName, _) -> cardName = name)
 
-let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addMonsterToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = vanillaMonster name 100 100 1 Warrior Earth
     registerCard name card.id
     let zones = state.Zones.[player]
@@ -150,7 +153,7 @@ let addMonsterToHand (state: GameState) (player: PlayerId) (name: string) : Game
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
 let placeMonsterInZoneWithStatsAndFlags
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -159,7 +162,7 @@ let placeMonsterInZoneWithStatsAndFlags
     (def: int)
     (summonedOnTurn: int)
     (positionChangedOnTurn: int option)
-    : GameState =
+    : DuelState =
     let card = vanillaMonster name atk def 1 Warrior Earth
     registerCard name card.id
 
@@ -184,7 +187,7 @@ let placeMonsterInZoneWithStatsAndFlags
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -192,21 +195,21 @@ let placeMonsterInZoneWithStats
     (atk: int)
     (def: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeMonsterInZoneWithStatsAndFlags state player zoneIndex position name atk def summonedOnTurn None
 
 let placeMonsterInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (name: string)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeMonsterInZoneWithStats state player zoneIndex position name 100 100 summonedOnTurn
 
 let placeMonsterWithModifiers
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -216,7 +219,7 @@ let placeMonsterWithModifiers
     (attackModifier: int)
     (defenseModifier: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     let card = vanillaMonster name atk def 1 Warrior Earth
     registerCard name card.id
 
@@ -240,33 +243,33 @@ let placeMonsterWithModifiers
             state.Zones
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
-let effectiveMonsterStats (state: GameState) (player: PlayerId) (zoneIndex: int) : int * int =
+let effectiveMonsterStats (state: DuelState) (player: PlayerId) (zoneIndex: int) : int * int =
     match state.Zones.[player].MonsterZones.[zoneIndex] with
     | None -> failwith $"No monster in player {player} zone {zoneIndex}"
     | Some monster -> GameQueries.monsterStats monster
 
-let monsterZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
+let monsterZoneAt (state: DuelState) (player: PlayerId) (zoneIndex: int) : FieldMonster option =
     if zoneIndex < 0 || zoneIndex >= List.length state.Zones.[player].MonsterZones then
         None
     else
         state.Zones.[player].MonsterZones.[zoneIndex]
 
-let cardIdFromActivePlayerMonsterZone (state: GameState) (zoneIndex: int) : CardId option =
-    monsterZoneAt state state.ActivePlayer zoneIndex
+let cardIdFromActivePlayerMonsterZone (state: DuelState) (zoneIndex: int) : CardId option =
+    monsterZoneAt state (Duel.answeringPlayer state) zoneIndex
     |> Option.map (fun fieldMonster -> fieldMonster.Card.id)
 
-let cardIdForMonsterZoneAction (state: GameState) (zoneIndex: int) : CardId =
+let cardIdForMonsterZoneAction (state: DuelState) (zoneIndex: int) : CardId =
     match cardIdFromActivePlayerMonsterZone state zoneIndex with
     | Some cardId -> cardId
     | None -> System.Guid.NewGuid()
 
-let flipSummonForZone (state: GameState) (zoneIndex: int) : GameAction =
+let flipSummonForZone (state: DuelState) (zoneIndex: int) : GameAction =
     FlipSummon (cardIdForMonsterZoneAction state zoneIndex)
 
-let changePositionForZone (state: GameState) (zoneIndex: int) : GameAction =
+let changePositionForZone (state: DuelState) (zoneIndex: int) : GameAction =
     ChangePosition (cardIdForMonsterZoneAction state zoneIndex)
 
-let attackFromZone (state: GameState) (zoneIndex: int) (target: AttackTarget) : GameAction =
+let attackFromZone (state: DuelState) (zoneIndex: int) (target: AttackTarget) : GameAction =
     Attack (cardIdForMonsterZoneAction state zoneIndex, target)
 
 let endTurn = ChangePhase EndPhase
@@ -274,12 +277,12 @@ let enterBattlePhase = ChangePhase (BattlePhase BattleStep.Battle)
 let enterMainPhase2 = ChangePhase MainPhase2
 
 let setDamagePhase
-    (state: GameState)
+    (state: DuelState)
     (attackerZoneIndex: int)
     (target: AttackTarget)
     (timing: DamageTiming)
-    : GameState =
-    match monsterZoneAt state state.ActivePlayer attackerZoneIndex with
+    : DuelState =
+    match monsterZoneAt state (Duel.answeringPlayer state) attackerZoneIndex with
     | None -> failwith $"No attacker in zone {attackerZoneIndex}"
     | Some attacker ->
         let context = {
@@ -287,9 +290,10 @@ let setDamagePhase
             target = target
         }
 
-        { state with Phase = BattlePhase (Damage (context, timing)) }
+        { state with
+            Board = { state.Board with Phase = BattlePhase (Damage (context, timing)) } }
 
-let selectTargetCardActionCount (state: GameState) =
+let selectTargetCardActionCount (state: DuelState) =
     Duel.actions state
     |> List.filter (function
         | SelectTarget (Target.Card _) -> true
@@ -302,7 +306,7 @@ let placeFaceDownMonster state player zoneIndex name summonedOnTurn =
 let placeFaceUpAttack state player zoneIndex name summonedOnTurn =
     placeMonsterInZone state player zoneIndex FaceUpAttack name summonedOnTurn
 
-let monsterZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : Position option =
+let monsterZonePosition (state: DuelState) (player: PlayerId) (zoneIndex: int) : Position option =
     monsterZoneAt state player zoneIndex |> Option.map (fun m -> m.Position)
 
 let monsterCardWithLevel name attack defense level : Card =
@@ -426,7 +430,7 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
             state.AdditionalVisibility
             |> List.choose (fun entry ->
                 match entry.scope with
-                | Private player when player = state.ActivePlayer -> Some entry.card
+                | Private player when player = state.AnsweringPlayer -> Some entry.card
                 | Public
                 | Private _ -> None)
 
@@ -452,8 +456,8 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
                         | Error _ -> ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ])
                     | LookedAtDeck (player, _, sourceCardId) when
                         sourceCardId = cardId
-                        && player = state.ActivePlayer
-                        && match GameQueries.findCardLocation state cardId with
+                        && player = state.AnsweringPlayer
+                        && match GameQueries.findCardLocationFromGameState state cardId with
                            | OnField (owner, _) -> owner = player
                            | InGraveyard owner -> owner = player
                            | _ -> false
@@ -562,7 +566,7 @@ let fieldSpellCard (name: string) : Card =
     | None -> forestCard name
 
 let placeTypedMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -572,7 +576,7 @@ let placeTypedMonsterInZoneWithStats
     (level: int)
     (monsterType: MonsterType)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     let card = monsterCardWithType name atk def level monsterType
     registerCard name card.id
 
@@ -597,7 +601,7 @@ let placeTypedMonsterInZoneWithStats
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeBeastMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -605,36 +609,36 @@ let placeBeastMonsterInZoneWithStats
     (atk: int)
     (def: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeTypedMonsterInZoneWithStats state player zoneIndex position name atk def 1 Beast summonedOnTurn
 
-let addLevelMonsterToHand (state: GameState) (player: PlayerId) (name: string) (level: int) : GameState =
+let addLevelMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (level: int) : DuelState =
     let card = monsterCardWithLevel name 100 100 level
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let hasNormalSummonStarter (state: GameState) (cardId: CardId) =
+let hasNormalSummonStarter (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (NormalSummon cardId)
 
-let hasSetMonsterStarter (state: GameState) (cardId: CardId) =
+let hasSetMonsterStarter (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (GameAction.Set cardId)
 
-let hasTributeChoice (state: GameState) (cardId: CardId) =
+let hasTributeChoice (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (SelectTarget (Target.Card cardId))
 
-let hasSelectZoneChoice (state: GameState) (zoneIndex: int) =
+let hasSelectZoneChoice (state: DuelState) (zoneIndex: int) =
     Duel.actions state |> List.contains (SelectTarget (Target.MonsterZone zoneIndex))
 
-let hasSelectPlayerChoice (state: GameState) (player: PlayerId) =
+let hasSelectPlayerChoice (state: DuelState) (player: PlayerId) =
     Duel.actions state |> List.contains (SelectTarget (Target.Player player))
 
-let hasSelectEquipTargetChoice (state: GameState) (monsterName: string) =
+let hasSelectEquipTargetChoice (state: DuelState) (monsterName: string) =
     let monsterCardId = lookupCardId monsterName
     Duel.actions state |> List.contains (SelectTarget (Card monsterCardId))
 
-let isEquippedTo (state: GameState) (equipName: string) (monsterName: string) =
+let isEquippedTo (state: DuelState) (equipName: string) (monsterName: string) =
     let equipCardId = lookupCardId equipName
     let monsterCardId = lookupCardId monsterName
 
@@ -659,11 +663,11 @@ let remapModificationSource (newSource: CardId) modification =
     | other -> other
 
 let appendModificationsToMonsterInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (modifications: Modification list)
-    : GameState =
+    : DuelState =
     match state.Zones.[player].MonsterZones.[zoneIndex] with
     | None -> failwith $"Expected a monster in zone {zoneIndex}"
     | Some monster ->
@@ -685,11 +689,11 @@ let appendModificationsToMonsterInZone
                 |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let removeModificationsFromSourceInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (sourceCard: CardId)
-    : GameState =
+    : DuelState =
     match state.Zones.[player].MonsterZones.[zoneIndex] with
     | None -> failwith $"Expected a monster in zone {zoneIndex}"
     | Some monster ->
@@ -718,7 +722,7 @@ let removeModificationsFromSourceInZone
                 state.Zones
                 |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
-let remapMonsterTestSourceTo (state: GameState) (monsterCardId: CardId) (newSource: CardId) : GameState =
+let remapMonsterTestSourceTo (state: DuelState) (monsterCardId: CardId) (newSource: CardId) : DuelState =
     match GameQueries.findFieldMonsterByCardId state monsterCardId with
     | None -> state
     | Some (player, zoneIndex, monster) ->
@@ -741,11 +745,11 @@ let remapMonsterTestSourceTo (state: GameState) (monsterCardId: CardId) (newSour
                 |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeFaceUpEquipInFieldZoneEquippedTo
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (equipName: string)
     (monsterName: string)
-    : GameState =
+    : DuelState =
     let card = equipCard equipName
     let monsterCardId = lookupCardId monsterName
 
@@ -775,13 +779,13 @@ let namedEquipStub (name: string) : Card =
         card
 
 let placeFaceUpSpellTrapEquippedTo
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (equipName: string)
     (monsterName: string)
     (activatedOnTurn: int option)
-    : GameState =
+    : DuelState =
     let card = namedEquipStub equipName
     let monsterCardId = lookupCardId monsterName
 
@@ -811,35 +815,35 @@ let cocoonHasEquipTurnsSinceActivatedAtLeast (minimum: int) : Filter =
             turnsSinceActivatedAtLeast minimum
         ])
 
-let monsterMatchedByFilter (state: GameState) (monsterName: string) (filter: Filter) : bool =
+let monsterMatchedByFilter (state: DuelState) (monsterName: string) (filter: Filter) : bool =
     let cardId = lookupCardId monsterName
 
-    filter state
+    filter (DuelStateAccess.toGameState state)
     |> List.exists (fun fieldMonster -> fieldMonster.Card.id = cardId)
 
-let hasNoSummonOrSetStartersForCard (state: GameState) (card: Card) =
+let hasNoSummonOrSetStartersForCard (state: DuelState) (card: Card) =
     Duel.actions state
     |> List.forall (function
         | NormalSummon id | GameAction.Set id -> id <> card.id
         | _ -> true)
 
-let hasFlipMonsterAction (state: GameState) (zoneIndex: int) =
+let hasFlipMonsterAction (state: DuelState) (zoneIndex: int) =
     match cardIdFromActivePlayerMonsterZone state zoneIndex with
     | Some cardId -> Duel.actions state |> List.contains (FlipSummon cardId)
     | None -> false
 
-let hasChangePositionAction (state: GameState) (zoneIndex: int) =
+let hasChangePositionAction (state: DuelState) (zoneIndex: int) =
     match cardIdFromActivePlayerMonsterZone state zoneIndex with
     | Some cardId -> Duel.actions state |> List.contains (ChangePosition cardId)
     | None -> false
 
-let hasDirectAttackAction (state: GameState) =
+let hasDirectAttackAction (state: DuelState) =
     Duel.actions state
     |> List.exists (function
         | Attack (_, Direct) -> true
         | _ -> false)
 
-let hasAttackTargetingOpponentMonster (state: GameState) (defenderName: string) =
+let hasAttackTargetingOpponentMonster (state: DuelState) (defenderName: string) =
     let defenderCardId = lookupCardId defenderName
 
     Duel.actions state
@@ -847,28 +851,28 @@ let hasAttackTargetingOpponentMonster (state: GameState) (defenderName: string) 
         | Attack (_, AttackTarget.Monster cardId) -> cardId = defenderCardId
         | _ -> false)
 
-let hasSummonOrSetActions (state: GameState) =
+let hasSummonOrSetActions (state: DuelState) =
     Duel.actions state
     |> List.exists (function
         | NormalSummon _ | GameAction.Set _ -> true
         | _ -> false)
 
-let addSpellToHand (state: GameState) (player: PlayerId) (card: Card) : GameState =
+let addSpellToHand (state: DuelState) (player: PlayerId) (card: Card) : DuelState =
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let addBlueMedicineToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addBlueMedicineToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     addSpellToHand state player (blueMedicineCard name)
 
-let addForestToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addForestToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     addSpellToHand state player (forestCard name)
 
-let addFieldSpellToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addFieldSpellToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     addSpellToHand state player (fieldSpellCard name)
 
-let addBeastMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) : GameState =
+let addBeastMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (attack: int) (defense: int) : DuelState =
     let card = monsterCardWithType name attack defense 1 Beast
     let zones = state.Zones.[player]
 
@@ -876,42 +880,42 @@ let addBeastMonsterToHand (state: GameState) (player: PlayerId) (name: string) (
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
 let addTypedMonsterToHand
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (name: string)
     (attack: int)
     (defense: int)
     (level: int)
     (monsterType: MonsterType)
-  : GameState =
+  : DuelState =
     let card = monsterCardWithType name attack defense level monsterType
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let addWindInsectMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) : GameState =
+let addWindInsectMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (attack: int) (defense: int) : DuelState =
     let card = monsterCardWithTypeAndAttribute name attack defense 4 Insect Wind
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let addEarthMonsterToHand (state: GameState) (player: PlayerId) (name: string) (attack: int) (defense: int) (level: int) : GameState =
+let addEarthMonsterToHand (state: DuelState) (player: PlayerId) (name: string) (attack: int) (defense: int) (level: int) : DuelState =
     let card = monsterCardWithTypeAndAttribute name attack defense level Beast Earth
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let addBladeflyToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addBladeflyToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = bladeflyCard name
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let addCocoonOfEvolutionToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addCocoonOfEvolutionToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = cocoonOfEvolutionCard name
     let zones = state.Zones.[player]
 
@@ -924,7 +928,7 @@ let private findMonsterCatalogKey (name: string) : string option =
         | CardDefinition.Monster monster when monster.Key = name || monster.Name = name -> Some monster.Key
         | _ -> None)
 
-let addCatalogMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addCatalogMonsterToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     match findMonsterCatalogKey name with
     | None -> failwith $"Unknown catalog monster: {name}"
     | Some key ->
@@ -935,7 +939,7 @@ let addCatalogMonsterToHand (state: GameState) (player: PlayerId) (name: string)
             Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
 let placeTypedMonsterInZoneWithStatsAndAttribute
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -946,7 +950,7 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
     (monsterType: MonsterType)
     (attribute: Attribute)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     let card = monsterCardWithTypeAndAttribute name atk def level monsterType attribute
     registerCard name card.id
 
@@ -971,7 +975,7 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeWindInsectMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -979,11 +983,11 @@ let placeWindInsectMonsterInZoneWithStats
     (atk: int)
     (def: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeTypedMonsterInZoneWithStatsAndAttribute state player zoneIndex position name atk def 4 Insect Wind summonedOnTurn
 
 let placeEarthMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
@@ -992,17 +996,17 @@ let placeEarthMonsterInZoneWithStats
     (def: int)
     (level: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeTypedMonsterInZoneWithStatsAndAttribute state player zoneIndex position name atk def level Beast Earth summonedOnTurn
 
 let placeBladeflyMonsterInZoneWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (name: string)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     let card = bladeflyCard name
 
     let fieldMonster = {
@@ -1025,25 +1029,25 @@ let placeBladeflyMonsterInZoneWithStats
             state.Zones
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
-let spellTrapZoneAt (state: GameState) (player: PlayerId) (zoneIndex: int) : FieldSpellTrap option =
+let spellTrapZoneAt (state: DuelState) (player: PlayerId) (zoneIndex: int) : FieldSpellTrap option =
     state.Zones.[player].SpellTrapZones.[zoneIndex]
 
-let fieldZoneAt (state: GameState) (player: PlayerId) : FieldSpellTrap option =
+let fieldZoneAt (state: DuelState) (player: PlayerId) : FieldSpellTrap option =
     state.Zones.[player].FieldZone
 
 let placeSpellTrapInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (name: string)
     (position: SpellTrapPosition)
-    : GameState =
+    : DuelState =
     let card = normalSpellCard name
 
     let fieldSpellTrap = {
         Card = card
         Position = position
-        SetOnTurn = Some state.TurnNumber
+        SetOnTurn = Some state.Board.TurnNumber
         EquippedTo = None
         ActivatedOnTurn = None
     }
@@ -1060,12 +1064,12 @@ let placeSpellTrapInZone
             |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
 
 let placeFaceDownTrapInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (name: string)
     (setOnTurn: int)
-    : GameState =
+    : DuelState =
     let card = trapCardForHand name
 
     let fieldSpellTrap = {
@@ -1088,11 +1092,11 @@ let placeFaceDownTrapInZone
             |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
 
 let placeFaceUpTrapInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (name: string)
-    : GameState =
+    : DuelState =
     let card = trapCardForHand name
 
     let fieldSpellTrap = {
@@ -1100,7 +1104,7 @@ let placeFaceUpTrapInZone
         Position = FaceUp
         SetOnTurn = None
         EquippedTo = None
-        ActivatedOnTurn = Some state.TurnNumber
+        ActivatedOnTurn = Some state.Board.TurnNumber
     }
 
     let zones = state.Zones.[player]
@@ -1115,13 +1119,13 @@ let placeFaceUpTrapInZone
             |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
 
 let placeFaceDownTestTrapInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (trapName: string)
     (targetMonsterName: string)
     (setOnTurn: int)
-    : GameState =
+    : DuelState =
     let card =
         match trapName with
         | "Test Destroy" -> testDestroyTrapCard trapName targetMonsterName
@@ -1148,17 +1152,17 @@ let placeFaceDownTestTrapInZone
             |> Map.add player { zones with SpellTrapZones = updatedSpellTrapZones } }
 
 let placeFieldSpell
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (name: string)
     (position: SpellTrapPosition)
-    : GameState =
+    : DuelState =
     let card = fieldSpellCard name
 
     let fieldSpellTrap = {
         Card = card
         Position = position
-        SetOnTurn = Some state.TurnNumber
+        SetOnTurn = Some state.Board.TurnNumber
         EquippedTo = None
         ActivatedOnTurn = None
     }
@@ -1168,29 +1172,29 @@ let placeFieldSpell
     { state with
         Zones = state.Zones |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
 
-let occupySpellTrapZones (state: GameState) (player: PlayerId) (zoneIndices: int list) : GameState =
+let occupySpellTrapZones (state: DuelState) (player: PlayerId) (zoneIndices: int list) : DuelState =
     zoneIndices
     |> List.fold (fun current zoneIndex ->
         placeSpellTrapInZone current player zoneIndex $"Occupied{zoneIndex}" FaceDown) state
 
-let hasSetSpellTrapAction (state: GameState) (cardId: CardId) =
+let hasSetSpellTrapAction (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (GameAction.Set cardId)
 
-let hasActivateAction (state: GameState) (cardId: CardId) =
+let hasActivateAction (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (Activate cardId)
 
-let hasSpecialSummonAction (state: GameState) (cardId: CardId) =
+let hasSpecialSummonAction (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (SpecialSummon cardId)
 
-let hasSelectSpellTrapZoneChoice (state: GameState) (zoneIndex: int) =
+let hasSelectSpellTrapZoneChoice (state: DuelState) (zoneIndex: int) =
     Duel.actions state |> List.contains (SelectTarget (Target.SpellTrapZone zoneIndex))
 
-let pendingResolutionHasChoices (state: GameState) =
+let pendingResolutionHasChoices (state: DuelState) =
     state.PendingResolution.IsSome
 
 /// <summary>Apply Pass until no FastActionWindow remains (leaves CardInput targeting alone).</summary>
-let passThroughFastActionWindows (state: GameState) : GameState =
-    let rec loop (current: GameState) =
+let passThroughFastActionWindows (state: DuelState) : DuelState =
+    let rec loop (current: DuelState) =
         match current.PendingResolution with
         | Some (FastActionWindow _) ->
             match Duel.apply current Pass with
@@ -1201,10 +1205,10 @@ let passThroughFastActionWindows (state: GameState) : GameState =
 
     loop state
 
-let spellTrapZonePosition (state: GameState) (player: PlayerId) (zoneIndex: int) : SpellTrapPosition option =
+let spellTrapZonePosition (state: DuelState) (player: PlayerId) (zoneIndex: int) : SpellTrapPosition option =
     spellTrapZoneAt state player zoneIndex |> Option.map (fun spellTrap -> spellTrap.Position)
 
-let findFieldSpellTrapByCardId (state: GameState) (cardId: CardId) : FieldSpellTrap option =
+let findFieldSpellTrapByCardId (state: DuelState) (cardId: CardId) : FieldSpellTrap option =
     state.Zones
     |> Map.toList
     |> List.tryPick (fun (_, zones) ->
@@ -1218,24 +1222,24 @@ let findFieldSpellTrapByCardId (state: GameState) (cardId: CardId) : FieldSpellT
             | _ -> None
         ))
 
-let activatedOnTurnOf (state: GameState) (cardName: string) : int option =
+let activatedOnTurnOf (state: DuelState) (cardName: string) : int option =
     let cardId = lookupCardId cardName
 
     match findFieldSpellTrapByCardId state cardId with
     | Some spellTrap -> spellTrap.ActivatedOnTurn
     | None -> failwith $"Expected field spell/trap named {cardName}"
 
-let setOnTurnOf (state: GameState) (cardName: string) : int option =
+let setOnTurnOf (state: DuelState) (cardName: string) : int option =
     let cardId = lookupCardId cardName
 
     match findFieldSpellTrapByCardId state cardId with
     | Some spellTrap -> spellTrap.SetOnTurn
     | None -> failwith $"Expected field spell/trap named {cardName}"
 
-let fieldZonePosition (state: GameState) (player: PlayerId) : SpellTrapPosition option =
+let fieldZonePosition (state: DuelState) (player: PlayerId) : SpellTrapPosition option =
     fieldZoneAt state player |> Option.map (fun fieldSpell -> fieldSpell.Position)
 
-let cardOnField (state: GameState) (cardName: string) : Card =
+let cardOnField (state: DuelState) (cardName: string) : Card =
     let cardId = lookupCardId cardName
 
     match GameQueries.findCardLocation state cardId with
@@ -1253,7 +1257,7 @@ let cardOnField (state: GameState) (cardName: string) : Card =
         | None -> failwith $"Expected card {cardName} in field zone"
     | location -> failwith $"Expected card {cardName} on field, got {location}"
 
-let findCardByName (state: GameState) (cardName: string) : Card =
+let findCardByName (state: DuelState) (cardName: string) : Card =
     let cardId = lookupCardId cardName
 
     match GameQueries.findCardLocation state cardId with
@@ -1263,15 +1267,15 @@ let findCardByName (state: GameState) (cardName: string) : Card =
     | OnField _ -> cardOnField state cardName
     | location -> failwith $"Cannot find card {cardName} in hand or on field, got {location}"
 
-let addNonMonsterToHand (state: GameState) (player: PlayerId) (name: string) : GameState =
+let addNonMonsterToHand (state: DuelState) (player: PlayerId) (name: string) : DuelState =
     let card = blueMedicineCard name
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = card :: zones.Hand } }
 
-let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameState =
-    let player = state.ActivePlayer
+let setActivePlayerHandMonsters (state: DuelState) (names: string list) : DuelState =
+    let player = Duel.answeringPlayer state
     let zones = state.Zones.[player]
     let cards =
         names
@@ -1280,11 +1284,11 @@ let setActivePlayerHandMonsters (state: GameState) (names: string list) : GameSt
     { state with
         Zones = state.Zones |> Map.add player { zones with Hand = cards } }
 
-let countNormalSummonActions (state: GameState) =
+let countNormalSummonActions (state: DuelState) =
     Duel.actions state |> List.filter (function NormalSummon _ -> true | _ -> false) |> List.length
 
-let countSetMonsterActions (state: GameState) =
-    let player = state.ActivePlayer
+let countSetMonsterActions (state: DuelState) =
+    let player = Duel.answeringPlayer state
     let hand = state.Zones.[player].Hand
 
     Duel.actions state
@@ -1299,7 +1303,7 @@ let countSetMonsterActions (state: GameState) =
         | _ -> false)
     |> List.length
 
-let allAvailableActionsSucceed (state: GameState) =
+let allAvailableActionsSucceed (state: DuelState) =
     Duel.actions state
     |> List.forall (fun action ->
         match Duel.apply state action with
@@ -1337,12 +1341,12 @@ let bigEyeCard () : Card =
     card
 
 let private placeBigEyeMonsterInZoneWithCard
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (summonedOnTurn: int)
     (card: Card)
-    : GameState =
+    : DuelState =
 
     let fieldMonster = {
         Card = card
@@ -1365,21 +1369,21 @@ let private placeBigEyeMonsterInZoneWithCard
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeBigEyeMonsterInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeBigEyeMonsterInZoneWithCard state player zoneIndex summonedOnTurn (bigEyeCard ())
 
 let placeBigEyeMonsterWithStats
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (attack: int)
     (defense: int)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     let definition = bigEyeDefinition ()
 
     match definition with
@@ -1391,7 +1395,7 @@ let placeBigEyeMonsterWithStats
 
     placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
 
-let placeBigEyeMonster (state: GameState) (player: PlayerId) (zoneIndex: int) (summonedOnTurn: int) : GameState =
+let placeBigEyeMonster (state: DuelState) (player: PlayerId) (zoneIndex: int) (summonedOnTurn: int) : DuelState =
     placeBigEyeMonsterInZone state player zoneIndex summonedOnTurn
 
 let crassClownCard () : Card =
@@ -1408,13 +1412,13 @@ let validateCatalogMonsterStats (key: string) (attack: int) (defense: int) =
     | _ -> failwith $"Expected monster catalog definition for {key}"
 
 let private placeCatalogMonsterInZoneWithCard
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
     (card: Card)
-    : GameState =
+    : DuelState =
     let fieldMonster = {
         Card = card
         Position = position
@@ -1436,112 +1440,112 @@ let private placeCatalogMonsterInZoneWithCard
             |> Map.add player { zones with MonsterZones = updatedMonsterZones } }
 
 let placeCrassClownInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (crassClownCard ())
 
 let placeDreamClownInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (dreamClownCard ())
 
 let manEaterBugCard () : Card =
     catalogCard "ManEaterBug" "Man-Eater Bug"
 
 let placeManEaterBugInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (manEaterBugCard ())
 
 let reaperOfTheCardsCard () : Card =
     catalogCard "ReaperOfTheCards" "Reaper of the Cards"
 
 let placeReaperOfTheCardsInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (reaperOfTheCardsCard ())
 
 let skelengelCard () : Card =
     catalogCard "Skelengel" "Skelengel"
 
 let placeSkelengelInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (skelengelCard ())
 
 let theWickedWormBeastCard () : Card =
     catalogCard "TheWickedWormBeast" "The Wicked Worm Beast"
 
 let placeTheWickedWormBeastInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (theWickedWormBeastCard ())
 
 let placeBuffFlipLookReorderMonsterInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (name: string)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (buffFlipLookReorderCard name)
 
 let placeSelfReturnerInZone
-    (state: GameState)
+    (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (position: Position)
     (name: string)
     (summonedOnTurn: int)
-    : GameState =
+    : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (selfReturnerCard name)
 
-let playerHasCardInHand (state: GameState) (player: PlayerId) (cardName: string) : bool =
+let playerHasCardInHand (state: DuelState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName
 
     state.Zones.[player].Hand
     |> List.exists (fun card -> card.id = cardId)
 
-let setPlayerDeck (state: GameState) (player: PlayerId) (deck: Card list) : GameState =
+let setPlayerDeck (state: DuelState) (player: PlayerId) (deck: Card list) : DuelState =
     let zones = state.Zones.[player]
 
     { state with
         Zones = state.Zones |> Map.add player { zones with Deck = deck } }
 
-let deckTopNames (state: GameState) (player: PlayerId) : string list =
+let deckTopNames (state: DuelState) (player: PlayerId) : string list =
     state.Zones.[player].Deck |> List.map cardName
 
-let battleResolvingCardId (state: GameState) : CardId option =
-    match state.Phase with
+let battleResolvingCardId (state: DuelState) : CardId option =
+    match state.Board.Phase with
     | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation (Some cardId, _))) -> Some cardId
     | _ -> None
 
-let currentResolvingCardId (state: GameState) : CardId option =
+let currentResolvingCardId (state: DuelState) : CardId option =
     match state.PendingResolution with
     | Some (CardInput (sourceCardId, _, _)) -> Some sourceCardId
     | Some (FastActionWindow _)
@@ -1552,7 +1556,7 @@ let buildMainPhaseGame
     (turnNumber: int)
     (player1Deck: Card list)
     (player2Deck: Card list)
-    : GameState =
+    : DuelState =
     buildMainPhase1State activePlayer turnNumber player1Deck [] player2Deck []
 
 let decksForPlayer (player: PlayerId) (deck: Card list) : Card list * Card list =
@@ -1562,13 +1566,13 @@ let decksForPlayer (player: PlayerId) (deck: Card list) : Card list * Card list 
     | Player1 -> (deck, empty)
     | Player2 -> (empty, deck)
 
-let onlySelectTargetCardActions (state: GameState) =
+let onlySelectTargetCardActions (state: DuelState) =
     Duel.actions state
     |> List.forall (function
         | SelectTarget (Target.Card _) -> true
         | _ -> false)
 
-let hasSelectTargetCardAction (state: GameState) (cardName: string) =
+let hasSelectTargetCardAction (state: DuelState) (cardName: string) =
     let cardId = lookupCardId cardName
 
     Duel.actions state |> List.contains (SelectTarget (Target.Card cardId))
@@ -1631,18 +1635,19 @@ let randomFirstPlayer (rng: System.Random) : PlayerId =
 let resolveRandomPlayers (rng: System.Random) : PlayerId -> Player =
     fun _ -> RandomPlayer.create rng
 
-let buildGameOverState (winner: PlayerId) : GameState =
+let buildGameOverState (winner: PlayerId) : DuelState =
     let loser = opponentOf winner
+    let zones = buildZones loser [] (makeDeck "Hand" 5)
 
-    {
-        PlayerTurn = loser
-        ActivePlayer = loser
-        TurnNumber = 2
-        Phase = MainPhase1
-        Zones = buildZones loser [] (makeDeck "Hand" 5)
-        LifePoints = defaultLifePoints
-        GameOver = Some (winner, DeckOut loser)
-        PendingResolution = None
-        Chain = Chain.Empty
-        AdditionalVisibility = []
-    }
+    let board =
+        Board.create
+            loser
+            2
+            MainPhase1
+            (CardDataProjection.ofZones zones)
+            defaultLifePoints
+
+    let board =
+        { board with GameOver = Some (winner, DeckOut loser) }
+
+    DuelStateAccess.createInitial board zones loser []

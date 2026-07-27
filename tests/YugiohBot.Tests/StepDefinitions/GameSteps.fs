@@ -8,7 +8,7 @@ open YugiohBot.CardEffects.Monster
 open StepHelpers
 
 module private BigEyeGameStepHelpers =
-    let requirePlayerState (state: GameState option) (playerName: string) =
+    let requirePlayerState (state: DuelState option) (playerName: string) =
         let current =
             match state with
             | Some value -> value
@@ -16,15 +16,15 @@ module private BigEyeGameStepHelpers =
 
         let player = parsePlayer playerName
 
-        if current.ActivePlayer <> player then
-            failwith $"Expected active player {player}, got {current.ActivePlayer}"
+        if (Duel.answeringPlayer current) <> player then
+            failwith $"Expected active player {player}, got {(Duel.answeringPlayer current)}"
 
         current
 
 type GameSteps() =
     let mutable player1Deck: Card list = []
     let mutable player2Deck: Card list = []
-    let mutable state: GameState option = None
+    let mutable state: DuelState option = None
     let mutable setupError: SetupError option = None
     let mutable applyError: GameError option = None
 
@@ -33,11 +33,12 @@ type GameSteps() =
         | Some s -> s
         | None -> failwith "No game state in context"
 
-    let setGameOver (winner: PlayerId) (current: GameState) =
+    let setGameOver (winner: PlayerId) (current: DuelState) =
         let loser = opponentOf winner
-        { current with GameOver = Some (winner, DeckOut loser) }
+        { current with
+            Board = { current.Board with GameOver = Some (winner, DeckOut loser) } }
 
-    let attackerCardIdFromName (_current: GameState) (name: string) : CardId =
+    let attackerCardIdFromName (_current: DuelState) (name: string) : CardId =
         lookupCardId name
 
     let parseTributeNames (tributeSpec: string) : CardId list =
@@ -83,7 +84,7 @@ type GameSteps() =
         |> List.sort
         |> List.tryHead
 
-    let rec completeLeftmostSpellTrapZoneSelection (gameState: GameState) =
+    let rec completeLeftmostSpellTrapZoneSelection (gameState: DuelState) =
         match gameState.PendingResolution with
         | Some (CardInput (_, choices, _)) ->
             match leftmostSpellTrapZoneIndex choices with
@@ -116,7 +117,7 @@ type GameSteps() =
 
     let applySummonChain (name: string) (zoneIndex: int) (tributeCardIds: CardId list) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
 
         match Duel.apply current (NormalSummon card.id) with
         | Error e -> failwith $"Expected Ok from NormalSummon, got Error {e}"
@@ -136,7 +137,7 @@ type GameSteps() =
 
     let applySetChain (name: string) (zoneIndex: int) (tributeCardIds: CardId list) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
 
         match Duel.apply current (GameAction.Set card.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
@@ -182,7 +183,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player has level (.*) monster "(.*)" in hand`` (level, name) =
         let current = requireState ()
-        state <- Some (addLevelMonsterToHand current current.ActivePlayer name (int level))
+        state <- Some (addLevelMonsterToHand current (Duel.answeringPlayer current) name (int level))
 
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards`` (player, count) =
@@ -239,13 +240,13 @@ type GameSteps() =
     [<When>]
     member _.``the active player has monster "(.*)" in hand`` (name) =
         let current = requireState ()
-        state <- Some (addMonsterToHand current current.ActivePlayer name)
+        state <- Some (addMonsterToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
     member _.``the active player has non-monster "(.*)" in hand`` (name) =
         let current = requireState ()
-        state <- Some (addNonMonsterToHand current current.ActivePlayer name)
+        state <- Some (addNonMonsterToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
@@ -258,7 +259,7 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) is empty`` (zoneIndex) =
         let current = requireState ()
-        let player = current.ActivePlayer
+        let player = (Duel.answeringPlayer current)
 
         match monsterZoneAt current player (int zoneIndex) with
         | None -> ()
@@ -273,10 +274,10 @@ type GameSteps() =
             Some(
                 placeFaceUpAttack
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -288,10 +289,10 @@ type GameSteps() =
             Some(
                 placeFaceDownMonster
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -303,14 +304,14 @@ type GameSteps() =
             Some(
                 placeMonsterInZoneWithStatsAndFlags
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
                     100
                     100
-                    (current.TurnNumber - 1)
-                    (Some current.TurnNumber)
+                    (current.Board.TurnNumber - 1)
+                    (Some current.Board.TurnNumber)
             )
 
     [<Given>]
@@ -322,11 +323,11 @@ type GameSteps() =
             Some(
                 placeMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -345,7 +346,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -357,13 +358,13 @@ type GameSteps() =
             Some(
                 placeMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -375,7 +376,7 @@ type GameSteps() =
             Some(
                 placeMonsterWithModifiers
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -383,7 +384,7 @@ type GameSteps() =
                     (int def)
                     (int attackModifier)
                     0
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -395,7 +396,7 @@ type GameSteps() =
             Some(
                 placeMonsterWithModifiers
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -403,7 +404,7 @@ type GameSteps() =
                     (int def)
                     (int attackModifier)
                     (int defenseModifier)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -415,7 +416,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -423,7 +424,7 @@ type GameSteps() =
                     (int def)
                     6
                     Machine
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -436,13 +437,13 @@ type GameSteps() =
         let fieldMonster = {
             Card = card
             Position = FaceUpAttack
-            SummonedOnTurn = current.TurnNumber - 1
+            SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[current.ActivePlayer]
+        let zones = current.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -453,7 +454,7 @@ type GameSteps() =
                 current with
                     Zones =
                         current.Zones
-                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
             }
 
     [<Given>]
@@ -466,13 +467,13 @@ type GameSteps() =
         let fieldMonster = {
             Card = card
             Position = FaceUpAttack
-            SummonedOnTurn = current.TurnNumber - 1
+            SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[current.ActivePlayer]
+        let zones = current.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -483,7 +484,7 @@ type GameSteps() =
                 current with
                     Zones =
                         current.Zones
-                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
             }
 
     [<Given>]
@@ -496,13 +497,13 @@ type GameSteps() =
         let fieldMonster = {
             Card = card
             Position = FaceUpAttack
-            SummonedOnTurn = current.TurnNumber - 1
+            SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[current.ActivePlayer]
+        let zones = current.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -513,7 +514,7 @@ type GameSteps() =
                 current with
                     Zones =
                         current.Zones
-                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
             }
 
     [<Given>]
@@ -526,13 +527,13 @@ type GameSteps() =
         let fieldMonster = {
             Card = card
             Position = FaceUpAttack
-            SummonedOnTurn = current.TurnNumber - 1
+            SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[current.ActivePlayer]
+        let zones = current.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -543,7 +544,7 @@ type GameSteps() =
                 current with
                     Zones =
                         current.Zones
-                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
             }
 
     [<Given>]
@@ -556,13 +557,13 @@ type GameSteps() =
         let fieldMonster = {
             Card = card
             Position = FaceUpAttack
-            SummonedOnTurn = current.TurnNumber - 1
+            SummonedOnTurn = current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Zones.[current.ActivePlayer]
+        let zones = current.Zones.[(Duel.answeringPlayer current)]
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -573,14 +574,14 @@ type GameSteps() =
                 current with
                     Zones =
                         current.Zones
-                        |> Map.add current.ActivePlayer { zones with MonsterZones = updatedMonsterZones }
+                        |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
             }
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up Machine monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -594,7 +595,7 @@ type GameSteps() =
                     (int def)
                     6
                     Machine
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -606,7 +607,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -614,14 +615,14 @@ type GameSteps() =
                     (int def)
                     4
                     Aqua
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up Aqua monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -635,7 +636,7 @@ type GameSteps() =
                     (int def)
                     4
                     Aqua
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -647,7 +648,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -655,14 +656,14 @@ type GameSteps() =
                     (int def)
                     5
                     Fairy
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up Fairy monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -676,7 +677,7 @@ type GameSteps() =
                     (int def)
                     5
                     Fairy
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -688,7 +689,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -696,14 +697,14 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up Dinosaur monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -717,7 +718,7 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -729,7 +730,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStatsAndAttribute
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -738,14 +739,14 @@ type GameSteps() =
                     4
                     Warrior
                     Dark
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up Dark monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -760,7 +761,7 @@ type GameSteps() =
                     4
                     Warrior
                     Dark
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -891,13 +892,13 @@ type GameSteps() =
             Some(
                 placeBeastMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -909,7 +910,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -917,7 +918,7 @@ type GameSteps() =
                     (int def)
                     1
                     Zombie
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -929,20 +930,20 @@ type GameSteps() =
             Some(
                 placeBeastMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -956,7 +957,7 @@ type GameSteps() =
                     (int def)
                     1
                     Insect
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -968,20 +969,20 @@ type GameSteps() =
             Some(
                 placeWindInsectMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack wind insect monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -993,7 +994,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1005,13 +1006,13 @@ type GameSteps() =
             Some(
                 placeWindInsectMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1023,21 +1024,21 @@ type GameSteps() =
             Some(
                 placeEarthMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
                     (int atk)
                     (int def)
                     4
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack earth monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1050,7 +1051,7 @@ type GameSteps() =
                     (int atk)
                     (int def)
                     4
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1062,14 +1063,14 @@ type GameSteps() =
             Some(
                 placeEarthMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
                     (int atk)
                     (int def)
                     4
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1081,7 +1082,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStatsAndAttribute
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -1090,14 +1091,14 @@ type GameSteps() =
                     4
                     Fish
                     Water
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack fish monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1112,7 +1113,7 @@ type GameSteps() =
                     4
                     Fish
                     Water
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1124,18 +1125,18 @@ type GameSteps() =
             Some(
                 placeBladeflyMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1145,7 +1146,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpAttack
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1157,18 +1158,18 @@ type GameSteps() =
             Some(
                 placeBladeflyMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense bladefly monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1178,44 +1179,44 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``the active player has bladefly monster "(.*)" with (.*) atk and (.*) def in hand`` (name, _attack, _defense) =
         let current = requireState ()
-        state <- Some (addBladeflyToHand current current.ActivePlayer name)
+        state <- Some (addBladeflyToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
     member _.``the active player has Cocoon of Evolution monster "(.*)" in hand`` (name) =
         let current = requireState ()
-        state <- Some (addCocoonOfEvolutionToHand current current.ActivePlayer name)
+        state <- Some (addCocoonOfEvolutionToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
     member _.``the active player has catalog monster "(.*)" in hand`` (name) =
         let current = requireState ()
-        state <- Some (addCatalogMonsterToHand current current.ActivePlayer name)
+        state <- Some (addCatalogMonsterToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
     member _.``the active player has wind insect monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
-        state <- Some (addWindInsectMonsterToHand current current.ActivePlayer name (int attack) (int defense))
+        state <- Some (addWindInsectMonsterToHand current (Duel.answeringPlayer current) name (int attack) (int defense))
 
     [<Given>]
     [<When>]
     member _.``the active player has earth monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
-        state <- Some (addEarthMonsterToHand current current.ActivePlayer name (int attack) (int defense) 4)
+        state <- Some (addEarthMonsterToHand current (Duel.answeringPlayer current) name (int attack) (int defense) 4)
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1227,14 +1228,14 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1246,7 +1247,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1258,20 +1259,20 @@ type GameSteps() =
             Some(
                 placeMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1283,7 +1284,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1293,7 +1294,12 @@ type GameSteps() =
         let playerId = parsePlayer player
 
         state <-
-            Some { current with LifePoints = current.LifePoints |> Map.add playerId (int lifePoints) }
+            Some {
+                current with
+                    Board =
+                        { current.Board with
+                            LifePoints = current.Board.LifePoints |> Map.add playerId (int lifePoints) }
+            }
 
     [<Given>]
     [<When>]
@@ -1304,13 +1310,13 @@ type GameSteps() =
             Some(
                 placeMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
                     name
                     (int atk)
                     (int def)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<When>]
@@ -1448,13 +1454,13 @@ type GameSteps() =
     [<When>]
     member _.``the active player normal summons "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectOkPassingWindows (NormalSummon card.id)
 
     [<When>]
     member _.``the active player sets "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectOkPassingWindows (GameAction.Set card.id)
 
     [<When>]
@@ -1476,49 +1482,49 @@ type GameSteps() =
     [<When>]
     member _.``the active player attempts to set "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player normal summons "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyDeclareAndSelectZone (NormalSummon card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player normal summons "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyDeclareAndSelectZoneWithoutResolving (NormalSummon card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player sets "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyDeclareAndSelectZone (GameAction.Set card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player sets "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyDeclareAndSelectZoneWithoutResolving (GameAction.Set card.id) (int zoneIndex)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (NormalSummon card.id)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (NormalSummon card.id)
 
     [<When>]
     member _.``the active player attempts to set "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (GameAction.Set card.id)
 
     [<When>]
@@ -1532,13 +1538,13 @@ type GameSteps() =
     [<When>]
     member _.``the active player attempts to normal summon non-monster "(.*)" to zone (.*)`` (name, _zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (NormalSummon card.id)
 
     [<When>]
     member _.``the active player attempts to normal summon "(.*)" to invalid zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
 
         match Duel.apply current (NormalSummon card.id) with
         | Error e -> applyError <- Some e
@@ -1645,13 +1651,13 @@ type GameSteps() =
         let target = int turnNumber
         let mutable current = requireState ()
 
-        while current.TurnNumber < target do
+        while current.Board.TurnNumber < target do
             match Duel.apply current endTurn with
             | Ok next -> current <- passThroughFastActionWindows next
             | Error e -> failwith $"Expected Ok from ChangePhase EndPhase while advancing to turn {target}, got Error {e}"
 
-        if current.TurnNumber <> target then
-            failwith $"Expected turn {target} after advancing, got {current.TurnNumber}"
+        if current.Board.TurnNumber <> target then
+            failwith $"Expected turn {target} after advancing, got {current.Board.TurnNumber}"
 
         state <- Some current
         applyError <- None
@@ -1673,7 +1679,7 @@ type GameSteps() =
     [<Then>]
     member _.``player (.*) has (.*) life points`` (player, lifePoints) =
         let current = requireState ()
-        Assert.Equal(int lifePoints, current.LifePoints.[parsePlayer player])
+        Assert.Equal(int lifePoints, current.Board.LifePoints.[parsePlayer player])
 
     [<Then>]
     member _.``the game creation fails with DeckTooSmall`` () =
@@ -1683,25 +1689,25 @@ type GameSteps() =
 
     [<Then>]
     member _.``the active player is player (.*)`` (player) =
-        Assert.Equal(parsePlayer player, (requireState ()).ActivePlayer)
+        Assert.Equal(parsePlayer player, Duel.answeringPlayer (requireState ()))
 
     [<Then>]
     member _.``the phase is Main Phase 1`` () =
-        Assert.Equal(MainPhase1, (requireState ()).Phase)
+        Assert.Equal(MainPhase1, (requireState ()).Board.Phase)
 
     [<Then>]
     member _.``the phase is Battle Phase`` () =
-        match (requireState ()).Phase with
+        match (requireState ()).Board.Phase with
         | BattlePhase _ -> ()
         | phase -> failwith $"Expected Battle Phase, got {phase}"
 
     [<Then>]
     member _.``the phase is Main Phase 2`` () =
-        Assert.Equal(MainPhase2, (requireState ()).Phase)
+        Assert.Equal(MainPhase2, (requireState ()).Board.Phase)
 
     [<Then>]
     member _.``turn number is (.*)`` (turnNumber) =
-        Assert.Equal(int turnNumber, (requireState ()).TurnNumber)
+        Assert.Equal(int turnNumber, (requireState ()).Board.TurnNumber)
 
     [<Then>]
     member _.``available actions include EnterEndPhase`` () =
@@ -1748,7 +1754,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player activates "(.*)" from hand allowing for fastActions`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActivateFromHandCompletingZoneWithoutResolving card.id
 
     [<Then>]
@@ -1769,7 +1775,7 @@ type GameSteps() =
 
     [<Then>]
     member _.``the game is not over`` () =
-        Assert.Equal(None, (requireState ()).GameOver)
+        Assert.Equal(None, (requireState ()).Board.GameOver)
 
     [<Then>]
     member _.``both players have 5 empty monster zones`` () =
@@ -1817,7 +1823,7 @@ type GameSteps() =
     member _.``the active player has spell "(.*)" in hand`` (name) =
         let current = requireState ()
         let card = spellCardForHand name
-        state <- Some (addSpellToHand current current.ActivePlayer card)
+        state <- Some (addSpellToHand current (Duel.answeringPlayer current) card)
 
     [<Given>]
     [<When>]
@@ -1832,7 +1838,7 @@ type GameSteps() =
     member _.``the active player has trap "(.*)" in hand`` (name) =
         let current = requireState ()
         let card = trapCardForHand name
-        state <- Some (addSpellToHand current current.ActivePlayer card)
+        state <- Some (addSpellToHand current (Duel.answeringPlayer current) card)
 
     [<Given>]
     [<When>]
@@ -1906,25 +1912,25 @@ type GameSteps() =
     [<When>]
     member _.``the active player has field spell "(.*)" in hand`` (name) =
         let current = requireState ()
-        state <- Some (addFieldSpellToHand current current.ActivePlayer name)
+        state <- Some (addFieldSpellToHand current (Duel.answeringPlayer current) name)
 
     [<Given>]
     [<When>]
     member _.``the active player has beast monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
-        state <- Some (addBeastMonsterToHand current current.ActivePlayer name (int attack) (int defense))
+        state <- Some (addBeastMonsterToHand current (Duel.answeringPlayer current) name (int attack) (int defense))
 
     [<Given>]
     [<When>]
     member _.``the active player has zombie monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
-        state <- Some (addTypedMonsterToHand current current.ActivePlayer name (int attack) (int defense) 1 Zombie)
+        state <- Some (addTypedMonsterToHand current (Duel.answeringPlayer current) name (int attack) (int defense) 1 Zombie)
 
     [<Given>]
     [<When>]
     member _.``the active player has dinosaur monster "(.*)" with (.*) atk and (.*) def in hand`` (name, attack, defense) =
         let current = requireState ()
-        state <- Some (addTypedMonsterToHand current current.ActivePlayer name (int attack) (int defense) 4 Dinosaur)
+        state <- Some (addTypedMonsterToHand current (Duel.answeringPlayer current) name (int attack) (int defense) 4 Dinosaur)
 
     [<Given>]
     [<When>]
@@ -1935,7 +1941,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     name
@@ -1943,7 +1949,7 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1955,7 +1961,7 @@ type GameSteps() =
             Some(
                 placeTypedMonsterInZoneWithStats
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
                     name
@@ -1963,14 +1969,14 @@ type GameSteps() =
                     (int def)
                     3
                     Rock
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-up attack zombie monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, atk, def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -1984,19 +1990,19 @@ type GameSteps() =
                     (int def)
                     1
                     Zombie
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<When>]
     member _.``the active player sets spell trap "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectOkPassingWindows (GameAction.Set card.id)
 
     [<When>]
     member _.``the active player sets spell trap "(.*)" to zone (\d+)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
 
         match Duel.apply current (GameAction.Set card.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
@@ -2010,7 +2016,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player sets spell trap "(.*)" to zone (\d+) allowing for fastActions`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
 
         match Duel.apply current (GameAction.Set card.id) with
         | Error e -> failwith $"Expected Ok from Set, got Error {e}"
@@ -2041,13 +2047,13 @@ type GameSteps() =
     [<When>]
     member _.``the active player activates "(.*)" from hand`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActivateFromHandCompletingZone card.id
 
     [<When>]
     member _.``the active player attempts to activate "(.*)" from hand`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (Activate card.id)
 
     [<When>]
@@ -2059,7 +2065,7 @@ type GameSteps() =
     [<When>]
     member _.``the active player attempts to set spell trap "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectError (GameAction.Set card.id)
 
     [<Given>]
@@ -2080,7 +2086,7 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
         let current = requireState ()
-        let attack, defense = effectiveMonsterStats current current.PlayerTurn (int zoneIndex)
+        let attack, defense = effectiveMonsterStats current current.Board.PlayerTurn (int zoneIndex)
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
 
@@ -2093,7 +2099,7 @@ type GameSteps() =
             Some(
                 appendModificationsToMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     [ OriginalAttackDefense (int attack, int defense, testModificationSource) ]
             )
@@ -2107,7 +2113,7 @@ type GameSteps() =
             Some(
                 appendModificationsToMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     [ SwapAttackAndDefense testModificationSource ]
             )
@@ -2121,7 +2127,7 @@ type GameSteps() =
             Some(
                 appendModificationsToMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     [ AttackIncrease (int amount, testModificationSource) ]
             )
@@ -2135,7 +2141,7 @@ type GameSteps() =
             Some(
                 appendModificationsToMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     [ AttackDecrease (int amount, testModificationSource) ]
             )
@@ -2149,7 +2155,7 @@ type GameSteps() =
             Some(
                 appendModificationsToMonsterInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     [ DefenseDecrease (int amount, testModificationSource) ]
             )
@@ -2162,7 +2168,7 @@ type GameSteps() =
             Some(
                 removeModificationsFromSourceInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     testModificationSource
             )
@@ -2170,7 +2176,7 @@ type GameSteps() =
     [<Then>]
     member _.``opponent zone (.*) has effective attack (.*) and defense (.*)`` (zoneIndex, expectedAttack, expectedDefense) =
         let current = requireState ()
-        let opponent = opponentOf current.PlayerTurn
+        let opponent = opponentOf current.Board.PlayerTurn
         let attack, defense = effectiveMonsterStats current opponent (int zoneIndex)
         Assert.Equal(int expectedAttack, attack)
         Assert.Equal(int expectedDefense, defense)
@@ -2179,7 +2185,7 @@ type GameSteps() =
     [<When>]
     member _.``Wasteland is active`` () =
         let current = requireState ()
-        state <- Some (placeFieldSpell current current.ActivePlayer "Wasteland" FaceDown)
+        state <- Some (placeFieldSpell current (Duel.answeringPlayer current) "Wasteland" FaceDown)
 
         let afterSet = requireState ()
         let card = findCardByName afterSet "Wasteland"
@@ -2279,7 +2285,7 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include SetSpellTrap for "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasSetSpellTrapAction current card.id)
 
     [<Then>]
@@ -2329,19 +2335,19 @@ type GameSteps() =
     [<Then>]
     member _.``SpecialSummon is not available for "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.False(hasSpecialSummonAction current card.id)
 
     [<Then>]
     member _.``SpecialSummon is available for "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasSpecialSummonAction current card.id)
 
     [<When>]
     member _.``the active player special summons "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         applyActionExpectOk (SpecialSummon card.id)
 
     [<When>]
@@ -2401,7 +2407,7 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) has a face-up defense monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
-        let player = current.ActivePlayer
+        let player = (Duel.answeringPlayer current)
 
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
@@ -2413,7 +2419,7 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) has a face-up attack monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
-        let player = current.ActivePlayer
+        let player = (Duel.answeringPlayer current)
 
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceUpAttack; Card = card } ->
@@ -2425,7 +2431,7 @@ type GameSteps() =
     [<Then>]
     member _.``zone (.*) has a face-down defense monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
-        let player = current.ActivePlayer
+        let player = (Duel.answeringPlayer current)
 
         match monsterZoneAt current player (int zoneIndex) with
         | Some { Position = FaceDownDefense; Card = card } ->
@@ -2439,26 +2445,26 @@ type GameSteps() =
         let current = requireState ()
 
         Assert.Equal(
-            Some current.TurnNumber,
-            current.Zones.[current.ActivePlayer].NormalSummonOnTurn
+            Some current.Board.TurnNumber,
+            current.Zones.[(Duel.answeringPlayer current)].NormalSummonOnTurn
         )
 
     [<Then>]
     member _.``the active player has (.*) cards in hand`` (count) =
-        Assert.Equal(int count, handCount (requireState ()) (requireState ()).ActivePlayer)
+        Assert.Equal(int count, handCount (requireState ()) (Duel.answeringPlayer (requireState ())))
 
     [<When>]
     [<Then>]
     member _.``available actions include normal summon of "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasNormalSummonStarter current card.id)
 
     [<When>]
     [<Then>]
     member _.``available actions include set monster "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasSetMonsterStarter current card.id)
 
     [<When>]
@@ -2476,7 +2482,7 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include normal summon of "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasNormalSummonStarter current card.id)
 
         match Duel.apply current (NormalSummon card.id) with
@@ -2487,7 +2493,7 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include set monster "(.*)" to zone (.*)`` (name, zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasSetMonsterStarter current card.id)
 
         match Duel.apply current (GameAction.Set card.id) with
@@ -2498,7 +2504,7 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include tribute summon of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasNormalSummonStarter current card.id)
 
         for tributeId in parseTributeNames tributeNames do
@@ -2510,7 +2516,7 @@ type GameSteps() =
     [<Then>]
     member _.``available actions include tribute set of "(.*)" to zone (.*) tributing "(.*)"`` (name, zoneIndex, tributeNames) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasSetMonsterStarter current card.id)
 
         for tributeId in parseTributeNames tributeNames do
@@ -2522,14 +2528,14 @@ type GameSteps() =
     [<Then>]
     member _.``no tribute summon or set actions for "(.*)"`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.True(hasNoSummonOrSetStartersForCard current card)
 
     [<When>]
     [<Then>]
     member _.``normal summon of "(.*)" is not available`` (name) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer name
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.False(hasNormalSummonStarter current card.id)
         Assert.False(hasSetMonsterStarter current card.id)
 
@@ -2671,7 +2677,7 @@ type GameSteps() =
         let current = requireState ()
         let zi = int zoneIndex
 
-        match applyError, monsterZoneAt current current.ActivePlayer zi with
+        match applyError, monsterZoneAt current (Duel.answeringPlayer current) zi with
         | Some (ZoneEmpty z), _ when z = zi -> ()
         | Some (CardNotOnField _), None -> ()
         | _ -> failwith $"Expected ZoneEmpty {zoneIndex}, got {applyError}"
@@ -2751,14 +2757,14 @@ type GameSteps() =
 
     [<Then>]
     member _.``the game is over`` () =
-        Assert.True((requireState ()).GameOver.IsSome)
+        Assert.True((requireState ()).Board.GameOver.IsSome)
 
     [<Then>]
     member _.``player (.*) wins by deck-out`` (player) =
         let winner = parsePlayer player
         let loser = opponentOf winner
 
-        match (requireState ()).GameOver with
+        match (requireState ()).Board.GameOver with
         | Some (w, DeckOut l) when w = winner && l = loser -> ()
         | other -> failwith $"Expected Some ({winner}, DeckOut {loser}), got {other}"
 
@@ -2772,7 +2778,7 @@ type GameSteps() =
     [<Then>]
     member _.``opponent zone (.*) is empty`` (zoneIndex) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         match monsterZoneAt current opponent (int zoneIndex) with
         | None -> ()
@@ -2781,7 +2787,7 @@ type GameSteps() =
     [<Then>]
     member _.``opponent zone (.*) has a face-up attack monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         match monsterZoneAt current opponent (int zoneIndex) with
         | Some { Position = FaceUpAttack; Card = card } ->
@@ -2793,7 +2799,7 @@ type GameSteps() =
     [<Then>]
     member _.``opponent zone (.*) has a face-up defense monster "(.*)"`` (zoneIndex, name) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         match monsterZoneAt current opponent (int zoneIndex) with
         | Some { Position = FaceUpDefense; Card = card } ->
@@ -2819,7 +2825,7 @@ type GameSteps() =
         let winner = parsePlayer player
         let loser = opponentOf winner
 
-        match (requireState ()).GameOver with
+        match (requireState ()).Board.GameOver with
         | Some (w, LifePointsDepleted l) when w = winner && l = loser -> ()
         | other -> failwith $"Expected Some ({winner}, LifePointsDepleted {loser}), got {other}"
 
@@ -2908,10 +2914,12 @@ type GameSteps() =
         state <-
             Some {
                 current with
-                    PlayerTurn = player
-                    ActivePlayer = player
-                    TurnNumber = turn
-                    Phase = BattlePhase BattleStep.Battle
+                    AnsweringPlayer = player
+                    Board =
+                        { current.Board with
+                            PlayerTurn = player
+                            TurnNumber = turn
+                            Phase = BattlePhase BattleStep.Battle }
             }
 
     [<Given>]
@@ -2924,17 +2932,19 @@ type GameSteps() =
         state <-
             Some {
                 current with
-                    PlayerTurn = player
-                    ActivePlayer = player
-                    TurnNumber = turn
-                    Phase = MainPhase1
+                    AnsweringPlayer = player
+                    Board =
+                        { current.Board with
+                            PlayerTurn = player
+                            TurnNumber = turn
+                            Phase = MainPhase1 }
             }
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense buff-flip monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, name, _atk, _def) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         state <-
             Some(
@@ -2944,7 +2954,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -2959,11 +2969,11 @@ type GameSteps() =
             Some(
                 placeSelfReturnerInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
                     monsterName
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -2983,14 +2993,14 @@ type GameSteps() =
                     (int zoneIndex)
                     (int attack)
                     (int defense)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Big Eye" then
             failwith $"Expected Big Eye look-reorder monster, got \"{monsterName}\""
@@ -3003,7 +3013,7 @@ type GameSteps() =
                     (int zoneIndex)
                     (int attack)
                     (int defense)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3020,7 +3030,7 @@ type GameSteps() =
                     current
                     player
                     (int zoneIndex)
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3138,7 +3148,7 @@ type GameSteps() =
             "Expected battle flip effect to open pending resolution"
         )
 
-        match current.Phase with
+        match current.Board.Phase with
         | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation _)) -> ()
         | other ->
             failwith
@@ -3209,10 +3219,10 @@ type GameSteps() =
             Some(
                 placeCrassClownInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3227,10 +3237,10 @@ type GameSteps() =
             Some(
                 placeCrassClownInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3245,10 +3255,10 @@ type GameSteps() =
             Some(
                 placeDreamClownInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3263,17 +3273,17 @@ type GameSteps() =
             Some(
                 placeDreamClownInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense clown monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Crass Clown" then
             failwith $"Expected Crass Clown monster, got \"{monsterName}\""
@@ -3287,14 +3297,14 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
     [<When>]
     member _.``opponent zone (.*) already has a face-down defense dream clown monster "(.*)" with (.*) atk and (.*) def`` (zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Dream Clown" then
             failwith $"Expected Dream Clown monster, got \"{monsterName}\""
@@ -3308,7 +3318,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<When>]
@@ -3354,10 +3364,10 @@ type GameSteps() =
             Some(
                 placeManEaterBugInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3366,7 +3376,7 @@ type GameSteps() =
         (zoneIndex, monsterName, attack, defense)
         =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Man-Eater Bug" then
             failwith $"Expected Man-Eater Bug monster, got \"{monsterName}\""
@@ -3380,7 +3390,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3395,10 +3405,10 @@ type GameSteps() =
             Some(
                 placeReaperOfTheCardsInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3407,7 +3417,7 @@ type GameSteps() =
         (zoneIndex, monsterName, attack, defense)
         =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Reaper of the Cards" then
             failwith $"Expected Reaper of the Cards monster, got \"{monsterName}\""
@@ -3421,7 +3431,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3436,10 +3446,10 @@ type GameSteps() =
             Some(
                 placeSkelengelInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3460,7 +3470,7 @@ type GameSteps() =
                     player
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3469,7 +3479,7 @@ type GameSteps() =
         (zoneIndex, monsterName, attack, defense)
         =
         let current = requireState ()
-        let opponent = opponentOf current.ActivePlayer
+        let opponent = opponentOf (Duel.answeringPlayer current)
 
         if monsterName <> "Skelengel" then
             failwith $"Expected Skelengel monster, got \"{monsterName}\""
@@ -3483,7 +3493,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3498,10 +3508,10 @@ type GameSteps() =
             Some(
                 placeTheWickedWormBeastInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3516,10 +3526,10 @@ type GameSteps() =
             Some(
                 placeTheWickedWormBeastInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3534,10 +3544,10 @@ type GameSteps() =
             Some(
                 placeTheWickedWormBeastInZone
                     current
-                    current.ActivePlayer
+                    (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3558,7 +3568,7 @@ type GameSteps() =
                     player
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.TurnNumber - 1)
+                    (current.Board.TurnNumber - 1)
             )
 
     [<Then>]

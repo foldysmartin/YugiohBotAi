@@ -35,7 +35,7 @@ and [<NoEquality; NoComparison>] PendingResolution =
         continueWith: (GameAction -> Result<GameState, GameError>)
     /// <summary>
     /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.GameAction.Activate"/> choices for
-    /// <see cref="P:YugiohBot.Duel.GameState.ActivePlayer"/> plus <see cref="F:YugiohBot.Duel.GameAction.Pass"/>.
+    /// the answering player plus <see cref="F:YugiohBot.Duel.GameAction.Pass"/>.
     /// <paramref name="passStreak"/> counts consecutive Passes; <paramref name="onClose"/> runs once when the window
     /// closes (e.g. deferred phase change) and is not re-opened.
     /// </summary>
@@ -196,10 +196,18 @@ and [<Sealed; NoEquality; NoComparison>] Chain =
     /// <summary>Build a chain from internal link pairs.</summary>
     static member internal FromLinks: (CardId * (GameState -> Events)) list -> Chain
 
-/// <summary>Complete observable state of an in-progress or finished duel.</summary>
+/// <summary>
+/// Effect-evaluation snapshot assembled from <see cref="T:YugiohBot.Duel.DuelState"/> for card hooks.
+/// Not returned by <see cref="M:YugiohBot.Duel.Duel.createGame(System.Random,YugiohBot.Board.PlayerId,YugiohBot.Duel.Card list,YugiohBot.Duel.Card list)"/>.
+/// </summary>
+/// <remarks>
+/// Carries card-bearing zones plus pending resolution and open-chain context while effects still
+/// operate on full <see cref="T:YugiohBot.Duel.Card"/> bundles.
+/// </remarks>
 and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
-    ActivePlayer: PlayerId
+    /// <summary>Player who may act on chained or pending choices.</summary>
+    AnsweringPlayer: PlayerId
     TurnNumber: int
     Phase: Phase
     Zones: Map<PlayerId, PlayerZones>

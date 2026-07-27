@@ -10,7 +10,7 @@ open StepHelpers
 type CardsSteps() =
     let mutable buildResult: Result<Card list, DeckError> option = None
     let mutable buildRandomResult: Result<Card list, DeckError> option = None
-    let mutable state: GameState option = None
+    let mutable state: DuelState option = None
     let mutable instantiatedCard: Card option = None
 
     let requireState () =
@@ -355,7 +355,7 @@ type CardsSteps() =
     [<Then>]
     member _.``built Skull Servant can be normal summoned to zone (.*)`` (zoneIndex) =
         let current = requireState ()
-        let card = findHandCardByName current current.ActivePlayer "Skull Servant"
+        let card = findHandCardByName current (Duel.answeringPlayer current) "Skull Servant"
         Assert.True(hasNormalSummonStarter current card.id)
 
         match Duel.apply current (NormalSummon card.id) with

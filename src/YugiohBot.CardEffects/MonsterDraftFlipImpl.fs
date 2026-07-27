@@ -20,12 +20,12 @@ module internal MonsterDraftFlipImpl =
             match event with
             | Flipped cardId when cardId = card.id ->
                 resolutionFromResult (resolveFlip card.id state)
-            | FlipSummoned cardId when cardId = card.id && GameQueries.isMainPhase state ->
+            | FlipSummoned cardId when cardId = card.id && GameQueries.isMainPhaseFromGameState state ->
                 resolutionFromResult (resolveFlip card.id state)
             | LookedAtDeck (player, _, sourceCardId) when
                 sourceCardId = card.id
-                && player = state.ActivePlayer
-                && match GameQueries.findCardLocation state card.id with
+                && player = state.AnsweringPlayer
+                && match GameQueries.findCardLocationFromGameState state card.id with
                    | OnField (owner, _) -> owner = player
                    | InGraveyard owner -> owner = player
                    | _ -> false

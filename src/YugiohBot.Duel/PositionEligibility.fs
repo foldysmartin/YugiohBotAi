@@ -6,7 +6,7 @@ module internal PositionEligibility =
 
     open YugiohBot.Duel
     let private fieldMonsterForCard (state: GameState) (cardId: CardId) : FieldMonster option =
-        match GameQueriesImpl.findCardLocation state cardId with
+        match GameQueriesImpl.findCardLocationFromGameState state cardId with
         | OnField (player, FieldZone.MonsterZone zoneIndex) when player = state.PlayerTurn ->
             match state.Zones.[player].MonsterZones.[zoneIndex] with
             | Some monster when monster.Card.id = cardId -> Some monster

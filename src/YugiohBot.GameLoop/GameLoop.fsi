@@ -10,6 +10,6 @@ module GameLoop =
     /// <returns>Final state, winning player, and end reason.</returns>
     /// <remarks>Delegates to internal game loop logic.</remarks>
     /// <seealso cref="T:YugiohBot.GameLoop.Player"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameState"/>
+    /// <seealso cref="T:YugiohBot.Duel.DuelState"/>
     /// <seealso cref="T:YugiohBot.Board.GameEndReason"/>
-    val runDuel: (PlayerId -> Player) -> GameState -> GameState * PlayerId * GameEndReason
+    val runDuel: (PlayerId -> Player) -> DuelState -> DuelState * PlayerId * GameEndReason

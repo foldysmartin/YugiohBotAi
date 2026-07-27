@@ -39,7 +39,7 @@ module internal TrapCards =
         if battlePhaseBlocksActivation state then
             false
         else
-            match GameQueries.findCardLocation state card.id with
+            match GameQueries.findCardLocationFromGameState state card.id with
             | InHand _ -> false
             | OnField (player, FieldZone.SpellTrapZone _) ->
                 match faceDownSpellTrapFor state player card.id with
@@ -49,22 +49,22 @@ module internal TrapCards =
                 | Some _ ->
                     match state.PendingResolution with
                     | Some (FastActionWindow _) ->
-                        player = state.ActivePlayer
+                        player = state.AnsweringPlayer
                     | Some (CardInput _) -> false
                     | None ->
-                        GameQueries.isMainPhase state
+                        GameQueries.isMainPhaseFromGameState state
                         && state.Chain.IsEmpty
                         && player = state.PlayerTurn
-                        && player = state.ActivePlayer
+                        && player = state.AnsweringPlayer
             | _ -> false
 
     let private canSetTrap (card: Card) (state: GameState) =
-        if not (GameQueries.isMainPhase state) then
+        if not (GameQueries.isMainPhaseFromGameState state) then
             false
         else
-            match GameQueries.findCardLocation state card.id with
-            | InHand player when player = GameQueries.playerTurn state ->
-                GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZones state)
+            match GameQueries.findCardLocationFromGameState state card.id with
+            | InHand player when player = GameQueries.playerTurnFromGameState state ->
+                GameQueries.emptySpellTrapZoneIndices (GameQueries.playerTurnZonesFromGameState state)
                 |> List.isEmpty
                 |> not
             | _ -> false
@@ -96,7 +96,7 @@ module internal TrapCards =
         )
 
     let controllerOf (state: GameState) (cardId: CardId) : PlayerId option =
-        match GameQueries.findCardLocation state cardId with
+        match GameQueries.findCardLocationFromGameState state cardId with
         | OnField (player, _) -> Some player
         | InGraveyard player -> Some player
         | InHand player -> Some player

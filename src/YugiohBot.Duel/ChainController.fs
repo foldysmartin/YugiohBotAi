@@ -11,7 +11,7 @@ module internal ChainController =
     let private opponentOf = GameQueriesImpl.opponent
 
     let private controllerOf (state: GameState) (cardId: CardId) : PlayerId option =
-        match GameQueriesImpl.findCardLocation state cardId with
+        match GameQueriesImpl.findCardLocationFromGameState state cardId with
         | OnField (player, _) -> Some player
         | InGraveyard player -> Some player
         | InHand player -> Some player
@@ -34,7 +34,7 @@ module internal ChainController =
     let private clearWindowShell (state: GameState) : GameState =
         { state with
             PendingResolution = None
-            ActivePlayer = state.PlayerTurn }
+            AnsweringPlayer = state.PlayerTurn }
 
     let private finishWindow (state: GameState) : GameState =
         let onClose = currentOnClose state
@@ -61,7 +61,7 @@ module internal ChainController =
 
                 let stateForResolve =
                     match controllerOf stateWithoutLink cardId with
-                    | Some owner -> { stateWithoutLink with ActivePlayer = owner }
+                    | Some owner -> { stateWithoutLink with AnsweringPlayer = owner }
                     | None -> stateWithoutLink
 
                 let events = resolve stateForResolve
@@ -77,7 +77,7 @@ module internal ChainController =
                     { cleared with
                         Chain = Chain.Empty
                         PendingResolution = None
-                        ActivePlayer = cleared.PlayerTurn }
+                        AnsweringPlayer = cleared.PlayerTurn }
                 else
                     match afterEvents.PendingResolution with
                     | Some (CardInput _) -> afterEvents
@@ -120,23 +120,17 @@ module internal ChainController =
         (passStreak: int)
         (onClose: (GameState -> GameState) option)
         : GameState =
-        // Marker FastActionWindow so SS1 canActivate stays false while building choices.
         let stateForChoices =
             { state with
-                ActivePlayer = answering
+                AnsweringPlayer = answering
                 PendingResolution = Some (FastActionWindow ([], passStreak, onClose)) }
 
         let choices = windowChoices stateForChoices answering
 
         { state with
-            ActivePlayer = answering
+            AnsweringPlayer = answering
             PendingResolution = Some (FastActionWindow (choices, passStreak, onClose)) }
 
-    /// <summary>
-    /// Open a response window after a chain link was declared.
-    /// Priority goes to the opponent of the controller of the newest link.
-    /// Preserves <c>onClose</c> from an existing opportunity window (e.g. phase exit).
-    /// </summary>
     let openResponseWindow (state: GameState) : GameState =
         let onClose = currentOnClose state
 
@@ -150,14 +144,9 @@ module internal ChainController =
 
         withFastActionWindow state answering 0 onClose
 
-    /// <summary>After declare: open a fast-action window for responses.</summary>
     let afterChainLinkDeclared (state: GameState) : GameState =
         openResponseWindow state
 
-    /// <summary>
-    /// Open an opportunity window (phase exit, post-summon/set/position) with turn player priority.
-    /// Optional <paramref name="onClose"/> runs once when the window closes without re-opening.
-    /// </summary>
     let openOpportunityWindow (state: GameState) (onClose: (GameState -> GameState) option) : GameState =
         withFastActionWindow state state.PlayerTurn 0 onClose
 
@@ -174,7 +163,7 @@ module internal ChainController =
                 else
                     finishWindow state
             else
-                let answering = opponentOf state.ActivePlayer
+                let answering = opponentOf state.AnsweringPlayer
                 withFastActionWindow state answering streak onClose
         | _ -> state
 
@@ -185,7 +174,7 @@ module internal ChainController =
         | _ -> state
 
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
-        match GameQueriesImpl.findCardLocation state cardId with
+        match GameQueriesImpl.findCardLocationFromGameState state cardId with
         | OnField (player, FieldZone.SpellTrapZone index) ->
             match state.Zones.[player].SpellTrapZones.[index] with
             | Some { Position = FaceUp; Card = card } ->

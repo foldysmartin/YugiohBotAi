@@ -22,7 +22,7 @@ module internal MonsterDraftTriggerImpl =
         TriggerComposition.wrapTrigger (fun state event ->
             match when_, event with
             | TurnEnd, TurnEnded ->
-                match GameQueries.findCardLocation state card.id with
+                match GameQueries.findCardLocationFromGameState state card.id with
                 | OnField (controller, _) when controller = state.PlayerTurn ->
                     resolutionFromResult (resolveTrigger card.id state)
                 | _ -> None

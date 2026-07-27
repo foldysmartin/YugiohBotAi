@@ -22,7 +22,7 @@ module private Helpers =
     let firstPlayer (seed: int) : PlayerId =
         if seed % 2 = 0 then Player1 else Player2
 
-    let createSeededGame (seed: int) : GameState =
+    let createSeededGame (seed: int) : DuelState =
         let rng = System.Random(positiveSeed seed)
         let deck = makeDeck 10
 
@@ -38,10 +38,10 @@ module private Helpers =
         + (zones.SpellTrapZones |> List.choose id |> List.length)
         + (if zones.FieldZone.IsSome then 1 else 0)
 
-    let cardCounts (state: GameState) : Map<PlayerId, int> =
+    let cardCounts (state: DuelState) : Map<PlayerId, int> =
         state.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
 
-    let pickFirstListedAction (state: GameState) : GameAction option =
+    let pickFirstListedAction (state: DuelState) : GameAction option =
         let listed = Duel.actions state
 
         if List.isEmpty listed then
@@ -49,13 +49,13 @@ module private Helpers =
         else
             Some listed.[0]
 
-    let applyListedAction (state: GameState) (action: GameAction) : GameState =
+    let applyListedAction (state: DuelState) (action: GameAction) : DuelState =
         match Duel.apply state action with
         | Ok next -> next
         | Error error -> failwith $"Listed action {action} failed: {error}"
 
-    let rec walkFirstLegal (state: GameState) (stepsRemaining: int) : GameState =
-        if stepsRemaining <= 0 || state.GameOver.IsSome then
+    let rec walkFirstLegal (state: DuelState) (stepsRemaining: int) : DuelState =
+        if stepsRemaining <= 0 || state.Board.GameOver.IsSome then
             state
         else
             match pickFirstListedAction state with
@@ -64,7 +64,7 @@ module private Helpers =
                 let next = applyListedAction state action
                 walkFirstLegal next (stepsRemaining - 1)
 
-    let assertListedActionsSucceed (state: GameState) =
+    let assertListedActionsSucceed (state: DuelState) =
         for action in Duel.actions state do
             match Duel.apply state action with
             | Ok _ -> ()
@@ -109,15 +109,15 @@ module private Helpers =
         | CardInfo.Spell (_, spellType) -> { card with info = CardInfo.Spell (displayName, spellType) }
         | _ -> card
 
-    let setForestInFieldZone (state: GameState) (displayName: string) (position: SpellTrapPosition) : GameState =
+    let setForestInFieldZone (state: DuelState) (displayName: string) (position: SpellTrapPosition) : DuelState =
         let spell = instantiateForest displayName
-        let player = state.ActivePlayer
+        let player = Duel.answeringPlayer state
         let zones = state.Zones.[player]
 
         let fieldSpellTrap = {
             Card = spell
             Position = position
-            SetOnTurn = Some state.TurnNumber
+            SetOnTurn = Some state.Board.TurnNumber
             EquippedTo = None
             ActivatedOnTurn = None
         }
@@ -127,9 +127,9 @@ module private Helpers =
                 state.Zones
                 |> Map.add player { zones with FieldZone = Some fieldSpellTrap } }
 
-    let addForestToHand (state: GameState) (displayName: string) : GameState =
+    let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
-        let player = state.ActivePlayer
+        let player = Duel.answeringPlayer state
         let zones = state.Zones.[player]
 
         { state with
@@ -144,7 +144,7 @@ let ``Destroyed removes exactly one field occupant`` (seed: int) =
         let withField = Helpers.setForestInFieldZone gameState "OldField" SpellTrapPosition.FaceUp
         Helpers.addForestToHand withField "NewField"
 
-    let player = state.ActivePlayer
+    let player = Duel.answeringPlayer state
     let zones = state.Zones.[player]
     let oldCardId = zones.FieldZone.Value.Card.id
     let beforeCount = Helpers.zoneCardCount zones
@@ -166,7 +166,7 @@ let ``every listed action is applicable`` (seed: int) =
     let state = Helpers.createSeededGame seed
     let finalState = Helpers.walkFirstLegal state 40
 
-    if finalState.GameOver.IsNone then
+    if finalState.Board.GameOver.IsNone then
         Helpers.assertListedActionsSucceed finalState
 
     true
@@ -177,7 +177,7 @@ let ``card count is conserved`` (seed: int) =
     let initialCounts = Helpers.cardCounts state
 
     for _ in 1..40 do
-        if state.GameOver.IsNone then
+        if state.Board.GameOver.IsNone then
             match Helpers.pickFirstListedAction state with
             | None -> ()
             | Some action ->
@@ -197,9 +197,9 @@ let ``random duel always terminates`` (seed: int) =
     let finalState, winner, _reason =
         GameLoop.runDuel (fun _ -> RandomPlayer.create rng) state
 
-    Assert.True(finalState.GameOver.IsSome)
+    Assert.True(finalState.Board.GameOver.IsSome)
 
-    match finalState.GameOver with
+    match finalState.Board.GameOver with
     | Some (w, _) -> Assert.Equal(winner, w)
     | None -> failwith "runDuel finished without GameOver"
 

@@ -16,7 +16,7 @@ module internal MonsterDraftSummonImpl =
             if fieldMonster.Card.id = tributedCardId then Some zoneIndex else None)
 
     let private eligibleDestinationZonesAfterTribute (state: GameState) (tributeCardId: CardId) : int list =
-        let zones = GameQueries.activePlayerZones state
+        let zones = GameQueries.answeringPlayerZonesFromGameState state
         let emptyZones = GameQueries.emptyMonsterZoneIndices zones
         let freedZones = zoneIndicesFreedByTribute zones tributeCardId
         List.distinct (emptyZones @ freedZones)
@@ -29,8 +29,8 @@ module internal MonsterDraftSummonImpl =
             |> not)
 
     let private canSpecialSummonByTributing (card: Card) (filter: Filter) (state: GameState) : bool =
-        match card.info, GameQueries.findCardLocation state card.id with
-        | CardInfo.Monster _, InHand player when player = GameQueries.activePlayer state ->
+        match card.info, GameQueries.findCardLocationFromGameState state card.id with
+        | CardInfo.Monster _, InHand player when player = state.AnsweringPlayer ->
             canReachSpecialSummon state filter
         | _ -> false
 

@@ -150,21 +150,21 @@ module internal CardDataProjection =
     /// reattaching effect bundles by card id.
     /// </summary>
     /// <remarks>
-    /// Preserves pending resolution and open-chain resolve bodies. Syncs active player to the
+    /// Preserves pending resolution and open-chain resolve bodies. Syncs answering player to the
     /// new turn player when player turn advances. Does not replace chain links from board chain ids.
     /// </remarks>
     let mergeBoardIntoGameState (pre: GameState) (board: Board.BoardState) : GameState =
         let cards = collectCards pre
 
-        let activePlayer =
+        let answeringPlayer =
             if board.PlayerTurn <> pre.PlayerTurn then
                 board.PlayerTurn
             else
-                pre.ActivePlayer
+                pre.AnsweringPlayer
 
         {
             PlayerTurn = board.PlayerTurn
-            ActivePlayer = activePlayer
+            AnsweringPlayer = answeringPlayer
             TurnNumber = board.TurnNumber
             Phase = board.Phase
             Zones = board.Zones |> Map.map (fun _ zones -> toPlayerZones cards zones)

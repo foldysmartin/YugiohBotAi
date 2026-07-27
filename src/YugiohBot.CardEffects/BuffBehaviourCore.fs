@@ -59,12 +59,12 @@ module internal BuffBehaviourCore =
         monsters |> List.filter (hasAnyModificationFromSource sourceCardId)
 
     let isFaceUpMonsterSourceActive (state: GameState) (sourceCardId: CardId) =
-        match GameQueries.findFieldMonsterByCardId state sourceCardId with
+        match GameQueries.findFieldMonsterByCardIdFromGameState state sourceCardId with
         | Some (_, _, { Position = FaceUpAttack | FaceUpDefense }) -> true
         | _ -> false
 
     let isFaceUpFieldSpellSourceActive (state: GameState) (sourceCardId: CardId) =
-        match GameQueries.findCardLocation state sourceCardId with
+        match GameQueries.findCardLocationFromGameState state sourceCardId with
         | OnField (player, FieldSpellZone) ->
             match state.Zones.[player].FieldZone with
             | Some { Position = FaceUp } -> true

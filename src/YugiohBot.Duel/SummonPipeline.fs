@@ -16,7 +16,7 @@ module internal SummonPipeline =
         | _ -> 2
 
     let private getActiveZones (state: GameState) =
-        GameQueriesImpl.activePlayerZones state
+        GameQueriesImpl.answeringPlayerZonesFromGameState state
 
     let private eligibleTributeTargets (state: GameState) : CardId list =
         getActiveZones state
@@ -73,12 +73,12 @@ module internal SummonPipeline =
         | _ -> false
 
     let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
-        match card.info, GameQueriesImpl.findCardLocation state card.id with
-        | CardInfo.Monster _, InHand player when player = state.ActivePlayer -> true
+        match card.info, GameQueriesImpl.findCardLocationFromGameState state card.id with
+        | CardInfo.Monster _, InHand player when player = state.AnsweringPlayer -> true
         | _ -> false
 
     let private canDeclare (state: GameState) (card: Card) : bool =
-        GameQueriesImpl.canNormalSummonOrSet state
+        GameQueriesImpl.canNormalSummonOrSetFromGameState state
         && isEligibleHandMonster state card
         && canReachResolved state card
 
@@ -160,7 +160,7 @@ module internal SummonPipeline =
         (finalEvent: ChainFinalEvent)
         (starter: GameAction)
         : Result<ActionResolution, GameError> =
-        if not (GameQueriesImpl.canNormalSummonOrSet state) then
+        if not (GameQueriesImpl.canNormalSummonOrSetFromGameState state) then
             Error NormalSummonAlreadyUsed
         elif not (isEligibleHandMonster state card) then
             Error (NotAMonster card.id)

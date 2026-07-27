@@ -6,7 +6,7 @@ module internal LookReorder =
 
     open YugiohBot.Duel
     let private controllerOf (state: GameState) (sourceCardId: CardId) : PlayerId option =
-        match GameQueries.findCardLocation state sourceCardId with
+        match GameQueries.findCardLocationFromGameState state sourceCardId with
         | OnField (owner, _) -> Some owner
         | InGraveyard owner -> Some owner
         | _ -> None
@@ -48,7 +48,7 @@ module internal LookReorder =
             state.AdditionalVisibility
             |> List.choose (fun entry ->
                 match entry.scope with
-                | Private player when player = state.ActivePlayer -> Some entry.card
+                | Private player when player = state.AnsweringPlayer -> Some entry.card
                 | Public
                 | Private _ -> None)
 

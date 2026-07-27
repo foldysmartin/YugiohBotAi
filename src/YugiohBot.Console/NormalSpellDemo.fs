@@ -7,7 +7,7 @@ module NormalSpellDemo =
 
     open DemoCommon
 
-    let buildInitialState () : GameState =
+    let buildInitialState () : DuelState =
         let blueMedicine = catalogCard "BlueMedicine"
         let shieldAndSword = catalogCard "ShieldAndSword"
         let mooyanCurry = catalogCard "MooyanCurry"

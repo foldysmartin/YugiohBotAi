@@ -11,7 +11,7 @@ module internal SpellDraftNormalImpl =
             | Activated cardId when cardId = card.id ->
                 Some (
                     ActionResolution.Resolvable (fun _ -> [
-                        LifePointsGained (state.ActivePlayer, amount)
+                        LifePointsGained (state.AnsweringPlayer, amount)
                         Destroyed card.id
                     ])
                 )

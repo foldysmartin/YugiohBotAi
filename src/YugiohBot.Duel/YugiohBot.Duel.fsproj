@@ -10,6 +10,9 @@
     <Compile Include="GameStateType.fsi" />
     <Compile Include="GameStateType.fs" />
     <Compile Include="CardDataProjection.fs" />
+    <Compile Include="DuelStateType.fsi" />
+    <Compile Include="DuelStateType.fs" />
+    <Compile Include="DuelStateAccess.fs" />
     <Compile Include="GameQueriesImpl.fs" />
     <Compile Include="PositionEligibility.fs" />
     <Compile Include="ZoneSelection.fs" />
@@ -22,6 +25,15 @@
     <Compile Include="Duel.fs" />
     <Compile Include="GameQueries.fsi" />
     <Compile Include="GameQueries.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>YugiohBot.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>YugiohBot.Console</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

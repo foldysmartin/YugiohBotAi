@@ -7,7 +7,7 @@ module FieldSpellDemo =
 
     open DemoCommon
 
-    let buildInitialState () : GameState =
+    let buildInitialState () : DuelState =
         let forest = catalogCard "Forest"
         let wasteland = catalogCard "Wasteland"
         let beaverWarrior = catalogCard "BeaverWarrior"

@@ -25,7 +25,7 @@ module internal BattlePipeline =
         let playerTurn = state.PlayerTurn
         let defenderPlayer = opponentOf playerTurn
 
-        match GameQueriesImpl.findCardLocation state defenderCardId with
+        match GameQueriesImpl.findCardLocationFromGameState state defenderCardId with
         | OnField (player, FieldZone.MonsterZone _) when player = playerTurn ->
             Error (CannotAttackOwnMonster defenderCardId)
         | OnField (player, FieldZone.MonsterZone zoneIndex) when player = defenderPlayer ->
@@ -43,7 +43,7 @@ module internal BattlePipeline =
         let activePlayer = state.PlayerTurn
         let defenderPlayer = opponentOf activePlayer
 
-        match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+        match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state attackerId with
         | None -> []
         | Some (_, _, attacker) ->
             let atkA, _ = GameQueriesImpl.monsterStats attacker
@@ -86,7 +86,7 @@ module internal BattlePipeline =
             | Ok defender ->
                 let defenderId = defender.Card.id
 
-                match GameQueriesImpl.findFieldMonsterByCardId state attackerId with
+                match GameQueriesImpl.findFieldMonsterByCardIdFromGameState state attackerId with
                 | None -> [||]
                 | Some (_, _, attacker) ->
                     let atkA, _ = GameQueriesImpl.monsterStats attacker
@@ -129,9 +129,9 @@ module internal BattlePipeline =
         | DamageTiming.AfterDamageCalculation _ -> []
         | DamageTiming.End _ -> []
 
-    let private restorePlayerTurnActivePlayer (state: GameState) : GameState =
-        if state.ActivePlayer <> state.PlayerTurn then
-            { state with ActivePlayer = state.PlayerTurn }
+    let private restorePlayerTurnAnsweringPlayer (state: GameState) : GameState =
+        if state.AnsweringPlayer <> state.PlayerTurn then
+            { state with AnsweringPlayer = state.PlayerTurn }
         else
             state
 
@@ -195,7 +195,7 @@ module internal BattlePipeline =
                 else
                     runDamageTimingPipeline
                         hooks
-                        (restorePlayerTurnActivePlayer stateAfterFlip)
+                        (restorePlayerTurnAnsweringPlayer stateAfterFlip)
                         attackerId
                         target
                         (DamageTiming.End destroyed)
@@ -215,7 +215,7 @@ module internal BattlePipeline =
         | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
             runDamageTimingPipeline
                 hooks
-                (restorePlayerTurnActivePlayer state)
+                (restorePlayerTurnAnsweringPlayer state)
                 ctx.attackerId
                 ctx.target
                 (DamageTiming.End destroyed)

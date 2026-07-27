@@ -74,13 +74,13 @@ module internal FiltersImpl =
 
     let controlledByActivePlayer : Filter =
         fun state ->
-            match state.Zones |> Map.tryFind state.ActivePlayer with
+            match state.Zones |> Map.tryFind state.AnsweringPlayer with
             | Some zones -> zones.MonsterZones |> List.choose id
             | None -> []
 
     let opponentMonster : FieldTargetFilter =
         fun state _source ->
-            match state.Zones |> Map.tryFind (opponentOf state.ActivePlayer) with
+            match state.Zones |> Map.tryFind (opponentOf state.AnsweringPlayer) with
             | Some zones ->
                 zones.MonsterZones
                 |> List.choose id

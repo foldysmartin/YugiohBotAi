@@ -7,7 +7,7 @@ module EquipSpellDemo =
 
     open DemoCommon
 
-    let buildInitialState () : GameState =
+    let buildInitialState () : DuelState =
         let machineConversionFactory = catalogCard "MachineConversionFactory"
         let powerOfKaishin = catalogCard "PowerOfKaishin"
         let raiseBodyHeat = catalogCard "RaiseBodyHeat"

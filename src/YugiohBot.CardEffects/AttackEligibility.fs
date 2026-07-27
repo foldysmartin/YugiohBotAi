@@ -6,7 +6,7 @@ module internal AttackEligibility =
 
     open YugiohBot.Duel
     let canAttack (state: GameState) (card: Card) : bool =
-        if not (GameQueries.isBattlePhaseIdle state) then
+        if not (GameQueries.isBattlePhaseIdleFromGameState state) then
             false
         else
             match FieldLookup.fieldMonsterForCard state card with

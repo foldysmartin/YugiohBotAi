@@ -7,7 +7,7 @@ module TrapDemo =
 
     open DemoCommon
 
-    let buildInitialState () : GameState =
+    let buildInitialState () : DuelState =
         let justDesserts1 = catalogCard "JustDesserts"
         let justDesserts2 = catalogCard "JustDesserts"
         let beaverWarrior = catalogCard "BeaverWarrior"

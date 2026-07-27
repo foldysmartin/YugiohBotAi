@@ -15,7 +15,7 @@ module internal SpellDraftBuffImpl =
         |> List.filter (fun fieldMonster -> Set.contains fieldMonster.Card.id filteredIds)
 
     let private equippedFilteredMonster (state: GameState) (equipCardId: CardId) (filter: Filter) =
-        match GameQueries.equippedTo state equipCardId with
+        match GameQueries.equippedToFromGameState state equipCardId with
         | Some monsterCardId ->
             filter state
             |> List.filter (fun fieldMonster -> fieldMonster.Card.id = monsterCardId)
@@ -68,7 +68,7 @@ module internal SpellDraftBuffImpl =
                         innerTrigger state event
                         |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
                     | Destroyed monsterCardId ->
-                        match GameQueries.equippedTo state card.id with
+                        match GameQueries.equippedToFromGameState state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             innerTrigger state event
                             |> ResolutionHelpers.mergeResolvedEventsBefore [
@@ -76,7 +76,7 @@ module internal SpellDraftBuffImpl =
                             ]
                         | _ -> innerTrigger state event
                     | Tributed monsterCardId ->
-                        match GameQueries.equippedTo state card.id with
+                        match GameQueries.equippedToFromGameState state card.id with
                         | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
                             innerTrigger state event
                             |> ResolutionHelpers.mergeResolvedEventsBefore [

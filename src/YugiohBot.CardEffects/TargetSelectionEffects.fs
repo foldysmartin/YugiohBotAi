@@ -150,7 +150,7 @@ module internal TargetSelectionEffects =
         : Result<ActionResolution, GameError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
-                match GameQueries.findCardLocation resolveState sourceCardId with
+                match GameQueries.findCardLocationFromGameState resolveState sourceCardId with
                 | OnField (controller, _)
                 | InGraveyard controller -> [ Drawn (controller, count) ]
                 | _ -> [])
