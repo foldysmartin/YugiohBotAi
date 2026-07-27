@@ -1710,6 +1710,14 @@ type GameSteps() =
         Assert.Equal(MainPhase2, (requireState ()).Board.Phase)
 
     [<Then>]
+    member _.``the phase is End Phase`` () =
+        Assert.Equal(EndPhase, (requireState ()).Board.Phase)
+
+    [<Then>]
+    member _.``the phase is Draw Phase`` () =
+        Assert.Equal(DrawPhase, (requireState ()).Board.Phase)
+
+    [<Then>]
     member _.``turn number is (.*)`` (turnNumber) =
         Assert.Equal(int turnNumber, (requireState ()).Board.TurnNumber)
 

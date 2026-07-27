@@ -423,18 +423,12 @@ module Board =
                 | _ -> state
 
     let private applyPhaseChanged (state: BoardState) (phase: Phase) =
-        match phase with
-        | DrawPhase ->
-            let afterDraw = applyDrawn state state.PlayerTurn 1
-            { afterDraw with Phase = DrawPhase }
-        | EndPhase ->
-            let nextPlayer = opponentOf state.PlayerTurn
+        { state with Phase = phase }
 
-            { state with
-                Phase = EndPhase
-                PlayerTurn = nextPlayer
-                TurnNumber = state.TurnNumber + 1 }
-        | _ -> { state with Phase = phase }
+    let private applyTurnEnded (state: BoardState) =
+        { state with
+            PlayerTurn = opponentOf state.PlayerTurn
+            TurnNumber = state.TurnNumber + 1 }
 
     let private applyOne (state: BoardState) (event: Event) : BoardState =
         match event with
@@ -592,7 +586,7 @@ module Board =
                         monster.Modifications
                         |> List.filter (fun modification -> modificationSource modification <> sourceCard) })
 
-        | TurnEnded -> state
+        | TurnEnded -> applyTurnEnded state
 
         | Equipped (equipCardId, monsterCardId) ->
             state.Zones

@@ -98,8 +98,9 @@ module Board =
     /// <returns>Updated board state.</returns>
     /// <remarks>
     /// Pure mechanical mutation only: zones, life points, phase, turn, chain ids, visibility, and game over.
-    /// Missing cards are no-ops. <see cref="F:YugiohBot.Board.Event.PhaseChanged"/> may still compound draw or
-    /// turn-advance until those are split into separate events.
+    /// Missing cards are no-ops. <see cref="F:YugiohBot.Board.Event.PhaseChanged"/> sets phase only;
+    /// draw and turn-advance are <see cref="F:YugiohBot.Board.Event.Drawn"/> and
+    /// <see cref="F:YugiohBot.Board.Event.TurnEnded"/>.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Board.Event"/>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>

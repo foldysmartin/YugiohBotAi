@@ -91,9 +91,17 @@ module internal EventResolver =
 
     let private withResolver (hooks: ApplyHooks) =
         let rec resolveEvent (state: GameState) (event: Event) : GameState =
-            if hooks.IsControlEvent event then
+            match event with
+            | TurnEnded ->
+                // Triggers see the ending PlayerTurn; Board.apply then advances turn.
+                match runTriggerEffects state TurnEnded with
+                | TriggerPaused pausedState -> pausedState
+                | TriggerComplete stateAfterTriggers ->
+                    hooks.ApplyEvent stateAfterTriggers TurnEnded
+                    |> runContinuousEffects
+            | _ when hooks.IsControlEvent event ->
                 hooks.ApplyEvent state event
-            else
+            | _ ->
                 let stateAfterApply = hooks.ApplyEvent state event
 
                 match runTriggerEffects stateAfterApply event with

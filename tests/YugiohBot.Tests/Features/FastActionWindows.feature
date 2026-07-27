@@ -60,7 +60,7 @@ Scenario: Ending turn with no fast effects advances immediately
     And no pending resolution is open
     And available actions do not include Pass
 
-Scenario: Ending turn Pass handoff TP then NTP commits turn advance
+Scenario: Ending turn Pass handoff leave then End and Draw NTP windows before Main Phase 1
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -68,6 +68,19 @@ Scenario: Ending turn Pass handoff TP then NTP commits turn advance
     And the active player ends their turn allowing for fastActions
     Then a fast-action window is open
     And the active player is player 2
+    And available actions include Activate for "Just Desserts"
+    And the phase is Main Phase 1
+    When the active player passes
+    Then a fast-action window is open
+    And the active player is player 2
+    And the phase is End Phase
+    And turn number is 1
+    And available actions include Activate for "Just Desserts"
+    When the active player passes
+    Then a fast-action window is open
+    And the active player is player 2
+    And the phase is Draw Phase
+    And turn number is 2
     And available actions include Activate for "Just Desserts"
     When the active player passes
     Then the active player is player 2

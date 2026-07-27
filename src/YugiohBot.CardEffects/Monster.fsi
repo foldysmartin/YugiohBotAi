@@ -61,10 +61,13 @@ module Monster =
         (CardId -> Board.BoardState -> Result<ActionResolution, DuelError>) -> T -> T
 
     /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
-    /// <remarks><c>TurnEnd</c> maps to the <c>TurnEnded</c> game event (before End Phase turn swap).</remarks>
+    /// <remarks>
+    /// <c>TurnEnd</c> maps to <c>TurnEnded</c>. Triggers run before the board advances
+    /// <c>PlayerTurn</c> / <c>TurnNumber</c>.
+    /// </remarks>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.Board.BoardState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.DuelError}}},YugiohBot.CardEffects.Monster.T)"/>
     type TriggerWhen =
-        /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the turn player.</summary>
+        /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the ending turn player.</summary>
         | TurnEnd
 
     /// <summary>
@@ -80,7 +83,7 @@ module Monster =
     /// <remarks>
     /// Delegates to internal monster builder implementation.
     /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/>, resolves only when this card is on the field
-    /// and its controller is <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>.
+    /// and its controller is <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/> (pre-advance).
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Monster.TriggerWhen"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>

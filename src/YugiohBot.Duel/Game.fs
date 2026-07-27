@@ -22,16 +22,13 @@ module internal Game =
     let private shouldSkipDraw (state: DuelState) =
         DuelStateAccess.turnNumber state = 1
 
-    let private advanceToMainPhase1 (state: DuelState) : DuelState =
-        if (DuelStateAccess.gameOver state).IsSome then
-            state
-        elif shouldSkipDraw state then
-            DuelStateAccess.applyBoardEvents state [ PhaseChanged MainPhase1 ]
-        else
-            DuelStateAccess.applyBoardEvents state [
-                Drawn (DuelStateAccess.answeringPlayer state, 1)
-                PhaseChanged MainPhase1
-            ]
+    let private shouldSkipDrawGs (state: GameState) =
+        state.TurnNumber = 1
+
+    let private idleAfterPhase (state: GameState) : GameState =
+        { state with
+            PendingResolution = None
+            AnsweringPlayer = state.PlayerTurn }
 
     let private isValidZoneIndex zoneIndex =
         zoneIndex >= 0 && zoneIndex < monsterZoneCount
@@ -304,6 +301,89 @@ module internal Game =
     let private foldGsFor (duelState: DuelState) (gs: GameState) (events: Events) : GameState =
         foldEventsForChain duelState gs events
 
+    /// <summary>
+    /// Draw Phase path: PhaseChanged DrawPhase → Drawn? → D1/D2 → PhaseChanged MainPhase1.
+    /// Turn 1 skips Drawn. Empty D1/D2 auto-skip.
+    /// </summary>
+    let private runDrawPhasePath (duelState: DuelState) (state: GameState) : GameState =
+        let afterDrawPhase = eventResolver.ResolveEvent state (PhaseChanged DrawPhase)
+
+        if afterDrawPhase.GameOver.IsSome then
+            afterDrawPhase
+        else
+            let afterDrawn =
+                if shouldSkipDrawGs afterDrawPhase then
+                    afterDrawPhase
+                else
+                    foldGsFor duelState afterDrawPhase [ Drawn (afterDrawPhase.PlayerTurn, 1) ]
+
+            if afterDrawn.GameOver.IsSome then
+                afterDrawn
+            else
+                let onDComplete (s: GameState) =
+                    eventResolver.ResolveEvent s (PhaseChanged MainPhase1)
+                    |> idleAfterPhase
+
+                ChainController.enterD1 (foldGsFor duelState) onDComplete afterDrawn
+
+    /// <summary>
+    /// End Phase path after leave windows: PhaseChanged EndPhase → Ep1–Ep3 → TurnEnded → draw path.
+    /// </summary>
+    let private runEndPhasePath (duelState: DuelState) (state: GameState) : GameState =
+        let afterEndPhase = eventResolver.ResolveEvent state (PhaseChanged EndPhase)
+
+        if afterEndPhase.GameOver.IsSome then
+            afterEndPhase
+        else
+            let onEpComplete (s: GameState) =
+                let afterTurnEnded = eventResolver.FoldEvents s [ TurnEnded ]
+
+                if afterTurnEnded.GameOver.IsSome then
+                    afterTurnEnded
+                elif afterTurnEnded.PendingResolution.IsSome then
+                    afterTurnEnded
+                else
+                    runDrawPhasePath duelState afterTurnEnded
+
+            ChainController.enterEp1 (foldGsFor duelState) onEpComplete afterEndPhase
+
+    /// <summary>
+    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so EventHistory records emitted events.
+    /// </summary>
+    let private advanceThroughDrawPhase (state: DuelState) : DuelState =
+        if (DuelStateAccess.gameOver state).IsSome then
+            state
+        else
+            let afterDrawPhase = foldEvents state [ PhaseChanged DrawPhase ]
+
+            if (DuelStateAccess.gameOver afterDrawPhase).IsSome then
+                afterDrawPhase
+            else
+                let afterDrawn =
+                    if shouldSkipDraw afterDrawPhase then
+                        afterDrawPhase
+                    else
+                        foldEvents afterDrawPhase [ Drawn (DuelStateAccess.playerTurn afterDrawPhase, 1) ]
+
+                if (DuelStateAccess.gameOver afterDrawn).IsSome then
+                    afterDrawn
+                else
+                    let onDComplete (s: GameState) =
+                        eventResolver.ResolveEvent s (PhaseChanged MainPhase1)
+                        |> idleAfterPhase
+
+                    let afterWindows =
+                        DuelStateAccess.withGameState afterDrawn (fun gs ->
+                            ChainController.enterD1 (foldGsFor afterDrawn) onDComplete gs)
+
+                    match DuelStateAccess.pendingResolution afterWindows with
+                    | Some (FastActionWindow _)
+                    | Some (CardInput _) -> afterWindows
+                    | None when DuelStateAccess.phase afterWindows = MainPhase1 ->
+                        // Windows auto-skipped; board already advanced — record the control event in history.
+                        DuelStateAccess.appendEventHistory afterWindows [ PhaseChanged MainPhase1 ]
+                    | None -> foldEvents afterWindows [ PhaseChanged MainPhase1 ]
+
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : GameState =
         ChainController.enterM2 (foldGsFor duelState) gs
 
@@ -499,7 +579,7 @@ module internal Game =
                 let effects = CardDataProjection.effectsMap (p1Shuffled @ p2Shuffled)
                 let initialState = DuelStateAccess.createInitial board effects firstPlayer []
 
-                Ok (advanceToMainPhase1 initialState)
+                Ok (advanceThroughDrawPhase initialState)
 
     let createOnGoingGame
         (_rng: System.Random)
@@ -781,22 +861,7 @@ module internal Game =
                     | _ -> Error (ActionNotAvailable action)
                 | EnterEndPhase ->
                     let applyEndTurn (s: GameState) =
-                        let afterTurnEnded = eventResolver.FoldEvents s [ TurnEnded ]
-
-                        if afterTurnEnded.GameOver.IsSome then
-                            afterTurnEnded
-                        else
-                            let afterEndPhase = eventResolver.ResolveEvent afterTurnEnded (PhaseChanged EndPhase)
-
-                            if afterEndPhase.GameOver.IsSome then
-                                afterEndPhase
-                            else
-                                let afterDraw = eventResolver.ResolveEvent afterEndPhase (PhaseChanged DrawPhase)
-
-                                if afterDraw.GameOver.IsSome then
-                                    afterDraw
-                                else
-                                    eventResolver.ResolveEvent afterDraw (PhaseChanged MainPhase1)
+                        runEndPhasePath state s
 
                     let afterActivate = runEnterM2 state
 

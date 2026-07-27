@@ -204,7 +204,8 @@ type Event =
     /// <param name="player">Controller whose deck is drawn from.</param>
     /// <param name="count">Number of cards to draw.</param>
     /// <remarks>
-    /// <see cref="F:YugiohBot.Board.Phase.DrawPhase"/> may apply this for the turn player.
+    /// Duel orchestration emits this for the turn player after <see cref="F:YugiohBot.Board.Event.PhaseChanged"/>
+    /// to <see cref="F:YugiohBot.Board.Phase.DrawPhase"/> when <c>TurnNumber &gt; 1</c>.
     /// Effect draws (for example Skelengel) emit it as a normal resolve event.
     /// </remarks>
     | Drawn of player: PlayerId * count: int
@@ -244,12 +245,16 @@ type Event =
     | ReturnedToHand of cardId: CardId
     | ModificationApplied of monsterCardId: CardId * modification: Modification
     | ModificationRemoved of monsterCardId: CardId * sourceCard: CardId
+    /// <summary>
+    /// Advance the turn: <c>PlayerTurn</c> becomes the opponent and <c>TurnNumber</c> increments by one.
+    /// </summary>
+    /// <remarks>Does not change <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/>.</remarks>
     | TurnEnded
     | Equipped of equipCardId: CardId * monsterCardId: CardId
     /// <summary>Control event: the duel phase changed.</summary>
     /// <param name="phase">The new active phase.</param>
     /// <remarks>
-    /// Apply-only on the board; orchestration may still attach draw or turn-advance side effects until those are split into
+    /// Sets <see cref="P:YugiohBot.Board.Board.BoardState.Phase"/> only. Draw and turn-advance are
     /// <see cref="F:YugiohBot.Board.Event.Drawn"/> and <see cref="F:YugiohBot.Board.Event.TurnEnded"/>.
     /// </remarks>
     | PhaseChanged of phase: Phase

@@ -219,6 +219,47 @@ module internal ChainController =
                     openOpportunityWindow state (enterM2 foldEvents) idle
 
     /// <summary>
+    /// End Phase Ep1→Ep2→Ep3: drain chain / triggers at Ep1, then TP/NTP fast windows.
+    /// Activate returns to Ep1; both Pass → <paramref name="onEpComplete"/> (TurnEnded + draw path).
+    /// </summary>
+    let rec enterEp1
+        (foldEvents: GameState -> Events -> GameState)
+        (onEpComplete: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterEp1 foldEvents onEpComplete) state
+                else
+                    openOpportunityWindow state (enterEp1 foldEvents onEpComplete) onEpComplete
+
+    /// <summary>
+    /// Draw Phase D1→D2: TP then NTP fast windows. Activate returns to D1; both Pass → <paramref name="onDComplete"/>.
+    /// </summary>
+    let rec enterD1
+        (foldEvents: GameState -> Events -> GameState)
+        (onDComplete: GameState -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterD1 foldEvents onDComplete) state
+                else
+                    openOpportunityWindow state (enterD1 foldEvents onDComplete) onDComplete
+
+    /// <summary>
     /// After a new chain link. Uses the surrounding window's afterChain when present;
     /// otherwise Main Phase resumes at M2, and other phases idle.
     /// </summary>

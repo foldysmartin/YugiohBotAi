@@ -1,5 +1,7 @@
 Feature: Automatic Draw
     Draw resolution happens internally at the start of each turn; there is no Draw action.
+    EnterEndPhase commits End Phase then TurnEnded then Draw Phase (Drawn when TurnNumber > 1);
+    empty Ep/D fast windows auto-skip so callers only observe idle Main Phase 1.
 
 Scenario: Turn 1 first player does not draw on create
     Given player 1 has a deck of 10 cards

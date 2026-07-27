@@ -1,5 +1,8 @@
 Feature: Game Setup
 
+# createGame deals opening hands, runs turn-1 Draw Phase without Drawn, auto-skips empty D1/D2,
+# and returns idle Main Phase 1 (no intermediate empty windows).
+
 Scenario: Deals 5 cards to each player from 10-card decks
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
