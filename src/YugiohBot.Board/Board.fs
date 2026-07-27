@@ -70,14 +70,6 @@ module Board =
                 state.AdditionalVisibility
                 |> List.filter (fun entry -> entry.card.id <> cardId) }
 
-    let private findInHand (state: BoardState) (cardId: CardId) =
-        state.Zones
-        |> Map.toList
-        |> List.tryPick (fun (player, zones) ->
-            zones.Hand
-            |> List.tryFind (fun card -> card.id = cardId)
-            |> Option.map (fun card -> player, zones, card))
-
     let private findFieldMonster (state: BoardState) (cardId: CardId) =
         state.Zones
         |> Map.toList
@@ -279,16 +271,25 @@ module Board =
                 |> List.choose (fun (i, id) -> if i = index then None else Some id)
                 |> List.rev
 
+    let private tryCardInPlayerHand (state: BoardState) (player: PlayerId) (cardId: CardId) =
+        match Map.tryFind player state.Zones with
+        | None -> None
+        | Some zones ->
+            zones.Hand
+            |> List.tryFind (fun card -> card.id = cardId)
+            |> Option.map (fun card -> zones, card)
+
     let private placeMonsterFromHand
         (state: BoardState)
+        (player: PlayerId)
         (cardId: CardId)
         (zoneIndex: int)
         (position: Position)
         (consumeNormalSummon: bool)
         =
-        match findInHand state cardId with
+        match tryCardInPlayerHand state player cardId with
         | None -> state
-        | Some (player, zones, card) ->
+        | Some (zones, card) ->
             let fieldMonster = {
                 Card = card
                 Position = position
@@ -314,6 +315,113 @@ module Board =
 
             updateZones state player updatedZones
 
+    let private placeSpellTrapFromHand
+        (state: BoardState)
+        (player: PlayerId)
+        (cardId: CardId)
+        (zoneIndex: int)
+        (position: SpellTrapPosition)
+        =
+        match tryCardInPlayerHand state player cardId with
+        | None -> state
+        | Some (zones, card) ->
+            let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+
+            let updatedSpellTrapZones =
+                zones.SpellTrapZones
+                |> List.mapi (fun index existing ->
+                    if index = zoneIndex then
+                        Some fieldSpellTrap
+                    else
+                        existing)
+
+            updateZones
+                state
+                player
+                {
+                    removeCardFromHand zones cardId with
+                        SpellTrapZones = updatedSpellTrapZones
+                }
+
+    let private placeFieldSpellFromHand
+        (state: BoardState)
+        (player: PlayerId)
+        (cardId: CardId)
+        (position: SpellTrapPosition)
+        =
+        match tryCardInPlayerHand state player cardId with
+        | None -> state
+        | Some (zones, card) ->
+            let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+
+            updateZones
+                state
+                player
+                {
+                    removeCardFromHand zones cardId with
+                        FieldZone = Some fieldSpellTrap
+                }
+
+    let private appendChain (state: BoardState) (cardId: CardId) =
+        { state with Chain = state.Chain @ [ cardId ] }
+
+    let private activateSpellTrapAt
+        (state: BoardState)
+        (player: PlayerId)
+        (cardId: CardId)
+        (zoneIndex: int)
+        =
+        match tryCardInPlayerHand state player cardId with
+        | Some _ ->
+            placeSpellTrapFromHand state player cardId zoneIndex FaceUp
+            |> fun afterPlace -> appendChain afterPlace cardId
+        | None ->
+            match Map.tryFind player state.Zones with
+            | None -> state
+            | Some zones ->
+                match List.tryItem zoneIndex zones.SpellTrapZones |> Option.flatten with
+                | Some spellTrap when spellTrap.Card.id = cardId ->
+                    let updatedSpellTrap =
+                        fieldSpellTrapFaceUp
+                            spellTrap.Card
+                            spellTrap.SetOnTurn
+                            spellTrap.EquippedTo
+                            (Some state.TurnNumber)
+
+                    let updatedSpellTrapZones =
+                        zones.SpellTrapZones
+                        |> List.mapi (fun index existing ->
+                            if index = zoneIndex then
+                                Some updatedSpellTrap
+                            else
+                                existing)
+
+                    updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
+                    |> fun afterFaceUp -> appendChain afterFaceUp cardId
+                | _ -> state
+
+    let private activateFieldSpellAt (state: BoardState) (player: PlayerId) (cardId: CardId) =
+        match tryCardInPlayerHand state player cardId with
+        | Some _ ->
+            placeFieldSpellFromHand state player cardId FaceUp
+            |> fun afterPlace -> appendChain afterPlace cardId
+        | None ->
+            match Map.tryFind player state.Zones with
+            | None -> state
+            | Some zones ->
+                match zones.FieldZone with
+                | Some fieldSpell when fieldSpell.Card.id = cardId ->
+                    let updatedFieldSpell =
+                        fieldSpellTrapFaceUp
+                            fieldSpell.Card
+                            fieldSpell.SetOnTurn
+                            fieldSpell.EquippedTo
+                            (Some state.TurnNumber)
+
+                    updateZones state player { zones with FieldZone = Some updatedFieldSpell }
+                    |> fun afterFaceUp -> appendChain afterFaceUp cardId
+                | _ -> state
+
     let private applyPhaseChanged (state: BoardState) (phase: Phase) =
         match phase with
         | DrawPhase ->
@@ -330,14 +438,28 @@ module Board =
 
     let private applyOne (state: BoardState) (event: Event) : BoardState =
         match event with
-        | Summoned (cardId, zoneIndex) ->
-            placeMonsterFromHand state cardId zoneIndex FaceUpAttack true
+        | Summoned (cardId, zone, player) ->
+            match zone with
+            | FieldZone.MonsterZone zoneIndex ->
+                placeMonsterFromHand state player cardId zoneIndex FaceUpAttack true
+            | FieldZone.SpellTrapZone _
+            | FieldSpellZone -> state
 
-        | SpecialSummoned (cardId, zoneIndex, position) ->
-            placeMonsterFromHand state cardId zoneIndex position false
+        | SpecialSummoned (cardId, zone, player, position) ->
+            match zone with
+            | FieldZone.MonsterZone zoneIndex ->
+                placeMonsterFromHand state player cardId zoneIndex position false
+            | FieldZone.SpellTrapZone _
+            | FieldSpellZone -> state
 
-        | Event.Set (cardId, zoneIndex) ->
-            placeMonsterFromHand state cardId zoneIndex FaceDownDefense true
+        | Event.Set (cardId, zone, player) ->
+            match zone with
+            | FieldZone.MonsterZone zoneIndex ->
+                placeMonsterFromHand state player cardId zoneIndex FaceDownDefense true
+            | FieldZone.SpellTrapZone zoneIndex ->
+                placeSpellTrapFromHand state player cardId zoneIndex FaceDown
+            | FieldSpellZone ->
+                placeFieldSpellFromHand state player cardId FaceDown
 
         | FlipSummoned cardId ->
             match findFieldMonster state cardId with
@@ -498,83 +620,13 @@ module Board =
 
                 updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
 
-        | SpellTrapSet (cardId, zoneIndex, position) ->
-            match findInHand state cardId with
-            | None -> state
-            | Some (player, zones, card) ->
-                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
-
-                let updatedSpellTrapZones =
-                    zones.SpellTrapZones
-                    |> List.mapi (fun index existing ->
-                        if index = zoneIndex then
-                            Some fieldSpellTrap
-                        else
-                            existing)
-
-                updateZones
-                    state
-                    player
-                    {
-                        removeCardFromHand zones cardId with
-                            SpellTrapZones = updatedSpellTrapZones
-                    }
-
-        | FieldSpellSet (cardId, position) ->
-            match findInHand state cardId with
-            | None -> state
-            | Some (player, zones, card) ->
-                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
-
-                updateZones
-                    state
-                    player
-                    {
-                        removeCardFromHand zones cardId with
-                            FieldZone = Some fieldSpellTrap
-                    }
-
-        | Activated cardId ->
-            match findFieldCardLocation state cardId with
-            | Some (player, zones, FieldZone.SpellTrapZone zoneIndex) ->
-                match zones.SpellTrapZones.[zoneIndex] with
-                | None -> state
-                | Some spellTrap ->
-                    let updatedSpellTrap =
-                        fieldSpellTrapFaceUp
-                            spellTrap.Card
-                            spellTrap.SetOnTurn
-                            spellTrap.EquippedTo
-                            (Some state.TurnNumber)
-
-                    let updatedSpellTrapZones =
-                        zones.SpellTrapZones
-                        |> List.mapi (fun index existing ->
-                            if index = zoneIndex then
-                                Some updatedSpellTrap
-                            else
-                                existing)
-
-                    let afterFaceUp =
-                        updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
-
-                    { afterFaceUp with Chain = afterFaceUp.Chain @ [ cardId ] }
-            | Some (player, zones, FieldSpellZone) ->
-                match zones.FieldZone with
-                | None -> state
-                | Some fieldSpell ->
-                    let updatedFieldSpell =
-                        fieldSpellTrapFaceUp
-                            fieldSpell.Card
-                            fieldSpell.SetOnTurn
-                            fieldSpell.EquippedTo
-                            (Some state.TurnNumber)
-
-                    let afterFaceUp =
-                        updateZones state player { zones with FieldZone = Some updatedFieldSpell }
-
-                    { afterFaceUp with Chain = afterFaceUp.Chain @ [ cardId ] }
-            | _ -> state
+        | Activated (cardId, zone, player) ->
+            match zone with
+            | FieldZone.SpellTrapZone zoneIndex ->
+                activateSpellTrapAt state player cardId zoneIndex
+            | FieldSpellZone ->
+                activateFieldSpellAt state player cardId
+            | FieldZone.MonsterZone _ -> state
 
         | Resolved cardId ->
             { state with Chain = removeResolvedLink state.Chain cardId }

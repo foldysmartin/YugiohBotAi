@@ -147,7 +147,7 @@ module internal EventResolver =
 
         and isActivatedSubject (event: GameEvent) (cardId: CardId) =
             match event with
-            | Activated activatedId when activatedId = cardId -> true
+            | Activated (activatedId, _, _) when activatedId = cardId -> true
             | _ -> false
 
         and isFlipSummonedSubject (event: GameEvent) (cardId: CardId) =

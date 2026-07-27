@@ -128,22 +128,19 @@ module internal Game =
         | Some { Position = FaceUp; Card = card } -> foldEvents state [ Destroyed card.id ]
         | _ -> state
 
-    let private resolveSetNormalSpellTrap (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
+    let private resolveSetNormalSpellTrap (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
         ZoneSelection.resolveEmptyZones
             emptyZoneIndices
             NoEmptySpellTrapZone
             Target.SpellTrapZone
-            (fun zoneIndex -> [ SpellTrapSet (cardId, zoneIndex, FaceDown) ])
+            (fun zoneIndex -> [ Event.Set (cardId, FieldZone.SpellTrapZone zoneIndex, player) ])
 
-    let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
+    let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
         ZoneSelection.resolveEmptyZones
             emptyZoneIndices
             NoEmptySpellTrapZone
             Target.SpellTrapZone
-            (fun zoneIndex -> [
-                SpellTrapSet (cardId, zoneIndex, FaceUp)
-                Activated cardId
-            ])
+            (fun zoneIndex -> [ Activated (cardId, FieldZone.SpellTrapZone zoneIndex, player) ])
 
     let private fieldSpellReplacementDestroyEvents (state: DuelState) : GameEvent list =
         let player = DuelStateAccess.playerTurn state
@@ -161,10 +158,12 @@ module internal Game =
         ]
 
     let private resolveActivateFieldSpellFromHand (state: DuelState) (cardId: CardId) : Result<ActionResolution, GameError> =
+        let player = DuelStateAccess.playerTurn state
+
         Ok (
             ActionResolution.Resolvable (fun _ -> (
                 fieldSpellReplacementDestroyEvents state
-                @ [ FieldSpellSet (cardId, FaceUp); Activated cardId ]
+                @ [ Activated (cardId, FieldSpellZone, player) ]
             ))
         )
 
@@ -179,7 +178,8 @@ module internal Game =
                 match zones.[player].SpellTrapZones.[zoneIndex] with
                 | None -> Error (CardNotOnField card.Data.id)
                 | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.Data.id)
-                | Some { Position = FaceDown } -> Ok [ Activated card.Data.id ]
+                | Some { Position = FaceDown } ->
+                    Ok [ Activated (card.Data.id, FieldZone.SpellTrapZone zoneIndex, player) ]
             | FieldSpellZone ->
                 match zones.[player].FieldZone with
                 | None -> Error (CardNotOnField card.Data.id)
@@ -192,7 +192,7 @@ module internal Game =
                         | Some { Position = FaceUp; Card = oppCard } -> [ Destroyed oppCard.id ]
                         | _ -> []
 
-                    Ok (destroyEvents @ [ Activated card.Data.id ])
+                    Ok (destroyEvents @ [ Activated (card.Data.id, FieldSpellZone, player) ])
             | FieldZone.MonsterZone _ -> Error (CardNotOnField card.Data.id)
 
     let private tryEffects (state: DuelState) (data: CardData) : CardEffects option =
@@ -581,7 +581,7 @@ module internal Game =
                     | Some SpellType.Normal | Some SpellType.Equip | None ->
                         let emptyZones = emptySpellTrapZoneIndices zones
 
-                        resolveActivateFromHandIntoSpellTrapZone handCard.Data.id emptyZones
+                        resolveActivateFromHandIntoSpellTrapZone handCard.Data.id player emptyZones
                         |> handleCardApplyResult handCard.Data.id state RemainIdle
         | Some (BoardQueries.OnField (player, zone)) ->
             match findCardOnField state cardId with
@@ -666,6 +666,7 @@ module internal Game =
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
                     else
+                        let player = DuelStateAccess.playerTurn state
                         let zones = getPlayerTurnZones state
 
                         match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
@@ -686,7 +687,7 @@ module internal Game =
                                     match spellTypeOf handCard with
                                     | None -> Error (ActionNotAvailable action)
                                     | Some SpellType.Normal | Some SpellType.Equip ->
-                                        match resolveSetNormalSpellTrap handCard.Data.id (emptySpellTrapZoneIndices zones) with
+                                        match resolveSetNormalSpellTrap handCard.Data.id player (emptySpellTrapZoneIndices zones) with
                                         | Error e -> Error e
                                         | Ok resolution ->
                                             handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
@@ -694,13 +695,15 @@ module internal Game =
                                         let stateAfterDestroy = destroyOwnFieldZoneOccupant state
 
                                         handleCardApplyResult handCard.Data.id stateAfterDestroy OpenOpportunityWindow (
-                                            Ok (ActionResolution.Resolvable (fun _ -> [ FieldSpellSet (handCard.Data.id, FaceDown) ]))
+                                            Ok (ActionResolution.Resolvable (fun _ -> [
+                                                Event.Set (handCard.Data.id, FieldSpellZone, player)
+                                            ]))
                                         )
                             | CardInfo.Trap _ ->
                                 if not (handCard.Effects.canSet board) then
                                     Error (ActionNotAvailable action)
                                 else
-                                    match resolveSetNormalSpellTrap handCard.Data.id (emptySpellTrapZoneIndices zones) with
+                                    match resolveSetNormalSpellTrap handCard.Data.id player (emptySpellTrapZoneIndices zones) with
                                     | Error e -> Error e
                                     | Ok resolution ->
                                         handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)

@@ -79,7 +79,7 @@ module internal EquipBaseImpl =
 
         let equipTriggerEffect (state: Board.BoardState) (event: Event) (card: Card) : ActionResolution =
             match event with
-            | Activated cardId when cardId = card.Data.id -> activateTrigger state card
+            | Activated (cardId, _, _) when cardId = card.Data.id -> activateTrigger state card
             | Destroyed cardId when cardId = card.Data.id -> onDestroyedTrigger state card
             | Destroyed monsterCardId ->
                 match BoardQueries.equippedTo state card.Data.id with

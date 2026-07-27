@@ -8,7 +8,7 @@ module internal SpellDraftNormalImpl =
     let lifeGainActivePlayerLayer (amount: int) (card: Card) : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match event with
-            | Activated cardId when cardId = card.Data.id ->
+            | Activated (cardId, _, _) when cardId = card.Data.id ->
                 Some (
                     ActionResolution.Resolvable (fun _ -> [
                         LifePointsGained (state.PlayerTurn, amount)
@@ -31,7 +31,7 @@ module internal SpellDraftNormalImpl =
 
         TriggerComposition.wrapTrigger (fun _state event ->
             match event with
-            | Activated cardId when cardId = card.Data.id ->
+            | Activated (cardId, _, _) when cardId = card.Data.id ->
                 Some (
                     ActionResolution.AwaitingInput (
                         [ SelectTarget (Target.Player Player1); SelectTarget (Target.Player Player2) ],
@@ -49,7 +49,7 @@ module internal SpellDraftNormalImpl =
                     triggerEffect =
                         fun state event ->
                             match event with
-                            | Activated cardId when cardId = card.Data.id ->
+                            | Activated (cardId, _, _) when cardId = card.Data.id ->
                                 ActionResolution.Resolvable (fun resolveState ->
                                     let swapEvents =
                                         BuffBehaviourCore.faceUpMonstersOnField resolveState

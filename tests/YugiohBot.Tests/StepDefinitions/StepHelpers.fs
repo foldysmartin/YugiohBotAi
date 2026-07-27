@@ -542,7 +542,7 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
                     triggerEffect =
                         fun state event ->
                             match event with
-                            | Activated activatedId when activatedId = cardId ->
+                            | Activated (activatedId, _, _) when activatedId = cardId ->
                                 match lookReorder lookCount cardId state with
                                 | Ok (ActionResolution.Resolvable lookEvents) ->
                                     ActionResolution.Resolvable (fun resolveState ->
@@ -576,7 +576,7 @@ let testDestroyTrapCard (name: string) (targetMonsterName: string) : Card =
                     triggerEffect =
                         fun _state event ->
                             match event with
-                            | Activated activatedId when activatedId = cardId ->
+                            | Activated (activatedId, _, _) when activatedId = cardId ->
                                 ActionResolution.Resolvable (fun _ ->
                                     [
                                         Destroyed (lookupCardId targetMonsterName)
@@ -601,7 +601,7 @@ let testRevealTrapCard (name: string) (targetMonsterName: string) : Card =
                     triggerEffect =
                         fun _state event ->
                             match event with
-                            | Activated activatedId when activatedId = cardId ->
+                            | Activated (activatedId, _, _) when activatedId = cardId ->
                                 ActionResolution.Resolvable (fun _ ->
                                     [
                                         Flipped (lookupCardId targetMonsterName)

@@ -58,7 +58,7 @@ module internal MonsterDraftHandEquipImpl =
 
         let handEquipTrigger (state: Board.BoardState) (event: Event) : ActionResolution =
             match event with
-            | Activated cardId when cardId = card.Data.id -> activateTrigger state card filter
+            | Activated (cardId, _, _) when cardId = card.Data.id -> activateTrigger state card filter
             | Destroyed cardId when cardId = card.Data.id ->
                 match onDestroyedTrigger state card with
                 | ActionResolution.Resolvable resolve ->

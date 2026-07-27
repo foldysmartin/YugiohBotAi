@@ -118,9 +118,9 @@ type VisibilityScope =
 
 type Event =
     | Tributed of cardId: CardId
-    | Summoned of cardId: CardId * zoneIndex: int
-    | SpecialSummoned of cardId: CardId * zoneIndex: int * position: Position
-    | Set of cardId: CardId * zoneIndex: int
+    | Summoned of cardId: CardId * zone: FieldZone * player: PlayerId
+    | SpecialSummoned of cardId: CardId * zone: FieldZone * player: PlayerId * position: Position
+    | Set of cardId: CardId * zone: FieldZone * player: PlayerId
     | FlipSummoned of cardId: CardId
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
@@ -131,10 +131,8 @@ type Event =
     | Drawn of player: PlayerId * count: int
     | Revealed of cardId: CardId
     | Unrevealed of cardId: CardId
-    | Activated of cardId: CardId
+    | Activated of cardId: CardId * zone: FieldZone * player: PlayerId
     | Resolved of cardId: CardId
-    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
-    | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
     | LifePointsGained of player: PlayerId * amount: int
     | Destroyed of cardId: CardId
     | ReturnedToHand of cardId: CardId

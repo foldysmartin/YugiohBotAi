@@ -18,7 +18,7 @@ module internal TrapDraftNormalImpl =
                     triggerEffect =
                         fun state event ->
                             match event with
-                            | Activated cardId when cardId = card.Data.id ->
+                            | Activated (cardId, _, _) when cardId = card.Data.id ->
                                 ActionResolution.Resolvable (fun resolveState ->
                                     match TrapCards.controllerOf resolveState card.Data.id with
                                     | None -> [ Destroyed card.Data.id ]

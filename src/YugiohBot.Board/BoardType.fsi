@@ -157,18 +157,33 @@ type VisibilityScope =
 /// <remarks>
 /// Events are accumulated into <see cref="T:YugiohBot.Board.Events"/> lists and folded by
 /// <see cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>.
-/// Case shapes remain emitter-compatible with the prior duel <c>GameEvent</c> surface until later migration prompts unify set/activate payloads.
+/// Placement events carry an explicit <see cref="T:YugiohBot.Board.FieldZone"/> and controller
+/// <see cref="T:YugiohBot.Board.PlayerId"/>.
 /// </remarks>
 type Event =
     | Tributed of cardId: CardId
-    | Summoned of cardId: CardId * zoneIndex: int
+    /// <summary>Monster normal summoned from hand into a monster zone (face-up attack).</summary>
+    /// <param name="cardId">The card instance leaving the hand.</param>
+    /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
+    /// <param name="player">Controller receiving the summon.</param>
+    /// <remarks>Consumes the normal summon for the turn. Non-monster zones are a no-op.</remarks>
+    | Summoned of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>Monster special summoned from hand into a monster zone in the chosen face-up position.</summary>
     /// <param name="cardId">The card instance leaving the hand.</param>
-    /// <param name="zoneIndex">Zero-based destination monster zone.</param>
+    /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
+    /// <param name="player">Controller receiving the summon.</param>
     /// <param name="position">Face-up attack or face-up defense.</param>
-    /// <remarks>Does not consume the normal summon for the turn.</remarks>
-    | SpecialSummoned of cardId: CardId * zoneIndex: int * position: Position
-    | Set of cardId: CardId * zoneIndex: int
+    /// <remarks>Does not consume the normal summon for the turn. Non-monster zones are a no-op.</remarks>
+    | SpecialSummoned of cardId: CardId * zone: FieldZone * player: PlayerId * position: Position
+    /// <summary>Card set face-down from hand into the named field zone.</summary>
+    /// <param name="cardId">The card instance leaving the hand.</param>
+    /// <param name="zone">Destination monster, spell/trap, or field-spell zone.</param>
+    /// <param name="player">Controller placing the card.</param>
+    /// <remarks>
+    /// Monster zones use face-down defense and consume the normal summon.
+    /// Spell/trap and field-spell zones use face-down spell/trap position.
+    /// </remarks>
+    | Set of cardId: CardId * zone: FieldZone * player: PlayerId
     | FlipSummoned of cardId: CardId
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
@@ -205,7 +220,16 @@ type Event =
     /// </summary>
     /// <param name="cardId">Card whose visibility entries are cleared. Absent entries are a no-op.</param>
     | Unrevealed of cardId: CardId
-    | Activated of cardId: CardId
+    /// <summary>
+    /// Spell or trap activated: place face-up from hand into <paramref name="zone"/> when needed,
+    /// or flip an already-set card face-up, then append <paramref name="cardId"/> to
+    /// <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/>.
+    /// </summary>
+    /// <param name="cardId">Activating card id.</param>
+    /// <param name="zone">Spell/trap or field-spell destination (or current location).</param>
+    /// <param name="player">Controller of the activation.</param>
+    /// <remarks>Monster zones are a no-op. Missing card is a no-op.</remarks>
+    | Activated of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>
     /// Chain link finished resolving; remove the matching <paramref name="cardId"/> from
     /// <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/> (LIFO among duplicates).
@@ -213,15 +237,6 @@ type Event =
     /// <param name="cardId">Activating card id of the resolved link.</param>
     /// <remarks>Missing link is a no-op. Duel open-chain bodies stay aligned by emitting this when a link completes.</remarks>
     | Resolved of cardId: CardId
-    /// <summary>Spell or trap placed from hand into a spell/trap zone.</summary>
-    /// <param name="cardId">The card instance placed on the field.</param>
-    /// <param name="spellTrapZoneIndex">Zero-based index of the spell/trap zone.</param>
-    /// <param name="position">Face-down when set; face-up when activated from hand.</param>
-    | SpellTrapSet of cardId: CardId * spellTrapZoneIndex: int * position: SpellTrapPosition
-    /// <summary>Field spell placed from hand into the field zone.</summary>
-    /// <param name="cardId">The card instance placed on the field.</param>
-    /// <param name="position">Face-down when set; face-up when activated from hand.</param>
-    | FieldSpellSet of cardId: CardId * position: SpellTrapPosition
     | LifePointsGained of player: PlayerId * amount: int
     /// <summary>Card was destroyed and sent to the graveyard from the field.</summary>
     | Destroyed of cardId: CardId
