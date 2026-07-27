@@ -27,7 +27,7 @@ Scenario: Normal Spell with no responses resolves immediately
     And no pending resolution is open
     And available actions do not include Pass
 
-Scenario: Opponent Pass with empty activator window resolves Normal Spell
+Scenario: Opponent Pass resolves Normal Spell then M4 opens for remaining trap
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -39,8 +39,14 @@ Scenario: Opponent Pass with empty activator window resolves Normal Spell
     And player 1 graveyard top is "BlueMedicine"
     And card "Just Desserts" is face-down in player 2 spell trap zone 0
     And the chain is empty
-    And the active player is player 1
+    And a fast-action window is open
+    And the active player is player 2
+    And available actions include Activate for "Just Desserts"
+    And available actions include Pass
+    When the active player passes
+    Then the active player is player 1
     And no pending resolution is open
+    And available actions do not include Pass
 
 Scenario: Pass when no window is not available
     Given player 1 has a deck of 10 cards

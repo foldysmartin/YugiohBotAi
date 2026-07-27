@@ -34,13 +34,14 @@ module internal ChainController =
             PendingResolution = None
             AnsweringPlayer = state.PlayerTurn }
 
-    let private currentContinuations (state: GameState) : (GameState -> GameState) * (GameState -> GameState) =
-        match state.PendingResolution with
-        | Some (FastActionWindow (_, _, afterChain, onPassClose)) -> afterChain, onPassClose
-        | _ -> idle, idle
-
     let private discardWindowContinuation (state: GameState) : GameState =
         idle state
+
+    let private isMainPhase (state: GameState) =
+        match state.Phase with
+        | MainPhase1
+        | MainPhase2 -> true
+        | _ -> false
 
     let private isTrap (data: CardData) =
         match data.info with
@@ -160,14 +161,12 @@ module internal ChainController =
 
     /// <summary>
     /// After a new chain link: opponent-of-activator window, then activator, then LIFO resolve.
-    /// Continuations come from the surrounding window when present; otherwise idle.
     /// </summary>
-    let afterChainLinkDeclared
+    let afterChainLinkDeclaredWith
         (foldEvents: GameState -> Events -> GameState)
+        (afterChain: GameState -> GameState)
         (state: GameState)
         : GameState =
-        let afterChain, _ = currentContinuations state
-
         match List.tryLast state.Chain.Links with
         | None -> afterChain (idle state)
         | Some (cardId, _) ->
@@ -186,6 +185,7 @@ module internal ChainController =
 
     /// <summary>
     /// Opportunity pair: turn-player window, then non-turn-player window, then <paramref name="onPassClose"/>.
+    /// Activate uses <paramref name="afterChain"/> (typically the Main Phase M2 checkpoint).
     /// </summary>
     let openOpportunityWindow
         (state: GameState)
@@ -196,6 +196,47 @@ module internal ChainController =
             openWindow s OpponentFast afterChain onPassClose
 
         openWindow state TurnPlayerFast afterChain openOpponentWindow
+
+    /// <summary>
+    /// Main Phase machine M2→M3→M4→M1 (also used when leave-phase Activate cancels the commit).
+    /// M2: if an open chain remains, continue chain build/resolve with afterChain = M2; else open M3/M4.
+    /// M3/M4: TP then NTP fast windows (auto-skip empties). Pass on M4 → idle M1.
+    /// </summary>
+    let rec enterM2
+        (foldEvents: GameState -> Events -> GameState)
+        (state: GameState)
+        : GameState =
+        if state.GameOver.IsSome then
+            idle state
+        else
+            match state.PendingResolution with
+            | Some (CardInput _)
+            | Some (FastActionWindow _) -> state
+            | None ->
+                if not state.Chain.IsEmpty then
+                    afterChainLinkDeclaredWith foldEvents (enterM2 foldEvents) state
+                else
+                    openOpportunityWindow state (enterM2 foldEvents) idle
+
+    /// <summary>
+    /// After a new chain link. Uses the surrounding window's afterChain when present;
+    /// otherwise Main Phase resumes at M2, and other phases idle.
+    /// </summary>
+    let afterChainLinkDeclared
+        (foldEvents: GameState -> Events -> GameState)
+        (state: GameState)
+        : GameState =
+        let afterChain =
+            match state.PendingResolution with
+            | Some (FastActionWindow (_, _, afterChain, _)) -> afterChain
+            | Some (CardInput _)
+            | None ->
+                if isMainPhase state then
+                    enterM2 foldEvents
+                else
+                    idle
+
+        afterChainLinkDeclaredWith foldEvents afterChain state
 
     /// <summary>One Pass yields: run this window's <c>onPassClose</c> (next window, resolve, or commit).</summary>
     let handlePass (_foldEvents: GameState -> Events -> GameState) (state: GameState) : GameState =

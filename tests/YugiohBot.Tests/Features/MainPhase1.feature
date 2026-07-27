@@ -100,6 +100,18 @@ Scenario: Normal summon places monster face-up attack in empty zone
     And the active player has 5 cards in hand
     And the active player has used normal summon this turn
 
+Scenario: Normal summon with no fast effects returns to idle Main Phase without Pass
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Dragon" in hand
+    And the active player normal summons "Dragon" to zone 0 allowing for fastActions
+    Then no pending resolution is open
+    And available actions do not include Pass
+    And available actions include EnterEndPhase
+    And the active player is player 1
+    And zone 0 has a face-up attack monster "Dragon"
+
 Scenario: Set monster places monster face-down defense in empty zone
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards

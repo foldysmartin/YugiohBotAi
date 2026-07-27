@@ -46,7 +46,7 @@ Scenario: During Battle Phase trap Activate is not available
     Then Activate is not available for "Just Desserts"
 
 # In-battle Activate stays blocked; only the exit-Battle opportunity window (below) opens trap timing.
-Scenario: Exit-Battle window allows eligible trap Activate then phase changes without re-open
+Scenario: Exit-Battle Activate cancels phase change and returns to Battle idle
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -59,6 +59,8 @@ Scenario: Exit-Battle window allows eligible trap Activate then phase changes wi
     And available actions include Activate for "Just Desserts"
     When the active player activates "Just Desserts" from set zone allowing for fastActions
     Then player 2 graveyard top is "Just Desserts"
-    And the phase is Main Phase 2
+    And the phase is Battle Phase
     And no pending resolution is open
     And the chain is empty
+    And available actions include EnterMainPhase2
+    And available actions do not include Pass

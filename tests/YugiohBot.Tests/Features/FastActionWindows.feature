@@ -31,6 +31,24 @@ Scenario: EnterBattlePhase with opponent trap opens NTP window then one Pass com
     And no pending resolution is open
     And the chain is empty
 
+Scenario: EnterBattlePhase Activate cancels phase change and returns to Main Phase idle
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And player 1 spell trap zone 0 has face-down trap "Just Desserts" set on turn 1
+    And the active player enters Battle Phase allowing for fastActions
+    Then a fast-action window is open
+    And the phase is Main Phase 1
+    When the active player activates "Just Desserts" from set zone allowing for fastActions
+    Then player 1 graveyard top is "Just Desserts"
+    And the phase is Main Phase 1
+    And the active player is player 2
+    And no pending resolution is open
+    And the chain is empty
+    And available actions include EnterBattlePhase
+    And available actions do not include Pass
+
 Scenario: Ending turn with no fast effects advances immediately
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
