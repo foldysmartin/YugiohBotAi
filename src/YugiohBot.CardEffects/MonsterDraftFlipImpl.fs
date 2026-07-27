@@ -5,7 +5,7 @@ module internal MonsterDraftFlipImpl =
     open YugiohBot.Board
 
     open YugiohBot.Duel
-    let private resolutionFromResult (result: Result<ActionResolution, GameError>) : ActionResolution option =
+    let private resolutionFromResult (result: Result<ActionResolution, DuelError>) : ActionResolution option =
         match result with
         | Ok resolution -> Some resolution
         // (* ! *) Catalog flip/look resolvers return Ok for legal board states; Error is treated as
@@ -13,7 +13,7 @@ module internal MonsterDraftFlipImpl =
         | Error _ -> Some (ActionResolution.Resolvable (fun _ -> []))
 
     let onFlipLayer
-        (resolveFlip: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
+        (resolveFlip: CardId -> Board.BoardState -> Result<ActionResolution, DuelError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->

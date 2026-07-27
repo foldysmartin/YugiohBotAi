@@ -67,8 +67,8 @@ module DemoCommon =
             legal
             |> List.tryPick (function
                 | Pass -> Some Pass
-                | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
-                | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
+                | EnterEndPhase -> Some (EnterEndPhase)
+                | EnterMainPhase2 -> Some (EnterMainPhase2)
                 | _ -> None)
             |> Option.defaultValue legal.[0]
 
@@ -83,8 +83,8 @@ module DemoCommon =
                 legal
                 |> List.tryPick (function
                     | Pass -> Some Pass
-                    | ChangePhase EndPhase -> Some (ChangePhase EndPhase)
-                    | ChangePhase MainPhase2 -> Some (ChangePhase MainPhase2)
+                    | EnterEndPhase -> Some (EnterEndPhase)
+                    | EnterMainPhase2 -> Some (EnterMainPhase2)
                     | _ -> None))
             |> Option.defaultValue legal.[0]
 

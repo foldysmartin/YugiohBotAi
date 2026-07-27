@@ -94,7 +94,7 @@ module internal ChainController =
         | CardInfo.Trap _ -> true
         | _ -> false
 
-    let private tryTrapActivate (state: GameState) (data: CardData) : GameAction option =
+    let private tryTrapActivate (state: GameState) (data: CardData) : Action option =
         if not (isTrap data) then
             None
         else
@@ -105,7 +105,7 @@ module internal ChainController =
     /// <summary>
     /// Fast-window activates only. Spells/equips activate from main-phase aggregation; traps only here.
     /// </summary>
-    let private activateActionsFor (state: GameState) (player: PlayerId) : GameAction list =
+    let private activateActionsFor (state: GameState) (player: PlayerId) : Action list =
         let zones = state.Zones.[player]
 
         let fromHand =
@@ -128,7 +128,7 @@ module internal ChainController =
 
         fromHand @ fromSpellTrap @ fromField
 
-    let private windowChoices (state: GameState) (answering: PlayerId) : GameAction list =
+    let private windowChoices (state: GameState) (answering: PlayerId) : Action list =
         Pass :: activateActionsFor state answering
 
     let private withFastActionWindow

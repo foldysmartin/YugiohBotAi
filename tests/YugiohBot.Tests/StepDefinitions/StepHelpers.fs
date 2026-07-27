@@ -348,18 +348,18 @@ let cardIdForMonsterZoneAction (state: DuelState) (zoneIndex: int) : CardId =
     | Some cardId -> cardId
     | None -> System.Guid.NewGuid()
 
-let flipSummonForZone (state: DuelState) (zoneIndex: int) : GameAction =
+let flipSummonForZone (state: DuelState) (zoneIndex: int) : Action =
     FlipSummon (cardIdForMonsterZoneAction state zoneIndex)
 
-let changePositionForZone (state: DuelState) (zoneIndex: int) : GameAction =
+let changePositionForZone (state: DuelState) (zoneIndex: int) : Action =
     ChangePosition (cardIdForMonsterZoneAction state zoneIndex)
 
-let attackFromZone (state: DuelState) (zoneIndex: int) (target: AttackTarget) : GameAction =
+let attackFromZone (state: DuelState) (zoneIndex: int) (target: AttackTarget) : Action =
     Attack (cardIdForMonsterZoneAction state zoneIndex, target)
 
-let endTurn = ChangePhase EndPhase
-let enterBattlePhase = ChangePhase (BattlePhase BattleStep.Battle)
-let enterMainPhase2 = ChangePhase MainPhase2
+let endTurn = EnterEndPhase
+let enterBattlePhase = EnterBattlePhase
+let enterMainPhase2 = EnterMainPhase2
 
 let setDamagePhase
     (state: DuelState)
@@ -490,7 +490,7 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
     let rec buildPlaceDeckContinueWith
         (remainingLooked: CardData list)
         (placedSoFar: CardId list)
-        : GameAction -> Result<ActionResolution, GameError> =
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectTarget (Target.Card selectedId) ->
@@ -724,7 +724,7 @@ let hasNormalSummonStarter (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (NormalSummon cardId)
 
 let hasSetMonsterStarter (state: DuelState) (cardId: CardId) =
-    Duel.actions state |> List.contains (GameAction.Set cardId)
+    Duel.actions state |> List.contains (Action.Set cardId)
 
 let hasTributeChoice (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (SelectTarget (Target.Card cardId))
@@ -922,7 +922,7 @@ let monsterMatchedByFilter (state: DuelState) (monsterName: string) (filter: Fil
 let hasNoSummonOrSetStartersForCard (state: DuelState) (card: Card) =
     Duel.actions state
     |> List.forall (function
-        | NormalSummon id | GameAction.Set id -> id <> card.Data.id
+        | NormalSummon id | Action.Set id -> id <> card.Data.id
         | _ -> true)
 
 let hasFlipMonsterAction (state: DuelState) (zoneIndex: int) =
@@ -952,7 +952,7 @@ let hasAttackTargetingOpponentMonster (state: DuelState) (defenderName: string) 
 let hasSummonOrSetActions (state: DuelState) =
     Duel.actions state
     |> List.exists (function
-        | NormalSummon _ | GameAction.Set _ -> true
+        | NormalSummon _ | Action.Set _ -> true
         | _ -> false)
 
 let addSpellToHand (state: DuelState) (player: PlayerId) (card: Card) : DuelState =
@@ -1282,7 +1282,7 @@ let occupySpellTrapZones (state: DuelState) (player: PlayerId) (zoneIndices: int
         placeSpellTrapInZone current player zoneIndex $"Occupied{zoneIndex}" FaceDown) state
 
 let hasSetSpellTrapAction (state: DuelState) (cardId: CardId) =
-    Duel.actions state |> List.contains (GameAction.Set cardId)
+    Duel.actions state |> List.contains (Action.Set cardId)
 
 let hasActivateAction (state: DuelState) (cardId: CardId) =
     Duel.actions state |> List.contains (Activate cardId)
@@ -1400,7 +1400,7 @@ let countSetMonsterActions (state: DuelState) =
 
     Duel.actions state
     |> List.filter (function
-        | GameAction.Set cardId ->
+        | Action.Set cardId ->
             hand
             |> List.tryFind (fun card -> card.id = cardId)
             |> Option.exists (fun card ->

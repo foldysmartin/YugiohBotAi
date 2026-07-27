@@ -88,19 +88,12 @@ module internal ActionLabels =
         | Target.MonsterZone zoneIndex -> $"monster zone {zoneIndex}"
         | Target.SpellTrapZone zoneIndex -> $"spell/trap zone {zoneIndex}"
 
-    let private formatChangePhase (phase: Phase) : string =
-        match phase with
-        | BattlePhase BattleStep.Battle -> "Enter Battle Phase"
-        | MainPhase2 -> "Enter Main Phase 2"
-        | EndPhase -> "Enter End Phase"
-        | other -> $"Change to {other}"
-
-    let formatActionWithoutState (action: GameAction) : string =
+    let formatActionWithoutState (action: Action) : string =
         match action with
         | NormalSummon handCardId ->
             $"Normal Summon card {shortCardId handCardId}"
 
-        | GameAction.Set handCardId ->
+        | Action.Set handCardId ->
             $"Set card {shortCardId handCardId}"
 
         | SelectTarget target ->
@@ -110,7 +103,11 @@ module internal ActionLabels =
 
         | ChangePosition cardId -> $"Change position of card {shortCardId cardId}"
 
-        | ChangePhase phase -> formatChangePhase phase
+        | EnterBattlePhase -> "Enter Battle Phase"
+
+        | EnterMainPhase2 -> "Enter Main Phase 2"
+
+        | EnterEndPhase -> "Enter End Phase"
 
         | Attack (attackerCardId, target) ->
             $"Attack with card {shortCardId attackerCardId} → {formatAttackTargetWithoutState target}"
@@ -126,13 +123,13 @@ module internal ActionLabels =
         | SelectSummonPosition position ->
             $"Select summon position {position}"
 
-    let formatAction (humanPlayer: PlayerId) (state: GameState) (action: GameAction) : string =
+    let formatAction (humanPlayer: PlayerId) (state: GameState) (action: Action) : string =
         match action with
         | NormalSummon handCardId ->
             let name = cardName state handCardId
             $"Normal Summon \"{name}\""
 
-        | GameAction.Set handCardId ->
+        | Action.Set handCardId ->
             let name = cardName state handCardId
             $"Set \"{name}\""
 
@@ -173,7 +170,11 @@ module internal ActionLabels =
             let name = cardName state cardId
             $"Change position of \"{name}\""
 
-        | ChangePhase phase -> formatChangePhase phase
+        | EnterBattlePhase -> "Enter Battle Phase"
+
+        | EnterMainPhase2 -> "Enter Main Phase 2"
+
+        | EnterEndPhase -> "Enter End Phase"
 
         | Attack (attackerCardId, target) ->
             let name = cardName state attackerCardId

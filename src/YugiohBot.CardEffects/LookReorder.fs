@@ -14,7 +14,7 @@ module internal LookReorder =
     let rec private buildPlaceDeckContinueWith
         (remainingLooked: CardData list)
         (placedSoFar: CardId list)
-        : GameAction -> Result<ActionResolution, GameError> =
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectTarget (Target.Card cardId) ->
@@ -43,7 +43,7 @@ module internal LookReorder =
                         )
             | other -> Error (ActionNotAvailable other)
 
-    let awaitReorderFromVisibility (state: Board.BoardState) : Result<ActionResolution, GameError> =
+    let awaitReorderFromVisibility (state: Board.BoardState) : Result<ActionResolution, DuelError> =
         let looked =
             state.AdditionalVisibility
             |> List.choose (fun entry ->
@@ -61,7 +61,7 @@ module internal LookReorder =
                 )
             )
 
-    let resolve (lookCount: int) (sourceCardId: CardId) (_state: Board.BoardState) : Result<ActionResolution, GameError> =
+    let resolve (lookCount: int) (sourceCardId: CardId) (_state: Board.BoardState) : Result<ActionResolution, DuelError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
                 match controllerOf resolveState sourceCardId with

@@ -16,7 +16,7 @@ module internal TargetSelectionEffects =
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
         (_state: Board.BoardState)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
                 selectFilter resolveState sourceCardId
@@ -28,7 +28,7 @@ module internal TargetSelectionEffects =
         (sourceCardId: CardId)
         (resolveTarget: CardId -> ActionResolution)
         (state: Board.BoardState)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         match legalTargetIds selectFilter sourceCardId state with
         | [] -> Ok (ActionResolution.Resolvable (fun _ -> []))
         | targetIds ->
@@ -98,7 +98,7 @@ module internal TargetSelectionEffects =
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
         (state: Board.BoardState)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         selectOneMatching
             selectFilter
             sourceCardId
@@ -131,7 +131,7 @@ module internal TargetSelectionEffects =
         (selectFilter: FieldTargetFilter)
         (sourceCardId: CardId)
         (state: Board.BoardState)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         selectOneMatching
             selectFilter
             sourceCardId
@@ -147,7 +147,7 @@ module internal TargetSelectionEffects =
         (count: int)
         (sourceCardId: CardId)
         (_state: Board.BoardState)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         Ok (
             ActionResolution.Resolvable (fun resolveState ->
                 match BoardQueries.findCardLocation resolveState sourceCardId with

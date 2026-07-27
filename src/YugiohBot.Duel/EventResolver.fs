@@ -9,8 +9,8 @@ open YugiohBot.Board
 module internal EventResolver =
 
     type ApplyHooks = {
-        ApplyEvent: GameState -> GameEvent -> GameState
-        IsControlEvent: GameEvent -> bool
+        ApplyEvent: GameState -> Event -> GameState
+        IsControlEvent: Event -> bool
         CheckLifePointGameOver: GameState -> GameState
     }
 
@@ -75,7 +75,7 @@ module internal EventResolver =
         collectTriggerCards state
         |> List.filter (fun card -> shouldInvokeContinuousEffect state card)
 
-    let private shouldSkipTriggerForCard (state: GameState) (event: GameEvent) (card: Card) =
+    let private shouldSkipTriggerForCard (state: GameState) (event: Event) (card: Card) =
         match event with
         | Flipped subjectId when isBattleBeforeDamage state && card.Data.id = subjectId -> true
         | _ -> false
@@ -86,11 +86,11 @@ module internal EventResolver =
             { state with AnsweringPlayer = owner }
         | _ -> state
 
-    let private invokeTrigger (card: Card) (state: GameState) (event: GameEvent) : ActionResolution =
+    let private invokeTrigger (card: Card) (state: GameState) (event: Event) : ActionResolution =
         card.Effects.triggerEffect (boardOf state) event
 
     let private withResolver (hooks: ApplyHooks) =
-        let rec resolveEvent (state: GameState) (event: GameEvent) : GameState =
+        let rec resolveEvent (state: GameState) (event: Event) : GameState =
             if hooks.IsControlEvent event then
                 hooks.ApplyEvent state event
             else
@@ -106,8 +106,8 @@ module internal EventResolver =
         and pauseOnAwaitingInput
             (sourceCardId: CardId)
             (state: GameState)
-            (choices: GameAction list)
-            (continueWith: GameAction -> Result<ActionResolution, GameError>)
+            (choices: Action list)
+            (continueWith: Action -> Result<ActionResolution, DuelError>)
             (declareAsChainLink: bool)
             : GameState =
             let stateWithOwner = withEffectOwnerAnsweringPlayer state sourceCardId
@@ -145,19 +145,19 @@ module internal EventResolver =
                         )
                     ) }
 
-        and isActivatedSubject (event: GameEvent) (cardId: CardId) =
+        and isActivatedSubject (event: Event) (cardId: CardId) =
             match event with
             | Activated (activatedId, _, _) when activatedId = cardId -> true
             | _ -> false
 
-        and isFlipSummonedSubject (event: GameEvent) (cardId: CardId) =
+        and isFlipSummonedSubject (event: Event) (cardId: CardId) =
             match event with
             | FlipSummoned flipSummonedId when flipSummonedId = cardId -> true
             | _ -> false
 
         and processTriggerResolution
             (sourceCardId: CardId)
-            (event: GameEvent)
+            (event: Event)
             (state: GameState)
             (resolution: ActionResolution)
             : TriggerPassResult option =
@@ -196,7 +196,7 @@ module internal EventResolver =
                     )
                 )
 
-        and runTriggerEffectsForCards (state: GameState) (event: GameEvent) (cards: Card list) : TriggerPassResult =
+        and runTriggerEffectsForCards (state: GameState) (event: Event) (cards: Card list) : TriggerPassResult =
             let rec loop remaining currentState =
                 match remaining with
                 | [] -> TriggerComplete currentState
@@ -222,7 +222,7 @@ module internal EventResolver =
                     ChainController.afterChainLinkDeclared state
                 | Some (CardInput _) -> state
 
-        and runTriggerEffects (state: GameState) (event: GameEvent) : TriggerPassResult =
+        and runTriggerEffects (state: GameState) (event: Event) : TriggerPassResult =
             match runTriggerEffectsForCards state event (collectTriggerCards state) with
             | TriggerPaused paused -> TriggerPaused paused
             | TriggerComplete completed ->
@@ -262,7 +262,7 @@ module internal EventResolver =
         resolveEvent, foldEvents, replayDeferredBattleFlip
 
     type Resolver = {
-        ResolveEvent: GameState -> GameEvent -> GameState
+        ResolveEvent: GameState -> Event -> GameState
         FoldEvents: GameState -> Events -> GameState
         ReplayDeferredBattleFlip: GameState -> CardId -> GameState * bool
     }

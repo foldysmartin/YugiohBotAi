@@ -17,7 +17,7 @@ module internal PositionEligibility =
         monster.SummonedOnTurn <> state.TurnNumber
         && monster.PositionChangedOnTurn <> Some state.TurnNumber
 
-    let validateFlipSummon (state: GameState) (cardId: CardId) : Result<ActionResolution, GameError> =
+    let validateFlipSummon (state: GameState) (cardId: CardId) : Result<ActionResolution, DuelError> =
         match fieldMonsterForCard state cardId with
         | None -> Error (CardNotOnField cardId)
         | Some monster ->
@@ -30,7 +30,7 @@ module internal PositionEligibility =
                 | FaceDownDefense -> Ok (ActionResolution.Resolvable (fun _ -> [ FlipSummoned cardId ]))
                 | _ -> Error (InvalidPositionForFlip cardId)
 
-    let validateChangePosition (state: GameState) (cardId: CardId) : Result<ActionResolution, GameError> =
+    let validateChangePosition (state: GameState) (cardId: CardId) : Result<ActionResolution, DuelError> =
         match fieldMonsterForCard state cardId with
         | None -> Error (CardNotOnField cardId)
         | Some monster ->

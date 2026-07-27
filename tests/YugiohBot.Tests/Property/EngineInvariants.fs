@@ -45,7 +45,7 @@ module private Helpers =
     let cardCounts (state: DuelState) : Map<PlayerId, int> =
         state.Board.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
 
-    let pickFirstListedAction (state: DuelState) : GameAction option =
+    let pickFirstListedAction (state: DuelState) : Action option =
         let listed = Duel.actions state
 
         if List.isEmpty listed then
@@ -53,7 +53,7 @@ module private Helpers =
         else
             Some listed.[0]
 
-    let applyListedAction (state: DuelState) (action: GameAction) : DuelState =
+    let applyListedAction (state: DuelState) (action: Action) : DuelState =
         match Duel.apply state action with
         | Ok next -> next
         | Error error -> failwith $"Listed action {action} failed: {error}"
@@ -237,7 +237,7 @@ let ``Destroyed removes exactly one field occupant`` (seed: int) =
     let beforeCount = Helpers.zoneCardCount zones
     let newCardId = state.Board.Zones.[player].Hand |> List.head |> fun card -> card.id
 
-    let afterState = Helpers.applyListedAction state (GameAction.Set newCardId)
+    let afterState = Helpers.applyListedAction state (Action.Set newCardId)
 
     let afterZones = afterState.Board.Zones.[player]
     let afterCount = Helpers.zoneCardCount afterZones

@@ -36,7 +36,7 @@ type [<NoEquality; NoComparison>] CardEffects = {
     /// <summary>Whether this card may be special summoned in the current board state.</summary>
     /// <returns><c>true</c> when a special summon is legal; otherwise <c>false</c>.</returns>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
-    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
+    /// <seealso cref="M:YugiohBot.Duel.Action.SpecialSummon"/>
     canSpecialSummon: Board.BoardState -> bool
 
     /// <summary>
@@ -46,7 +46,7 @@ type [<NoEquality; NoComparison>] CardEffects = {
     /// <returns>Eligible tribute monsters for the current board state.</returns>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
     /// <seealso cref="T:YugiohBot.Board.Board.FieldMonster"/>
-    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
+    /// <seealso cref="M:YugiohBot.Duel.Action.SpecialSummon"/>
     specialSummonTributes: Board.BoardState -> Board.FieldMonster list
 
     /// <summary>
@@ -93,24 +93,24 @@ and [<NoEquality; NoComparison>] ActionResolution =
     /// <see cref="F:YugiohBot.Duel.ActionResolution.Resolvable"/> first.
     /// </summary>
     | AwaitingInput of
-        choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        choices: Action list *
+        continueWith: (Action -> Result<ActionResolution, DuelError>)
 
-/// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.GameAction"/> choice.</summary>
+/// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.Action"/> choice.</summary>
 and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
     | CardInput of
         sourceCardId: CardId *
-        choices: GameAction list *
-        continueWith: (GameAction -> Result<GameState, GameError>)
+        choices: Action list *
+        continueWith: (Action -> Result<GameState, DuelError>)
     /// <summary>
-    /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.GameAction.Activate"/> choices for
-    /// the answering player plus <see cref="F:YugiohBot.Duel.GameAction.Pass"/>.
+    /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.Action.Activate"/> choices for
+    /// the answering player plus <see cref="F:YugiohBot.Duel.Action.Pass"/>.
     /// <paramref name="passStreak"/> counts consecutive Passes; <paramref name="onClose"/> runs once when the window
     /// closes (e.g. deferred phase change) and is not re-opened.
     /// </summary>
     | FastActionWindow of
-        choices: GameAction list *
+        choices: Action list *
         passStreak: int *
         onClose: (GameState -> GameState) option
 

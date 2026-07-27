@@ -8,7 +8,7 @@ module internal MonsterDraftTriggerImpl =
     type TriggerWhen =
         | TurnEnd
 
-    let private resolutionFromResult (result: Result<ActionResolution, GameError>) : ActionResolution option =
+    let private resolutionFromResult (result: Result<ActionResolution, DuelError>) : ActionResolution option =
         match result with
         | Ok resolution -> Some resolution
         // (* ! *) Catalog trigger resolvers return Ok for legal board states; Error is a no-op fallthrough.
@@ -16,7 +16,7 @@ module internal MonsterDraftTriggerImpl =
 
     let onTriggerLayer
         (when_: TriggerWhen)
-        (resolveTrigger: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
+        (resolveTrigger: CardId -> Board.BoardState -> Result<ActionResolution, DuelError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->

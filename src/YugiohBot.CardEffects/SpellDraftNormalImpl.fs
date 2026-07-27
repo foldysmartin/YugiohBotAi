@@ -18,7 +18,7 @@ module internal SpellDraftNormalImpl =
             | _ -> None) card
 
     let lifeGainSelectedPlayerLayer (amount: int) (card: Card) : Card =
-        let continueWith (action: GameAction) =
+        let continueWith (action: Action) =
             match action with
             | SelectTarget (Target.Player player) ->
                 Ok (

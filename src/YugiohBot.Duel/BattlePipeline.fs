@@ -21,7 +21,7 @@ module internal BattlePipeline =
     let private withDamagePhase hooks state attackerId target timing =
         hooks.FoldEvents state [ PhaseChanged (BattlePhase (Damage (attackContext attackerId target, timing))) ]
 
-    let findDefender (state: GameState) (defenderCardId: CardId) : Result<Board.FieldMonster, GameError> =
+    let findDefender (state: GameState) (defenderCardId: CardId) : Result<Board.FieldMonster, DuelError> =
         let playerTurn = state.PlayerTurn
         let defenderPlayer = opponentOf playerTurn
 

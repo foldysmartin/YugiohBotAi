@@ -28,8 +28,8 @@ module internal MonsterDraftHandEquipImpl =
         (activationState: Board.BoardState)
         (card: Card)
         (filter: Filter)
-        (action: GameAction)
-        : Result<ActionResolution, GameError> =
+        (action: Action)
+        : Result<ActionResolution, DuelError> =
         match action with
         | SelectTarget (Target.Card monsterCardId) when isValidEquipTarget filter activationState monsterCardId ->
             Ok (ActionResolution.Resolvable (fun _ -> [ Equipped (card.Data.id, monsterCardId) ]))

@@ -15,14 +15,14 @@ module internal MonsterDraftPositionChangeImpl =
         | Some (_, _, fieldMonster) -> fieldMonster.Position = FaceUpDefense
         | None -> false
 
-    let private resolutionFromResult (result: Result<ActionResolution, GameError>) : ActionResolution option =
+    let private resolutionFromResult (result: Result<ActionResolution, DuelError>) : ActionResolution option =
         match result with
         | Ok resolution -> Some resolution
         // (* ! *) Position-change resolvers return Ok on catalog cards; Error is a no-op fallthrough.
         | Error _ -> Some (ActionResolution.Resolvable (fun _ -> []))
 
     let onChangeToAttackLayer
-        (resolveChangeToAttack: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
+        (resolveChangeToAttack: CardId -> Board.BoardState -> Result<ActionResolution, DuelError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
@@ -34,7 +34,7 @@ module internal MonsterDraftPositionChangeImpl =
             | _ -> None) card
 
     let onChangeToDefenseLayer
-        (resolveChangeToDefense: CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
+        (resolveChangeToDefense: CardId -> Board.BoardState -> Result<ActionResolution, DuelError>)
         (card: Card)
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->

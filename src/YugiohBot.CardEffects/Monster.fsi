@@ -58,11 +58,11 @@ module Monster =
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.lookReorder(System.Int32,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.drawForController(System.Int32,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withFlip:
-        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, DuelError>) -> T -> T
 
     /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
     /// <remarks><c>TurnEnd</c> maps to the <c>TurnEnded</c> game event (before End Phase turn swap).</remarks>
-    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.Board.BoardState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.GameError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.Board.BoardState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.DuelError}}},YugiohBot.CardEffects.Monster.T)"/>
     type TriggerWhen =
         /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the turn player.</summary>
         | TurnEnd
@@ -87,7 +87,7 @@ module Monster =
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withTrigger:
         TriggerWhen
-            -> (CardId -> Board.BoardState -> Result<ActionResolution, GameError>)
+            -> (CardId -> Board.BoardState -> Result<ActionResolution, DuelError>)
             -> T
             -> T
 
@@ -100,10 +100,10 @@ module Monster =
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the attack-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    /// <seealso cref="T:YugiohBot.Duel.DuelError"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnOneMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withChangeToAttack:
-        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, DuelError>) -> T -> T
 
     /// <summary>Appends a behaviour layer triggered when the monster changes to face-up Defense Position.</summary>
     /// <param name="resolveChangeToDefense">
@@ -114,10 +114,10 @@ module Monster =
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the defense-position layer appended.</returns>
     /// <remarks>Delegates to internal monster builder implementation.</remarks>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
-    /// <seealso cref="T:YugiohBot.Duel.GameError"/>
+    /// <seealso cref="T:YugiohBot.Duel.DuelError"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.destroyOneMatching(Microsoft.FSharp.Core.FSharpOption{YugiohBot.CardEffects.FieldTargetFilter},YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withChangeToDefense:
-        (CardId -> Board.BoardState -> Result<ActionResolution, GameError>) -> T -> T
+        (CardId -> Board.BoardState -> Result<ActionResolution, DuelError>) -> T -> T
 
     /// <summary>
     /// Appends a hand-activation layer that places this monster into a spell/trap zone as an equip
@@ -178,8 +178,8 @@ module Monster =
     /// Does not consume or check the normal summon for the turn.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
-    /// <seealso cref="M:YugiohBot.Duel.GameAction.SpecialSummon"/>
-    /// <seealso cref="M:YugiohBot.Duel.GameAction.SelectSummonPosition"/>
+    /// <seealso cref="M:YugiohBot.Duel.Action.SpecialSummon"/>
+    /// <seealso cref="M:YugiohBot.Duel.Action.SelectSummonPosition"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withCannotNormalSummonOrSet(YugiohBot.CardEffects.Monster.T)"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasEquip(YugiohBot.CardEffects.EquipFilter)"/>
     val withSpecialSummonByTributing: Filter -> T -> T

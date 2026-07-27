@@ -21,16 +21,16 @@ and [<NoEquality; NoComparison>] Card = {
 and [<NoEquality; NoComparison>] ActionResolution =
     | Resolvable of resolve: (Board.BoardState -> Events)
     | AwaitingInput of
-        choices: GameAction list *
-        continueWith: (GameAction -> Result<ActionResolution, GameError>)
+        choices: Action list *
+        continueWith: (Action -> Result<ActionResolution, DuelError>)
 
 and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
-        choices: GameAction list *
-        continueWith: (GameAction -> Result<GameState, GameError>)
+        choices: Action list *
+        continueWith: (Action -> Result<GameState, DuelError>)
     | FastActionWindow of
-        choices: GameAction list *
+        choices: Action list *
         passStreak: int *
         onClose: (GameState -> GameState) option
 

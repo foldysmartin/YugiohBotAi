@@ -91,7 +91,7 @@ module internal Game =
         | PhaseChanged _ | GameOver _ -> true
         | _ -> false
 
-    let internal applyEvent (state: GameState) (event: GameEvent) : GameState =
+    let internal applyEvent (state: GameState) (event: Event) : GameState =
         CardDataProjection.applyBoardEvents state [ event ]
 
     let private eventResolver =
@@ -128,21 +128,21 @@ module internal Game =
         | Some { Position = FaceUp; Card = card } -> foldEvents state [ Destroyed card.id ]
         | _ -> state
 
-    let private resolveSetNormalSpellTrap (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
+    let private resolveSetNormalSpellTrap (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, DuelError> =
         ZoneSelection.resolveEmptyZones
             emptyZoneIndices
             NoEmptySpellTrapZone
             Target.SpellTrapZone
             (fun zoneIndex -> [ Event.Set (cardId, FieldZone.SpellTrapZone zoneIndex, player) ])
 
-    let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, GameError> =
+    let private resolveActivateFromHandIntoSpellTrapZone (cardId: CardId) (player: PlayerId) (emptyZoneIndices: int list) : Result<ActionResolution, DuelError> =
         ZoneSelection.resolveEmptyZones
             emptyZoneIndices
             NoEmptySpellTrapZone
             Target.SpellTrapZone
             (fun zoneIndex -> [ Activated (cardId, FieldZone.SpellTrapZone zoneIndex, player) ])
 
-    let private fieldSpellReplacementDestroyEvents (state: DuelState) : GameEvent list =
+    let private fieldSpellReplacementDestroyEvents (state: DuelState) : Event list =
         let player = DuelStateAccess.playerTurn state
         let opponent = opponentOf player
         let zones = DuelStateAccess.zones state
@@ -157,7 +157,7 @@ module internal Game =
             | _ -> ()
         ]
 
-    let private resolveActivateFieldSpellFromHand (state: DuelState) (cardId: CardId) : Result<ActionResolution, GameError> =
+    let private resolveActivateFieldSpellFromHand (state: DuelState) (cardId: CardId) : Result<ActionResolution, DuelError> =
         let player = DuelStateAccess.playerTurn state
 
         Ok (
@@ -167,7 +167,7 @@ module internal Game =
             ))
         )
 
-    let private activateFromFieldEvents (state: DuelState) (card: Card) (player: PlayerId) (zone: FieldZone) : Result<Events, GameError> =
+    let private activateFromFieldEvents (state: DuelState) (card: Card) (player: PlayerId) (zone: FieldZone) : Result<Events, DuelError> =
         let zones = DuelStateAccess.zones state
 
         if player <> DuelStateAccess.answeringPlayer state then
@@ -198,7 +198,7 @@ module internal Game =
     let private tryEffects (state: DuelState) (data: CardData) : CardEffects option =
         Map.tryFind data.id (DuelStateAccess.effects state)
 
-    let private aggregateMainPhaseActions (state: DuelState) : GameAction list =
+    let private aggregateMainPhaseActions (state: DuelState) : Action list =
         let zones = getPlayerTurnZones state
         let board = boardOf state
 
@@ -210,7 +210,7 @@ module internal Game =
                 | Some effects ->
                     [
                         if effects.canNormalSummon board then NormalSummon data.id
-                        if effects.canSet board then GameAction.Set data.id
+                        if effects.canSet board then Action.Set data.id
                         if effects.canActivate board then Activate data.id
                         if effects.canSpecialSummon board then SpecialSummon data.id
                     ])
@@ -251,7 +251,7 @@ module internal Game =
 
         fromHand @ fromField @ fromSpellTrapField @ fromFieldZone
 
-    let private enumerateAttackTargets (state: DuelState) (card: Card) : GameAction list =
+    let private enumerateAttackTargets (state: DuelState) (card: Card) : Action list =
         let board = boardOf state
 
         if not (card.Effects.canAttack board) then
@@ -278,7 +278,7 @@ module internal Game =
 
             monsterTargets @ directTarget
 
-    let private aggregateBattlePhaseActions (state: DuelState) : GameAction list =
+    let private aggregateBattlePhaseActions (state: DuelState) : Action list =
         let zones = getPlayerTurnZones state
 
         zones.MonsterZones
@@ -309,8 +309,8 @@ module internal Game =
         (sourceCardId: CardId)
         (state: DuelState)
         (afterIdle: AfterIdle)
-        (result: Result<ActionResolution, GameError>)
-        : Result<DuelState, GameError> =
+        (result: Result<ActionResolution, DuelError>)
+        : Result<DuelState, DuelError> =
         result
         |> Result.map (function
             | ActionResolution.AwaitingInput (choices, continueWith) ->
@@ -373,7 +373,7 @@ module internal Game =
         (state: DuelState)
         (attackerCardId: CardId)
         (target: AttackTarget)
-        : Result<DuelState, GameError> =
+        : Result<DuelState, DuelError> =
         let gs = DuelStateAccess.toGameState state
         let board = boardOf state
 
@@ -520,26 +520,26 @@ module internal Game =
     let private canPerformMainPhaseAction (state: DuelState) =
         BoardQueries.isMainPhase state.Board
 
-    let private mainPhaseActions (state: DuelState) : GameAction list =
+    let private mainPhaseActions (state: DuelState) : Action list =
         aggregateMainPhaseActions state
 
-    let private mainPhase1TransitionActions (state: DuelState) : GameAction list =
+    let private mainPhase1TransitionActions (state: DuelState) : Action list =
         if DuelStateAccess.turnNumber state = 1 then
-            [ ChangePhase EndPhase ]
+            [ EnterEndPhase ]
         else
-            [ ChangePhase (BattlePhase BattleStep.Battle); ChangePhase EndPhase ]
+            [ EnterBattlePhase; EnterEndPhase ]
 
     let private battlePhaseTransitionActions =
-        [ ChangePhase MainPhase2; ChangePhase EndPhase ]
+        [ EnterMainPhase2; EnterEndPhase ]
 
-    let private battlePhaseActions (state: DuelState) : GameAction list =
+    let private battlePhaseActions (state: DuelState) : Action list =
         match DuelStateAccess.phase state with
         | BattlePhase BattleStep.Battle ->
             aggregateBattlePhaseActions state
             |> List.append battlePhaseTransitionActions
         | _ -> []
 
-    let actions (state: DuelState) : GameAction list =
+    let actions (state: DuelState) : Action list =
         match DuelStateAccess.gameOver state with
         | Some _ -> []
         | None ->
@@ -553,12 +553,12 @@ module internal Game =
                     |> List.append (mainPhase1TransitionActions state)
                 | MainPhase2 ->
                     mainPhaseActions state
-                    |> List.append [ ChangePhase EndPhase ]
+                    |> List.append [ EnterEndPhase ]
                 | BattlePhase BattleStep.Battle -> battlePhaseActions state
                 | BattlePhase _ -> []
                 | DrawPhase | StandbyPhase | EndPhase -> []
 
-    let private applyActivate (state: DuelState) (cardId: CardId) : Result<DuelState, GameError> =
+    let private applyActivate (state: DuelState) (cardId: CardId) : Result<DuelState, DuelError> =
         let board = boardOf state
         let zonesMap = DuelStateAccess.zones state
 
@@ -601,7 +601,7 @@ module internal Game =
         | Some (BoardQueries.InHand _) -> Error (CardNotOnField cardId)
         | _ -> Error (CardNotOnField cardId)
 
-    let apply (state: DuelState) (action: GameAction) : Result<DuelState, GameError> =
+    let apply (state: DuelState) (action: Action) : Result<DuelState, DuelError> =
         if (DuelStateAccess.gameOver state).IsSome then
             Error GameIsOver
         else
@@ -662,7 +662,7 @@ module internal Game =
                             | Error e -> Error e
                             | Ok resolution ->
                                 handleCardApplyResult handCard.Data.id state OpenOpportunityWindow (Ok resolution)
-                | GameAction.Set handCardId ->
+                | Action.Set handCardId ->
                     if not (canPerformMainPhaseAction state) then
                         Error (ActionNotAvailable action)
                     else
@@ -733,7 +733,7 @@ module internal Game =
                             | Error e -> Error e
                             | Ok resolution ->
                                 handleCardApplyResult fieldMonster.Card.id state OpenOpportunityWindow (Ok resolution)
-                | ChangePhase (BattlePhase BattleStep.Battle) ->
+                | EnterBattlePhase ->
                     match DuelStateAccess.phase state with
                     | MainPhase1 when DuelStateAccess.turnNumber state = 1 -> Error BattlePhaseNotAllowedOnTurnOne
                     | MainPhase1 ->
@@ -742,7 +742,7 @@ module internal Game =
                                 eventResolver.ResolveEvent s (PhaseChanged (BattlePhase BattleStep.Battle))))
                             |> fun gs -> fromGameState state gs)
                     | _ -> Error (ActionNotAvailable action)
-                | ChangePhase MainPhase2 ->
+                | EnterMainPhase2 ->
                     match DuelStateAccess.phase state with
                     | BattlePhase BattleStep.Battle ->
                         Ok (
@@ -752,7 +752,7 @@ module internal Game =
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
-                | ChangePhase EndPhase ->
+                | EnterEndPhase ->
                     let applyEndTurn (s: GameState) =
                         let afterTurnEnded = eventResolver.FoldEvents s [ TurnEnded ]
 
@@ -779,8 +779,6 @@ module internal Game =
                     | BattlePhase (BattleStep.Damage _) | BattlePhase BattleStep.Start | BattlePhase BattleStep.End ->
                         Error (ActionNotAvailable action)
                     | _ -> Error (ActionNotAvailable action)
-                | ChangePhase _ ->
-                    Error (ActionNotAvailable action)
                 | Attack (attackerCardId, target) ->
                     resolveAttack state attackerCardId target
                 | Activate cardId ->

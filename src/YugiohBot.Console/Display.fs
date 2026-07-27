@@ -285,7 +285,7 @@ module internal Display =
 
         lines |> String.concat Environment.NewLine
 
-    let formatAction (humanPlayer: PlayerId) (state: DuelState) (action: GameAction) =
+    let formatAction (humanPlayer: PlayerId) (state: DuelState) (action: Action) =
         ActionLabels.formatAction humanPlayer (DuelStateAccess.toGameState state) action
 
     let formatActionWithoutState action =

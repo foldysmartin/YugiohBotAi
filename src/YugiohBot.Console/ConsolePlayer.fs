@@ -17,7 +17,7 @@ module ConsolePlayer =
         fun state legal ->
             io.WriteLine (Display.formatBoard humanPlayer state)
 
-            let rec prompt () : GameAction =
+            let rec prompt () : Action =
                 io.WriteLine ""
                 io.WriteLine "Choose an action:"
 

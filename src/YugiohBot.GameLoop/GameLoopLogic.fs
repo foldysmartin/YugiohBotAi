@@ -5,7 +5,7 @@ open YugiohBot.Board
 open YugiohBot.Duel
 module internal GameLoopLogic =
 
-    let rec pickLegalAction (player: Player) (state: DuelState) (legal: GameAction list) : GameAction =
+    let rec pickLegalAction (player: Player) (state: DuelState) (legal: Action list) : Action =
         let action = player state legal
 
         if List.contains action legal then

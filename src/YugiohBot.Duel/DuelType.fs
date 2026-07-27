@@ -2,24 +2,24 @@ namespace YugiohBot.Duel
 
 open YugiohBot.Board
 
-type GameAction =
+type Action =
     | NormalSummon of handCardId: CardId
     | Set of handCardId: CardId
     | SelectTarget of target: Target
     | FlipSummon of cardId: CardId
     | ChangePosition of cardId: CardId
-    | ChangePhase of phase: Phase
+    | EnterBattlePhase
+    | EnterMainPhase2
+    | EnterEndPhase
     | Attack of attackerCardId: CardId * target: AttackTarget
     | Activate of cardId: CardId
     | SpecialSummon of handCardId: CardId
     | SelectSummonPosition of position: Position
     | Pass
 
-type GameEvent = Event
-
-type GameError =
+type DuelError =
     | GameIsOver
-    | ActionNotAvailable of GameAction
+    | ActionNotAvailable of Action
     | CardNotInHand of CardId
     | ZoneOccupied of zoneIndex: int
     | ZoneEmpty of zoneIndex: int

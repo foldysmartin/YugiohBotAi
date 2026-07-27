@@ -36,7 +36,7 @@ module internal EquipBaseImpl =
                 | CardInfo.Spell (_, SpellType.Equip) -> hasEmptySpellTrapZone state
                 | _ -> false
 
-        let continueWith (activationState: Board.BoardState) (card: Card) (action: GameAction) : Result<ActionResolution, GameError> =
+        let continueWith (activationState: Board.BoardState) (card: Card) (action: Action) : Result<ActionResolution, DuelError> =
             let isValidTarget (monsterCardId: CardId) =
                 match BoardQueries.findFieldMonsterByCardId activationState monsterCardId with
                 | Some (_, _, fieldMonster) -> FiltersImpl.isFaceUp fieldMonster

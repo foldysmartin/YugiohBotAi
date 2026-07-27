@@ -38,7 +38,7 @@ module Spell =
         /// <param name="draft">Normal spell draft to extend.</param>
         /// <returns>A new draft with the life-gain layer appended.</returns>
         /// <remarks>Delegates to internal spell builder implementation.</remarks>
-        /// <seealso cref="T:YugiohBot.Duel.GameAction"/>
+        /// <seealso cref="T:YugiohBot.Duel.Action"/>
         /// <seealso cref="M:YugiohBot.CardEffects.Spell.Normal.build(YugiohBot.CardEffects.Spell.Normal.T)"/>
         val withLifeGainSelectedPlayer: amount: int -> draft: T -> T
 

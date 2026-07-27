@@ -105,8 +105,8 @@ module internal SummonPipeline =
         (finalEvent: ChainFinalEvent)
         (tributedCardIds: CardId list)
         (zoneIndices: int list)
-        (noEmptyError: GameError)
-        : Result<ActionResolution, GameError> =
+        (noEmptyError: DuelError)
+        : Result<ActionResolution, DuelError> =
         ZoneSelection.awaitEmptyZones
             zoneIndices
             noEmptyError
@@ -119,8 +119,8 @@ module internal SummonPipeline =
         (finalEvent: ChainFinalEvent)
         (requiredTributes: int)
         (tributedSoFar: CardId list)
-        (starter: GameAction)
-        : GameAction -> Result<ActionResolution, GameError> =
+        (starter: Action)
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectTarget (Target.Card cardId) ->
@@ -162,8 +162,8 @@ module internal SummonPipeline =
         (state: GameState)
         (card: Card)
         (finalEvent: ChainFinalEvent)
-        (starter: GameAction)
-        : Result<ActionResolution, GameError> =
+        (starter: Action)
+        : Result<ActionResolution, DuelError> =
         if not (BoardQueries.canNormalSummonOrSet state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)) then
             Error NormalSummonAlreadyUsed
         elif not (isEligibleHandMonster state card) then
@@ -197,11 +197,11 @@ module internal SummonPipeline =
                     )
             | _ -> Error (NotAMonster card.Data.id)
 
-    let declareNormalSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
+    let declareNormalSummon (state: GameState) (card: Card) : Result<ActionResolution, DuelError> =
         startChain state card SummonToZone (NormalSummon card.Data.id)
 
-    let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
-        startChain state card SetToZone (GameAction.Set card.Data.id)
+    let declareNormalSet (state: GameState) (card: Card) : Result<ActionResolution, DuelError> =
+        startChain state card SetToZone (Action.Set card.Data.id)
 
     let private specialSummonPositionChoices =
         [ SelectSummonPosition FaceUpAttack; SelectSummonPosition FaceUpDefense ]
@@ -210,7 +210,7 @@ module internal SummonPipeline =
         (state: GameState)
         (card: Card)
         (tributedCardId: CardId)
-        : GameAction -> Result<ActionResolution, GameError> =
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectSummonPosition position when position = FaceUpAttack || position = FaceUpDefense ->
@@ -232,7 +232,7 @@ module internal SummonPipeline =
         (state: GameState)
         (card: Card)
         (eligibleTributeIds: CardId list)
-        : GameAction -> Result<ActionResolution, GameError> =
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectTarget (Target.Card cardId) when List.contains cardId eligibleTributeIds ->
@@ -245,7 +245,7 @@ module internal SummonPipeline =
             | SelectTarget (Target.Card cardId) -> Error (InvalidSelectTarget (Target.Card cardId))
             | other -> Error (ActionNotAvailable other)
 
-    let declareSpecialSummon (state: GameState) (card: Card) : Result<ActionResolution, GameError> =
+    let declareSpecialSummon (state: GameState) (card: Card) : Result<ActionResolution, DuelError> =
         let board = CardDataProjection.ofGameStateBoardFields state
 
         if not (card.Effects.canSpecialSummon board) then

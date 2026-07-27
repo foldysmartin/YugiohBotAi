@@ -1,6 +1,6 @@
 Feature: Fast Action Windows
 
-Scenario: ChangePhase from Main Phase 1 opens a window with turn player priority
+Scenario: EnterBattlePhase from Main Phase 1 opens a window with turn player priority
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first

@@ -11,7 +11,7 @@ module internal ZoneSelection =
         (zoneIndices: int list)
         (makeTarget: int -> Target)
         (eventsForZone: int -> Events)
-        : GameAction -> Result<ActionResolution, GameError> =
+        : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
             | SelectTarget target ->
@@ -26,10 +26,10 @@ module internal ZoneSelection =
     /// </summary>
     let awaitEmptyZones
         (emptyZoneIndices: int list)
-        (noEmptyError: GameError)
+        (noEmptyError: DuelError)
         (makeTarget: int -> Target)
         (eventsForZone: int -> Events)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         match emptyZoneIndices with
         | [] -> Error noEmptyError
         | zoneIndices ->
@@ -47,10 +47,10 @@ module internal ZoneSelection =
     /// </summary>
     let resolveEmptyZones
         (emptyZoneIndices: int list)
-        (noEmptyError: GameError)
+        (noEmptyError: DuelError)
         (makeTarget: int -> Target)
         (eventsForZone: int -> Events)
-        : Result<ActionResolution, GameError> =
+        : Result<ActionResolution, DuelError> =
         match emptyZoneIndices with
         | [] -> Error noEmptyError
         | [ zoneIndex ] -> Ok (ActionResolution.Resolvable (fun _ -> eventsForZone zoneIndex))

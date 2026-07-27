@@ -21,17 +21,17 @@ type GameLoopSteps() =
         | Some state -> state
         | None -> failwith "No game state in game loop context"
 
-    let stubPlayer (_state: DuelState) (legal: GameAction list) : GameAction =
+    let stubPlayer (_state: DuelState) (legal: Action list) : Action =
         legal.Head
 
     let retryingStubPlayer =
         let attempts = ref 0
 
-        fun (_state: DuelState) (legal: GameAction list) ->
+        fun (_state: DuelState) (legal: Action list) ->
             attempts := !attempts + 1
 
             if !attempts = 1 then
-                ChangePhase (BattlePhase BattleStep.Battle)
+                EnterBattlePhase
             else
                 legal.Head
 
