@@ -56,28 +56,6 @@ module internal Game =
         let zones = DuelStateAccess.zones state
         zones.[opponent].MonsterZones |> List.exists Option.isSome
 
-    let internal checkLifePointGameOver (state: GameState) : Result<GameState, DuelError> =
-        state.LifePoints
-        |> Map.toList
-        |> List.tryFind (fun (_, lifePoints) -> lifePoints <= 0)
-        |> function
-            | None -> Ok state
-            | Some (loser, _) ->
-                let winner = opponentOf loser
-                CardDataProjection.applyBoardEvents state [ GameOver (winner, LifePointsDepleted loser) ]
-                |> Result.mapError BoardApply
-
-    let private isValidSpellTrapZoneIndex zoneIndex =
-        zoneIndex >= 0 && zoneIndex < spellTrapZoneCount
-
-    let private emptySpellTrapZoneIndices (zones: PlayerZones) =
-        BoardQueries.emptySpellTrapZoneIndices zones
-
-    let private spellTypeOf (card: Card) =
-        match card.Data.info with
-        | CardInfo.Spell (_, spellType) -> Some spellType
-        | _ -> None
-
     let private boardOf (state: DuelState) =
         DuelStateAccess.board state
 
@@ -90,6 +68,7 @@ module internal Game =
         | Event.EnterMainPhase2
         | Event.EnterEndPhase
         | GameOver _
+        | Resolved _
         | EnterStartOfDamageStep _
         | EnterBeforeDamageCalculation _
         | EnterDamageCalculation _
@@ -97,9 +76,69 @@ module internal Game =
         | EnterEndOfDamageStep _ -> true
         | _ -> false
 
+    // Call-scoped accumulator for board-changing events. Public history lives only on DuelState.
+    // AsyncLocal keeps concurrent property / TickSpec runs from sharing one list.
+    let private historySession = System.Threading.AsyncLocal<ResizeArray<Event>>()
+
+    let private recordBoardChangingEvent (event: Event) =
+        let acc = historySession.Value
+
+        if not (isNull (box acc)) then
+            acc.Add event
+
+    let private syncEventHistory (state: DuelState) : DuelState =
+        let acc = historySession.Value
+
+        if isNull (box acc) then
+            state
+        else
+            { state with EventHistory = List.ofSeq (acc.ToArray()) }
+
+    let private withHistorySession (seed: Events) (body: unit -> Result<DuelState, DuelError>) : Result<DuelState, DuelError> =
+        let acc = ResizeArray<Event>(seed)
+        let previous = historySession.Value
+        historySession.Value <- acc
+
+        try
+            match body () with
+            | Ok state -> Ok (syncEventHistory state)
+            | Error e -> Error e
+        finally
+            historySession.Value <- previous
+
     let internal applyEvent (state: GameState) (event: Event) : Result<GameState, DuelError> =
+        let before = CardDataProjection.ofGameStateBoardFields state
+
         CardDataProjection.applyBoardEvents state [ event ]
         |> Result.mapError BoardApply
+        |> Result.map (fun after ->
+            let afterBoard = CardDataProjection.ofGameStateBoardFields after
+
+            if afterBoard <> before then
+                recordBoardChangingEvent event
+
+            after)
+
+    let internal checkLifePointGameOver (state: GameState) : Result<GameState, DuelError> =
+        state.LifePoints
+        |> Map.toList
+        |> List.tryFind (fun (_, lifePoints) -> lifePoints <= 0)
+        |> function
+            | None -> Ok state
+            | Some (loser, _) ->
+                let winner = opponentOf loser
+                applyEvent state (GameOver (winner, LifePointsDepleted loser))
+
+    let private isValidSpellTrapZoneIndex zoneIndex =
+        zoneIndex >= 0 && zoneIndex < spellTrapZoneCount
+
+    let private emptySpellTrapZoneIndices (zones: PlayerZones) =
+        BoardQueries.emptySpellTrapZoneIndices zones
+
+    let private spellTypeOf (card: Card) =
+        match card.Data.info with
+        | CardInfo.Spell (_, spellType) -> Some spellType
+        | _ -> None
 
     let private eventResolver =
         EventResolver.create {
@@ -110,11 +149,13 @@ module internal Game =
 
     let private fromGameState (duelState: DuelState) (gameState: GameState) : DuelState =
         DuelStateAccess.withGameState duelState (fun _ -> gameState)
+        |> syncEventHistory
 
     let rec private foldEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
         eventResolver.FoldEvents (DuelStateAccess.toGameState state) events
         |> Result.map (fun after ->
-            DuelStateAccess.appendEventHistory (DuelStateAccess.withGameState state (fun _ -> after)) events)
+            DuelStateAccess.withGameState state (fun _ -> after)
+            |> syncEventHistory)
 
     and private foldEventsForChain (duelState: DuelState) (gameState: GameState) (events: Events) : Result<GameState, DuelError> =
         foldEvents (fromGameState duelState gameState) events
@@ -394,8 +435,8 @@ module internal Game =
                                 | Some (FastActionWindow _)
                                 | Some (CardInput _) -> Ok afterWindows
                                 | None when DuelStateAccess.phase afterWindows = MainPhase1 ->
-                                    // Windows auto-skipped; board already advanced — record the control event in history.
-                                    Ok (DuelStateAccess.appendEventHistory afterWindows [ EnterMainPhase1 ])
+                                    // EnterMainPhase1 already applied (and recorded) via ResolveEvent.
+                                    Ok afterWindows
                                 | None -> foldEvents afterWindows [ EnterMainPhase1 ])))
 
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : Result<GameState, DuelError> =
@@ -622,14 +663,14 @@ module internal Game =
                     Board.create
                         firstPlayer
                         1
-                        DrawPhase
+                        StandbyPhase
                         zones
                         initialLifePoints
 
                 let effects = CardDataProjection.effectsMap (p1Shuffled @ p2Shuffled)
                 let initialState = DuelStateAccess.createInitial board effects firstPlayer []
 
-                match advanceThroughDrawPhase initialState with
+                match withHistorySession [] (fun () -> advanceThroughDrawPhase initialState) with
                 | Ok s -> Ok s
                 | Error e -> invalidOp $"Board apply failed during createGame draw advance: {e}"
 
@@ -739,6 +780,7 @@ module internal Game =
         | _ -> Error (CardNotOnField cardId)
 
     let apply (state: DuelState) (action: Action) : Result<DuelState, DuelError> =
+        withHistorySession state.EventHistory (fun () ->
         if (DuelStateAccess.gameOver state).IsSome then
             Error GameIsOver
         else
@@ -751,7 +793,9 @@ module internal Game =
                 else
                     continueWith action
                     |> Result.bind (fun stateAfterInputGs ->
-                        let stateAfterInput = DuelStateAccess.withGameState state (fun _ -> stateAfterInputGs)
+                        let stateAfterInput =
+                            DuelStateAccess.withGameState state (fun _ -> stateAfterInputGs)
+                            |> syncEventHistory
 
                         let afterLifoResult =
                             if
@@ -976,6 +1020,7 @@ module internal Game =
                     Error (ActionNotAvailable action)
                 | Pass ->
                     Error (ActionNotAvailable Pass)
+        )
 
     let applyEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
-        foldEvents state events
+        withHistorySession state.EventHistory (fun () -> foldEvents state events)

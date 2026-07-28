@@ -17,13 +17,24 @@ open YugiohBot.Board
 type DuelState = {
     /// <summary>Current zones, life points, phase, turn, chain ids, and extra visibility.</summary>
     Board: Board.BoardState
-    /// <summary>Events applied to the board since duel start, in order.</summary>
+    /// <summary>
+    /// Board-changing events since duel start, in order.
+    /// </summary>
+    /// <remarks>
+    /// Only events that actually change the mechanical
+    /// <see cref="P:YugiohBot.Duel.DuelState.Board"/> (including chain-id-only changes) are appended.
+    /// Failed or no-op board applies are omitted.
+    /// </remarks>
     EventHistory: Events
     /// <summary>Player who may act on chained or pending choices.</summary>
     AnsweringPlayer: PlayerId
     /// <summary>Paused effect resolution awaiting a follow-up action, when any.</summary>
     PendingResolution: PendingResolution option
-    /// <summary>Open chain links with resolve bodies; board chain ids mirror <see cref="P:YugiohBot.Duel.DuelState.Chain"/>.</summary>
+    /// <summary>
+    /// Open chain links with resolve bodies.
+    /// After a successful board apply, <see cref="P:YugiohBot.Duel.Chain.CardIds"/> equals
+    /// <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/>.
+    /// </summary>
     Chain: Chain
     /// <summary>Effect hooks keyed by card id for every card instance known to the duel.</summary>
     /// <seealso cref="T:YugiohBot.Duel.CardEffects"/>

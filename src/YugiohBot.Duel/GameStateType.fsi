@@ -176,6 +176,7 @@ and [<NoEquality; NoComparison>] GameState = {
     /// <summary>
     /// Unresolved chain links in activation order; index 0 is Chain Link 1.
     /// Empty when no activations are pending resolution.
+    /// Ids follow <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/> after successful board applies.
     /// </summary>
     /// <seealso cref="T:YugiohBot.Duel.Chain"/>
     Chain: Chain

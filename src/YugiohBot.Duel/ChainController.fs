@@ -22,7 +22,18 @@ module internal ChainController =
         | None -> None
 
     let registerActivation (state: GameState) (cardId: CardId) (resolve: Board.BoardState -> Events) : GameState =
-        { state with Chain = Chain.FromLinks (state.Chain.Links @ [ cardId, resolve ]) }
+        let links =
+            match List.tryFindIndex (fun (id, _) -> id = cardId) state.Chain.Links with
+            | Some index ->
+                state.Chain.Links
+                |> List.mapi (fun i (id, existing) ->
+                    if i = index then
+                        cardId, resolve
+                    else
+                        id, existing)
+            | None -> state.Chain.Links @ [ cardId, resolve ]
+
+        { state with Chain = Chain.FromLinks links }
 
     let private dropLastLink (chain: Chain) : Chain =
         match List.rev chain.Links with
@@ -134,6 +145,8 @@ module internal ChainController =
             match List.rev current.Chain.Links with
             | [] -> afterChain (idle current)
             | (cardId, resolve) :: _ ->
+                // Drop the duel closure before resolving so CardInput pauses capture a chain
+                // without this link (otherwise completing input would resurrect it and re-resolve).
                 let stateWithoutLink = { current with Chain = dropLastLink current.Chain }
 
                 let stateForResolve =
@@ -142,24 +155,32 @@ module internal ChainController =
                     | None -> stateWithoutLink
 
                 let resolveEvents = resolve (boardOf stateForResolve)
-                let events = resolveEvents @ [ Resolved cardId ]
 
-                match foldEvents stateForResolve events with
+                match foldEvents stateForResolve resolveEvents with
                 | Error e -> Error e
                 | Ok afterEvents ->
-                    if afterEvents.GameOver.IsSome then
-                        let cleared = discardWindowContinuation afterEvents
+                    // Re-attach a placeholder link so Resolved changes Board.Chain (and history),
+                    // while pause closures already captured the dropped-chain state above.
+                    let stateForResolved =
+                        { afterEvents with
+                            Chain = Chain.FromLinks (afterEvents.Chain.Links @ [ cardId, fun _ -> [] ]) }
 
-                        Ok
-                            { cleared with
-                                Chain = Chain.Empty
-                                PendingResolution = None
-                                AnsweringPlayer = cleared.PlayerTurn }
-                    else
-                        match afterEvents.PendingResolution with
-                        | Some (CardInput _) -> Ok afterEvents
-                        | Some (FastActionWindow _)
-                        | None -> loop afterEvents
+                    match foldEvents stateForResolved [ Resolved cardId ] with
+                    | Error e -> Error e
+                    | Ok afterResolved ->
+                        if afterResolved.GameOver.IsSome then
+                            let cleared = discardWindowContinuation afterResolved
+
+                            Ok
+                                { cleared with
+                                    Chain = Chain.Empty
+                                    PendingResolution = None
+                                    AnsweringPlayer = cleared.PlayerTurn }
+                        else
+                            match afterResolved.PendingResolution with
+                            | Some (CardInput _) -> Ok afterResolved
+                            | Some (FastActionWindow _)
+                            | None -> loop afterResolved
 
         loop state
 

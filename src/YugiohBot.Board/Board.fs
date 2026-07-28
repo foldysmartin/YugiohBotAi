@@ -685,8 +685,6 @@ module Board =
             | FieldZone.MonsterZone _ -> Error (InvalidZoneKind zone)
 
         | Resolved cardId ->
-            // Idempotent remove: Duel currently drops the link before emitting Resolved, so the
-            // board projection may already lack cardId until Board.Chain becomes authoritative.
             match removeResolvedLink state.Chain cardId with
             | None -> Ok state
             | Some chain -> Ok { state with Chain = chain }

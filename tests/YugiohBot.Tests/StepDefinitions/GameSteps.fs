@@ -82,6 +82,28 @@ type GameSteps() =
         | Ok _ -> failwith $"Expected Error from {action}, got Ok"
         | Error e -> applyError <- Some e
 
+    let eventUnionName (event: Event) =
+        let case, _ = Microsoft.FSharp.Reflection.FSharpValue.GetUnionFields(event, typeof<Event>)
+        case.Name
+
+    let eventMatchesCase (caseName: string) (event: Event) =
+        eventUnionName event = caseName
+
+    let eventMatchesCaseForCard (caseName: string) (cardName: string) (event: Event) =
+        let cardId = lookupCardId cardName
+
+        match event with
+        | Activated (id, _, _) when caseName = "Activated" -> id = cardId
+        | Resolved id when caseName = "Resolved" -> id = cardId
+        | Destroyed id when caseName = "Destroyed" -> id = cardId
+        | Flipped id when caseName = "Flipped" -> id = cardId
+        | _ -> false
+
+    let historyIndicesMatching (history: Events) (predicate: Event -> bool) =
+        history
+        |> List.indexed
+        |> List.choose (fun (index, event) -> if predicate event then Some index else None)
+
     let leftmostSpellTrapZoneIndex (choices: Action list) =
         choices
         |> List.choose (function
@@ -3648,3 +3670,51 @@ type GameSteps() =
         let current = requireState ()
         let player = parsePlayer playerName
         Assert.True(List.isEmpty current.Board.Zones.[player].Graveyard)
+
+    [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*)`` (eventName: string) =
+        let history = (requireState ()).EventHistory
+        Assert.True(
+            history |> List.exists (eventMatchesCase eventName),
+            $"Expected EventHistory to contain {eventName}, got: {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``
+        (laterEvent: string, earlierEvent: string) =
+        let history = (requireState ()).EventHistory
+        let earlierIndices = historyIndicesMatching history (eventMatchesCase earlierEvent)
+        let laterIndices = historyIndicesMatching history (eventMatchesCase laterEvent)
+
+        match earlierIndices, laterIndices with
+        | [], _ -> failwith $"Expected EventHistory to contain {earlierEvent}, got: {history |> List.map eventUnionName}"
+        | _, [] -> failwith $"Expected EventHistory to contain {laterEvent}, got: {history |> List.map eventUnionName}"
+        | earlier, later ->
+            let earliestEarlier = List.min earlier
+            Assert.True(
+                later |> List.exists (fun index -> index > earliestEarlier),
+                $"Expected {laterEvent} after {earlierEvent} in {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"`` (eventName: string, cardName: string) =
+        let history = (requireState ()).EventHistory
+        Assert.True(
+            history |> List.exists (eventMatchesCaseForCard eventName cardName),
+            $"Expected EventHistory to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" following ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
+        (laterEvent: string, laterCard: string, earlierEvent: string, earlierCard: string) =
+        let history = (requireState ()).EventHistory
+        let earlierIndices = historyIndicesMatching history (eventMatchesCaseForCard earlierEvent earlierCard)
+        let laterIndices = historyIndicesMatching history (eventMatchesCaseForCard laterEvent laterCard)
+
+        match earlierIndices, laterIndices with
+        | [], _ ->
+            failwith $"Expected EventHistory to contain {earlierEvent} for \"{earlierCard}\", got: {history |> List.map eventUnionName}"
+        | _, [] ->
+            failwith $"Expected EventHistory to contain {laterEvent} for \"{laterCard}\", got: {history |> List.map eventUnionName}"
+        | earlier, later ->
+            let earliestEarlier = List.min earlier
+            Assert.True(
+                later |> List.exists (fun index -> index > earliestEarlier),
+                $"Expected {laterEvent} for \"{laterCard}\" after {earlierEvent} for \"{earlierCard}\" in {history |> List.map eventUnionName}")

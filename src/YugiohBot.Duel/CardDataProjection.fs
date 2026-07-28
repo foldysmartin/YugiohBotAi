@@ -56,6 +56,29 @@ module internal CardDataProjection =
                 Chain = state.Chain.CardIds
                 AdditionalVisibility = state.AdditionalVisibility }
 
+    // Align duel chain closures with authoritative board chain ids (LIFO order preserved).
+    // Ids already present keep their resolve bodies; new ids get an inert placeholder until
+    // registerActivation supplies the real body.
+    let reconcileChain (pre: Chain) (boardChainIds: CardId list) : Chain =
+        let resolveById =
+            pre.Links
+            |> List.fold
+                (fun (map: Map<CardId, Board.BoardState -> Events>) (id, resolve) ->
+                    if Map.containsKey id map then
+                        map
+                    else
+                        Map.add id resolve map)
+                Map.empty
+
+        let inertResolve: Board.BoardState -> Events = fun _ -> []
+
+        boardChainIds
+        |> List.map (fun id ->
+            match Map.tryFind id resolveById with
+            | Some resolve -> id, resolve
+            | None -> id, inertResolve)
+        |> Chain.FromLinks
+
     let mergeBoardIntoGameState (pre: GameState) (board: Board.BoardState) : GameState =
         let answeringPlayer =
             if board.PlayerTurn <> pre.PlayerTurn then
@@ -72,7 +95,7 @@ module internal CardDataProjection =
             LifePoints = board.LifePoints
             GameOver = board.GameOver
             PendingResolution = pre.PendingResolution
-            Chain = pre.Chain
+            Chain = reconcileChain pre.Chain board.Chain
             AdditionalVisibility = board.AdditionalVisibility
             Effects = pre.Effects
         }
