@@ -28,12 +28,14 @@ Scenario: Mid-chain Game Over on phase-exit window does not apply the phase chan
     And it is player 2's turn in Battle Phase on turn 2
     When the active player enters Main Phase 2 allowing for fastActions
     Then a fast-action window is open
-    And the phase is Battle Phase
+    And the phase is Battle Phase Battle
     And the active player is player 1
     And available actions include Activate for "Just Desserts"
     When the active player activates "Just Desserts" from set zone allowing for fastActions
     Then the game is over with player 1 winning by life points
     And player 2 has 0 life points
-    And the phase is Battle Phase
+    And the phase is Battle Phase Battle
     And the chain is empty
     And no pending resolution is open
+    And no actions are available
+    And EnterMainPhase2 is not available

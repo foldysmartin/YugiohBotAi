@@ -18,12 +18,16 @@ state "continuous reconcile" as CR <<blackbox>>
 state BDS1 as "BDS1 — fully automatic (no fast windows)" {
   state EnterStart as "EnterStartOfDamageStep"
   state EnterBefore as "EnterBeforeDamageCalculation"
+  state OptionalFlip as "optional Flipped"
   state EnterCalc as "EnterDamageCalculation"
+  state LpEvents as "LP / battle damage events"
   state EnterAfter as "EnterAfterDamageCalculation"
   EnterStart --> EnterBefore
-  EnterBefore --> EnterCalc
-  EnterCalc --> Compute : battle / LP / flips\nvia Board.apply events
-  Compute --> EnterAfter
+  EnterBefore --> OptionalFlip
+  EnterBefore --> EnterCalc : face-up / Direct\n(no flip)
+  OptionalFlip --> EnterCalc
+  EnterCalc --> LpEvents
+  LpEvents --> EnterAfter
 }
 
 BDS1 --> BDS2
@@ -34,12 +38,14 @@ state BDS2 as "BDS2 — flip / trigger checkpoint" {
   BDS2 : Destroyed… via Board.apply
 }
 
-BDS2 --> BB1 : return to idle Battle Step
+BDS2 --> BB1 : return to idle Battle Step\n(EnterBattleStep)
+BDS2 --> Stop : GameOver set\n(finish DS, no idle Battle)
 
 note right of BDS1
   Do not assert BDS1 intermediates
   from TickSpec — not player-visible.
   AttackContext remains on Phase.
+  Flip (if any) is before EnterCalc.
 end note
 
 CA -[hidden]-> TE

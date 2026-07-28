@@ -55,12 +55,34 @@ Scenario: Exit-Battle Activate cancels phase change and returns to Battle idle
     And the active player enters Battle Phase
     When the active player enters Main Phase 2 allowing for fastActions
     Then a fast-action window is open
-    And the phase is Battle Phase
+    And the phase is Battle Phase Battle
     And available actions include Activate for "Just Desserts"
     When the active player activates "Just Desserts" from set zone allowing for fastActions
     Then player 2 graveyard top is "Just Desserts"
-    And the phase is Battle Phase
+    And the phase is Battle Phase Battle
     And no pending resolution is open
     And the chain is empty
     And available actions include EnterMainPhase2
     And available actions do not include Pass
+
+Scenario: Exit-Battle Pass-through reaches Main Phase 2
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 1
+    And the active player enters Battle Phase
+    When the active player enters Main Phase 2 allowing for fastActions
+    Then a fast-action window is open
+    And the phase is Battle Phase Battle
+    And available actions include Activate for "Just Desserts"
+    When the active player passes
+    Then a fast-action window is open
+    And the phase is Battle Phase End
+    And available actions include Activate for "Just Desserts"
+    When the active player passes
+    Then the phase is Main Phase 2
+    And no pending resolution is open
+    And the chain is empty
+    And available actions do not include Pass
+    And available actions include EnterEndPhase

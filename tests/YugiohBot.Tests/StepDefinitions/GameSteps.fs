@@ -1784,6 +1784,10 @@ type GameSteps() =
         Assert.Contains(enterMainPhase2, Duel.actions (requireState ()))
 
     [<Then>]
+    member _.``EnterMainPhase2 is not available`` () =
+        Assert.DoesNotContain(enterMainPhase2, Duel.actions (requireState ()))
+
+    [<Then>]
     member _.``the chain is empty`` () =
         Assert.True((requireState ()).Chain.IsEmpty)
 

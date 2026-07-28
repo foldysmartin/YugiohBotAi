@@ -13,7 +13,7 @@ state "canActivate" as CA <<blackbox>>
 state "triggerEffect" as TE <<blackbox>>
 state "continuous reconcile" as CR <<blackbox>>
 
-[*] --> EnterStart : leave-MP1 commit\nPhaseChanged (BattlePhase Start)
+[*] --> EnterStart : leave-MP1 commit\nEnterBattlePhaseStart
 EnterStart --> BA
 BA --> BS1
 
@@ -27,7 +27,7 @@ state BS2 as "BS2 — NTP fast" {
 }
 
 BS1 --> BS2
-BS2 --> EnterBattle : PhaseChanged (BattlePhase Battle)
+BS2 --> EnterBattle : EnterBattleStep
 EnterBattle --> BA2 : Board.apply
 BA2 --> BB1 : idle Battle Step (BB1)
 

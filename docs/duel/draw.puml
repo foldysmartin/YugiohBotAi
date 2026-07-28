@@ -13,8 +13,8 @@ state "canActivate" as CA <<blackbox>>
 state "triggerEffect" as TE <<blackbox>>
 state "continuous reconcile" as CR <<blackbox>>
 
-[*] --> EnterDraw : Duel commits PhaseChanged DrawPhase
-EnterDraw --> DrawCheck : Board.apply PhaseChanged
+[*] --> EnterDraw : Duel commits EnterDrawPhase
+EnterDraw --> DrawCheck : Board.apply EnterDrawPhase
 DrawCheck --> Drawn : TurnNumber > 1\n(Board.apply Drawn)
 DrawCheck --> D1 : TurnNumber = 1\n(skip Drawn)
 Drawn --> D1
@@ -31,7 +31,7 @@ state D2 as "D2 — NTP fast window" {
 }
 
 D1 --> D2 : Pass (or auto-skip)
-D2 --> MainPhase1 : Pass (or auto-skip)\nPhaseChanged MainPhase1
+D2 --> MainPhase1 : Pass (or auto-skip)\nEnterMainPhase1
 MainPhase1 --> [*]
 
 note right of BA

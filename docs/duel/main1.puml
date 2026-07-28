@@ -50,7 +50,7 @@ state Leave as "Leave MP1 (EnterBattlePhase / EnterEndPhase)" {
 }
 
 M1 --> LeaveTP : EnterBattlePhase / EnterEndPhase
-Commit --> BattleOrEnd : PhaseChanged / end flow
+Commit --> BattleOrEnd : EnterBattlePhaseStart / end flow
 
 M2 --> M3 : no open triggers
 M3 --> M4

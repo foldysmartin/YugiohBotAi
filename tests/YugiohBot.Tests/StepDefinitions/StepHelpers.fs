@@ -1329,16 +1329,16 @@ let hasSelectSpellTrapZoneChoice (state: DuelState) (zoneIndex: int) =
 let pendingResolutionHasChoices (state: DuelState) =
     state.PendingResolution.IsSome
 
-/// <summary>Apply Pass until no FastActionWindow remains (leaves CardInput targeting alone).</summary>
+/// <summary>Apply Pass until Pass is no longer among actions (leaves CardInput targeting alone).</summary>
 let passThroughFastActionWindows (state: DuelState) : DuelState =
     let rec loop (current: DuelState) =
         match current.PendingResolution with
-        | Some (FastActionWindow _) ->
+        | Some (CardInput _) -> current
+        | _ when List.contains Pass (Duel.actions current) ->
             match Duel.apply current Pass with
             | Ok next -> loop next
             | Error e -> failwith $"Expected Ok from Pass during fast-action window, got Error {e}"
-        | Some (CardInput _)
-        | None -> current
+        | _ -> current
 
     loop state
 

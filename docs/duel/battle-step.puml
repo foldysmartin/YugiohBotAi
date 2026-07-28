@@ -35,7 +35,7 @@ BB1 --> LeaveTP : EnterMainPhase2 / EnterEndPhase
 state LeaveTP as "TP leave window"
 state LeaveNTP as "NTP leave window"
 LeaveTP --> LeaveNTP : Pass / auto-skip
-LeaveNTP --> BattleEnd : both Pass\nPhaseChanged (BattlePhase End)
+LeaveNTP --> BattleEnd : both Pass\nEnterBattlePhaseEnd
 LeaveTP --> BB1 : Activate\n(stay Battle)
 LeaveNTP --> BB1 : Activate\n(stay Battle)
 

@@ -129,6 +129,11 @@ module internal BattlePipeline =
         (ctx: AttackContext)
         (destroyed: CardId[])
         : Result<GameState, DuelError> =
+        let clearPending (s: GameState) =
+            { s with
+                PendingResolution = None
+                AnsweringPlayer = s.PlayerTurn }
+
         hooks.FoldEvents state [ EnterEndOfDamageStep (ctx, destroyed) ]
         |> Result.bind (fun stateAtEnd ->
             destroyed
@@ -136,11 +141,14 @@ module internal BattlePipeline =
                 (fun acc cardId -> acc |> Result.bind (fun current -> hooks.FoldEvents current [ Destroyed cardId ]))
                 (Ok stateAtEnd)
             |> Result.bind hooks.CheckLifePointGameOver)
-        |> Result.bind (fun stateAfterDestroy -> hooks.FoldEvents stateAfterDestroy [ EnterBattleStep ])
-        |> Result.map (fun afterBattle ->
-            { afterBattle with
-                PendingResolution = None
-                AnsweringPlayer = afterBattle.PlayerTurn })
+        |> Result.bind (fun stateAfterDestroy ->
+            // Finish automatic Damage Step work, then stop when the duel is over
+            // (mirror chain-resolve GameOver abort — no idle Battle play).
+            if stateAfterDestroy.GameOver.IsSome then
+                Ok (clearPending stateAfterDestroy)
+            else
+                hooks.FoldEvents stateAfterDestroy [ EnterBattleStep ]
+                |> Result.map clearPending)
 
     /// <summary>BDS2: flip/trigger checkpoint then End of Damage Step destructions → idle Battle Step.</summary>
     let private runBds2
