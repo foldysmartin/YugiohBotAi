@@ -9,14 +9,15 @@ open YugiohBot.Board
 module internal EventResolver =
 
     type ApplyHooks = {
-        ApplyEvent: GameState -> Event -> GameState
+        ApplyEvent: GameState -> Event -> Result<GameState, DuelError>
         IsControlEvent: Event -> bool
-        CheckLifePointGameOver: GameState -> GameState
+        CheckLifePointGameOver: GameState -> Result<GameState, DuelError>
     }
 
     type private TriggerPassResult =
         | TriggerPaused of GameState
         | TriggerComplete of GameState
+        | TriggerError of DuelError
 
     let private boardOf (state: GameState) =
         CardDataProjection.ofGameStateBoardFields state
@@ -90,30 +91,34 @@ module internal EventResolver =
         card.Effects.triggerEffect (boardOf state) event
 
     let private withResolver (hooks: ApplyHooks) =
-        let rec resolveEvent (state: GameState) (event: Event) : GameState =
+        let rec resolveEvent (state: GameState) (event: Event) : Result<GameState, DuelError> =
             match event with
             | TurnEnded ->
                 // Triggers see the ending PlayerTurn; Board.apply then advances turn.
                 match runTriggerEffects state TurnEnded with
-                | TriggerPaused pausedState -> pausedState
+                | TriggerPaused pausedState -> Ok pausedState
+                | TriggerError error -> Error error
                 | TriggerComplete stateAfterTriggers ->
                     hooks.ApplyEvent stateAfterTriggers TurnEnded
-                    |> runContinuousEffects
+                    |> Result.bind runContinuousEffects
             | _ when hooks.IsControlEvent event ->
                 hooks.ApplyEvent state event
             | _ ->
-                let stateAfterApply = hooks.ApplyEvent state event
+                hooks.ApplyEvent state event
+                |> Result.bind (fun stateAfterApply ->
+                    match runTriggerEffects stateAfterApply event with
+                    | TriggerPaused pausedState -> Ok pausedState
+                    | TriggerError error -> Error error
+                    | TriggerComplete stateAfterTriggers -> runContinuousEffects stateAfterTriggers)
 
-                match runTriggerEffects stateAfterApply event with
-                | TriggerPaused pausedState -> pausedState
-                | TriggerComplete stateAfterTriggers -> runContinuousEffects stateAfterTriggers
+        and foldResolvedEvents (state: GameState) (events: Events) : Result<GameState, DuelError> =
+            events
+            |> List.fold (fun stateResult event ->
+                stateResult |> Result.bind (fun currentState -> resolveEvent currentState event)) (Ok state)
 
-        and foldResolvedEvents (state: GameState) (events: Events) : GameState =
-            List.fold resolveEvent state events
-
-        and foldChainEvents (state: GameState) (events: Events) : GameState =
+        and foldChainEvents (state: GameState) (events: Events) : Result<GameState, DuelError> =
             foldResolvedEvents state events
-            |> hooks.CheckLifePointGameOver
+            |> Result.bind hooks.CheckLifePointGameOver
 
         and pauseOnAwaitingInput
             (sourceCardId: CardId)
@@ -132,7 +137,7 @@ module internal EventResolver =
                             choices,
                             fun action ->
                                 match continueWith action with
-                                | Error e -> Error e
+                                | Error error -> Error error
                                 | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
                                     Ok (
                                         pauseOnAwaitingInput
@@ -149,11 +154,11 @@ module internal EventResolver =
                                         let registered =
                                             ChainController.registerActivation cleared sourceCardId resolve
 
-                                        Ok (ChainController.afterChainLinkDeclared foldChainEvents registered)
+                                        ChainController.afterChainLinkDeclared foldChainEvents registered
                                     else
                                         match resolve (boardOf cleared) with
                                         | [] -> Ok cleared
-                                        | events -> Ok (foldResolvedEvents cleared events)
+                                        | events -> foldResolvedEvents cleared events
                         )
                     ) }
 
@@ -189,12 +194,13 @@ module internal EventResolver =
                 match resolve (boardOf state) with
                 | [] -> None
                 | events ->
-                    let stateAfterEvents = foldResolvedEvents state events
-
-                    if stateAfterEvents.PendingResolution.IsSome then
-                        Some (TriggerPaused stateAfterEvents)
-                    else
-                        Some (TriggerComplete stateAfterEvents)
+                    match foldResolvedEvents state events with
+                    | Error error -> Some (TriggerError error)
+                    | Ok stateAfterEvents ->
+                        if stateAfterEvents.PendingResolution.IsSome then
+                            Some (TriggerPaused stateAfterEvents)
+                        else
+                            Some (TriggerComplete stateAfterEvents)
             | ActionResolution.AwaitingInput (choices, continueWith) ->
                 Some (
                     TriggerPaused (
@@ -220,63 +226,72 @@ module internal EventResolver =
                     match processTriggerResolution card.Data.id event currentState resolution with
                     | None -> loop rest currentState
                     | Some (TriggerPaused pausedState) -> TriggerPaused pausedState
+                    | Some (TriggerError error) -> TriggerError error
                     | Some (TriggerComplete stateAfterEvents) -> loop rest stateAfterEvents
 
             loop cards state
 
-        and finishDeclaredChain (state: GameState) : GameState =
+        and finishDeclaredChain (state: GameState) : Result<GameState, DuelError> =
             if state.Chain.IsEmpty then
-                state
+                Ok state
             else
                 match state.PendingResolution with
                 | None
                 | Some (FastActionWindow _) ->
                     ChainController.afterChainLinkDeclared foldChainEvents state
-                | Some (CardInput _) -> state
+                | Some (CardInput _) -> Ok state
 
         and runTriggerEffects (state: GameState) (event: Event) : TriggerPassResult =
             match runTriggerEffectsForCards state event (collectTriggerCards state) with
             | TriggerPaused paused -> TriggerPaused paused
+            | TriggerError error -> TriggerError error
             | TriggerComplete completed ->
                 match event with
                 | Activated _
-                | FlipSummoned _ -> TriggerComplete (finishDeclaredChain completed)
+                | FlipSummoned _ ->
+                    match finishDeclaredChain completed with
+                    | Ok stateAfterChain -> TriggerComplete stateAfterChain
+                    | Error error -> TriggerError error
                 | _ -> TriggerComplete completed
 
-        and runContinuousEffects (state: GameState) : GameState =
+        and runContinuousEffects (state: GameState) : Result<GameState, DuelError> =
             collectContinuousCards state
-            |> List.fold (fun currentState card ->
-                match card.Effects.continuousEffect (boardOf currentState) with
-                | ActionResolution.Resolvable resolve ->
-                    match resolve (boardOf currentState) with
-                    | [] -> currentState
-                    | events -> foldResolvedEvents currentState events
-                | ActionResolution.AwaitingInput _ -> currentState) state
+            |> List.fold (fun stateResult card ->
+                stateResult
+                |> Result.bind (fun currentState ->
+                    match card.Effects.continuousEffect (boardOf currentState) with
+                    | ActionResolution.Resolvable resolve ->
+                        match resolve (boardOf currentState) with
+                        | [] -> Ok currentState
+                        | events -> foldResolvedEvents currentState events
+                    | ActionResolution.AwaitingInput _ -> Ok currentState)) (Ok state)
 
-        let foldEvents (state: GameState) (events: Events) : GameState =
+        let foldEvents (state: GameState) (events: Events) : Result<GameState, DuelError> =
             events
-            |> List.fold resolveEvent state
-            |> hooks.CheckLifePointGameOver
+            |> List.fold (fun stateResult event ->
+                stateResult |> Result.bind (fun currentState -> resolveEvent currentState event)) (Ok state)
+            |> Result.bind hooks.CheckLifePointGameOver
 
-        let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : GameState * bool =
+        let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : Result<GameState * bool, DuelError> =
             match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) cardId with
-            | None -> state, false
+            | None -> Ok (state, false)
             | Some (_, _, monster) ->
                 let stateForEffect = withEffectOwnerAnsweringPlayer state cardId
                 let card = CardDataProjection.requireCard state.Effects monster.Card
                 let resolution = card.Effects.triggerEffect (boardOf stateForEffect) (Flipped cardId)
 
                 match processTriggerResolution cardId (Flipped cardId) stateForEffect resolution with
-                | None -> state, false
-                | Some (TriggerPaused pausedState) -> pausedState, true
-                | Some (TriggerComplete stateAfterEvents) -> stateAfterEvents, false
+                | None -> Ok (state, false)
+                | Some (TriggerPaused pausedState) -> Ok (pausedState, true)
+                | Some (TriggerComplete stateAfterEvents) -> Ok (stateAfterEvents, false)
+                | Some (TriggerError error) -> Error error
 
         resolveEvent, foldEvents, replayDeferredBattleFlip
 
     type Resolver = {
-        ResolveEvent: GameState -> Event -> GameState
-        FoldEvents: GameState -> Events -> GameState
-        ReplayDeferredBattleFlip: GameState -> CardId -> GameState * bool
+        ResolveEvent: GameState -> Event -> Result<GameState, DuelError>
+        FoldEvents: GameState -> Events -> Result<GameState, DuelError>
+        ReplayDeferredBattleFlip: GameState -> CardId -> Result<GameState * bool, DuelError>
     }
 
     let create (hooks: ApplyHooks) : Resolver =

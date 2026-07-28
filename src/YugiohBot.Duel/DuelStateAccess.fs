@@ -101,11 +101,11 @@ module internal DuelStateAccess =
         else
             { state with EventHistory = state.EventHistory @ events }
 
-    let applyBoardEvents (state: DuelState) (events: Events) : DuelState =
-        let afterBoard =
-            CardDataProjection.applyBoardEvents (toGameState state) events
-
-        appendEventHistory (withGameState state (fun _ -> afterBoard)) events
+    let applyBoardEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
+        CardDataProjection.applyBoardEvents (toGameState state) events
+        |> Result.mapError BoardApply
+        |> Result.map (fun afterBoard ->
+            appendEventHistory (withGameState state (fun _ -> afterBoard)) events)
 
     let tryGetCard (state: DuelState) (data: CardData) : Card option =
         CardDataProjection.tryGetCard state.Effects data

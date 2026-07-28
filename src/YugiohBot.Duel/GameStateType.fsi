@@ -120,8 +120,8 @@ and [<NoEquality; NoComparison>] PendingResolution =
     | FastActionWindow of
         kind: WindowKind *
         choices: Action list *
-        afterChain: (GameState -> GameState) *
-        onPassClose: (GameState -> GameState)
+        afterChain: (GameState -> Result<GameState, DuelError>) *
+        onPassClose: (GameState -> Result<GameState, DuelError>)
 
 /// <summary>
 /// Opaque stack of unresolved activations. Resolve bodies stay private to the duel engine;

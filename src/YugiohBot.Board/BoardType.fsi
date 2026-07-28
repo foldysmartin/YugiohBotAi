@@ -166,14 +166,14 @@ type Event =
     /// <param name="cardId">The card instance leaving the hand.</param>
     /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
     /// <param name="player">Controller receiving the summon.</param>
-    /// <remarks>Consumes the normal summon for the turn. Non-monster zones are a no-op.</remarks>
+    /// <remarks>Consumes the normal summon for the turn. Non-monster zones yield <c>BoardError.InvalidZoneKind</c>.</remarks>
     | Summoned of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>Monster special summoned from hand into a monster zone in the chosen face-up position.</summary>
     /// <param name="cardId">The card instance leaving the hand.</param>
     /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
     /// <param name="player">Controller receiving the summon.</param>
     /// <param name="position">Face-up attack or face-up defense.</param>
-    /// <remarks>Does not consume the normal summon for the turn. Non-monster zones are a no-op.</remarks>
+    /// <remarks>Does not consume the normal summon for the turn. Non-monster zones yield <c>BoardError.InvalidZoneKind</c>.</remarks>
     | SpecialSummoned of cardId: CardId * zone: FieldZone * player: PlayerId * position: Position
     /// <summary>Card set face-down from hand into the named field zone.</summary>
     /// <param name="cardId">The card instance leaving the hand.</param>
@@ -213,13 +213,13 @@ type Event =
     /// Snapshot a field card into board additional visibility
     /// with <see cref="F:YugiohBot.Board.VisibilityScope.Public"/> scope.
     /// </summary>
-    /// <param name="cardId">Field card to reveal. Missing card is a no-op.</param>
+    /// <param name="cardId">Field card to reveal. Missing card yields <c>BoardError.VisibilityUpdateFailed</c>.</param>
     | Revealed of cardId: CardId
     /// <summary>
     /// Remove additional-visibility entries for a card id.
     /// Does not change the card's field position.
     /// </summary>
-    /// <param name="cardId">Card whose visibility entries are cleared. Absent entries are a no-op.</param>
+    /// <param name="cardId">Card whose visibility entries are cleared. Absent entries yield <c>BoardError.VisibilityUpdateFailed</c>.</param>
     | Unrevealed of cardId: CardId
     /// <summary>
     /// Spell or trap activated: place face-up from hand into <paramref name="zone"/> when needed,
@@ -229,14 +229,16 @@ type Event =
     /// <param name="cardId">Activating card id.</param>
     /// <param name="zone">Spell/trap or field-spell destination (or current location).</param>
     /// <param name="player">Controller of the activation.</param>
-    /// <remarks>Monster zones are a no-op. Missing card is a no-op.</remarks>
+    /// <remarks>Monster zones and missing cards yield <see cref="T:YugiohBot.Board.Board.BoardError"/>.</remarks>
     | Activated of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>
     /// Chain link finished resolving; remove the matching <paramref name="cardId"/> from
     /// <see cref="P:YugiohBot.Board.Board.BoardState.Chain"/> (LIFO among duplicates).
     /// </summary>
     /// <param name="cardId">Activating card id of the resolved link.</param>
-    /// <remarks>Missing link is a no-op. Duel open-chain bodies stay aligned by emitting this when a link completes.</remarks>
+    /// <remarks>
+    /// Missing link is idempotent (board unchanged). Duel open-chain bodies stay aligned by emitting this when a link completes.
+    /// </remarks>
     | Resolved of cardId: CardId
     | LifePointsGained of player: PlayerId * amount: int
     /// <summary>Card was destroyed and sent to the graveyard from the field.</summary>

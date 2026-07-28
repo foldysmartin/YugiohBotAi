@@ -44,6 +44,7 @@ type DuelError =
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
     | InvalidSelectTarget of target: Target
+    | BoardApply of error: Board.BoardError
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

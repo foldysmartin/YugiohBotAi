@@ -6,9 +6,9 @@ open YugiohBot.Board
 module internal BattlePipeline =
 
     type Hooks = {
-        FoldEvents: GameState -> Events -> GameState
-        ReplayDeferredBattleFlip: GameState -> CardId -> GameState * bool
-        CheckLifePointGameOver: GameState -> GameState
+        FoldEvents: GameState -> Events -> Result<GameState, DuelError>
+        ReplayDeferredBattleFlip: GameState -> CardId -> Result<GameState * bool, DuelError>
+        CheckLifePointGameOver: GameState -> Result<GameState, DuelError>
     }
 
     let private opponentOf = DuelStateAccess.opponent
@@ -128,21 +128,19 @@ module internal BattlePipeline =
         (state: GameState)
         (ctx: AttackContext)
         (destroyed: CardId[])
-        : GameState =
-        let stateAtEnd =
-            hooks.FoldEvents state [ EnterEndOfDamageStep (ctx, destroyed) ]
-
-        let stateAfterDestroy =
+        : Result<GameState, DuelError> =
+        hooks.FoldEvents state [ EnterEndOfDamageStep (ctx, destroyed) ]
+        |> Result.bind (fun stateAtEnd ->
             destroyed
-            |> Array.fold (fun current cardId -> hooks.FoldEvents current [ Destroyed cardId ]) stateAtEnd
-            |> hooks.CheckLifePointGameOver
-
-        let afterBattle =
-            hooks.FoldEvents stateAfterDestroy [ EnterBattleStep ]
-
-        { afterBattle with
-            PendingResolution = None
-            AnsweringPlayer = afterBattle.PlayerTurn }
+            |> Array.fold
+                (fun acc cardId -> acc |> Result.bind (fun current -> hooks.FoldEvents current [ Destroyed cardId ]))
+                (Ok stateAtEnd)
+            |> Result.bind hooks.CheckLifePointGameOver)
+        |> Result.bind (fun stateAfterDestroy -> hooks.FoldEvents stateAfterDestroy [ EnterBattleStep ])
+        |> Result.map (fun afterBattle ->
+            { afterBattle with
+                PendingResolution = None
+                AnsweringPlayer = afterBattle.PlayerTurn })
 
     /// <summary>BDS2: flip/trigger checkpoint then End of Damage Step destructions → idle Battle Step.</summary>
     let private runBds2
@@ -152,25 +150,25 @@ module internal BattlePipeline =
         (target: AttackTarget)
         (flipped: CardId option)
         (destroyed: CardId[])
-        : GameState =
+        : Result<GameState, DuelError> =
         let ctx = attackContext attackerId target
 
         match flipped with
         | None ->
             finishDamageStep hooks state ctx destroyed
         | Some cardId ->
-            let stateAfterFlip, paused = hooks.ReplayDeferredBattleFlip state cardId
-
-            if paused then
-                hooks.FoldEvents
-                    stateAfterFlip
-                    [ EnterAfterDamageCalculation (ctx, flipped, destroyed) ]
-            else
-                finishDamageStep
-                    hooks
-                    (restorePlayerTurnAnsweringPlayer stateAfterFlip)
-                    ctx
-                    destroyed
+            hooks.ReplayDeferredBattleFlip state cardId
+            |> Result.bind (fun (stateAfterFlip, paused) ->
+                if paused then
+                    hooks.FoldEvents
+                        stateAfterFlip
+                        [ EnterAfterDamageCalculation (ctx, flipped, destroyed) ]
+                else
+                    finishDamageStep
+                        hooks
+                        (restorePlayerTurnAnsweringPlayer stateAfterFlip)
+                        ctx
+                        destroyed)
 
     /// <summary>
     /// BDS1 automatic sub-steps (no fast windows), then BDS2.
@@ -181,38 +179,39 @@ module internal BattlePipeline =
         (state: GameState)
         (attackerId: CardId)
         (target: AttackTarget)
-        : GameState =
+        : Result<GameState, DuelError> =
         let ctx = attackContext attackerId target
 
-        let stateStart = hooks.FoldEvents state [ EnterStartOfDamageStep ctx ]
-        let stateBefore = hooks.FoldEvents stateStart [ EnterBeforeDamageCalculation ctx ]
-        let flipEvents = flipEventsBeforeCalculation stateBefore target
+        hooks.FoldEvents state [ EnterStartOfDamageStep ctx ]
+        |> Result.bind (fun stateStart ->
+            hooks.FoldEvents stateStart [ EnterBeforeDamageCalculation ctx ])
+        |> Result.bind (fun stateBefore ->
+            let flipEvents = flipEventsBeforeCalculation stateBefore target
 
-        let stateAfterFlipEvents =
-            if List.isEmpty flipEvents then stateBefore else hooks.FoldEvents stateBefore flipEvents
+            (if List.isEmpty flipEvents then Ok stateBefore else hooks.FoldEvents stateBefore flipEvents)
+            |> Result.map (fun stateAfterFlipEvents ->
+                let flipped =
+                    flipEvents
+                    |> List.tryPick (function
+                        | Flipped id -> Some id
+                        | _ -> None)
 
-        let flipped =
-            flipEvents
-            |> List.tryPick (function
-                | Flipped id -> Some id
-                | _ -> None)
-
-        let stateAtCalc =
+                (stateAfterFlipEvents, flipped)))
+        |> Result.bind (fun (stateAfterFlipEvents, flipped) ->
             hooks.FoldEvents stateAfterFlipEvents [ EnterDamageCalculation (ctx, flipped) ]
+            |> Result.map (fun stateAtCalc -> (stateAtCalc, flipped)))
+        |> Result.bind (fun (stateAtCalc, flipped) ->
+            let damageEvents = damageCalculationEvents stateAtCalc attackerId target
 
-        let damageEvents = damageCalculationEvents stateAtCalc attackerId target
-
-        let stateAfterDamage =
-            if List.isEmpty damageEvents then stateAtCalc else hooks.FoldEvents stateAtCalc damageEvents
-
-        let destroyed = endStepDestroyed stateAfterDamage attackerId target
-
-        let stateAfter =
+            (if List.isEmpty damageEvents then Ok stateAtCalc else hooks.FoldEvents stateAtCalc damageEvents)
+            |> Result.map (fun stateAfterDamage ->
+                let destroyed = endStepDestroyed stateAfterDamage attackerId target
+                (stateAfterDamage, flipped, destroyed)))
+        |> Result.bind (fun (stateAfterDamage, flipped, destroyed) ->
             hooks.FoldEvents stateAfterDamage [ EnterAfterDamageCalculation (ctx, flipped, destroyed) ]
+            |> Result.bind (fun stateAfter -> runBds2 hooks stateAfter attackerId target flipped destroyed))
 
-        runBds2 hooks stateAfter attackerId target flipped destroyed
-
-    let tryResumeBattleDamage (hooks: Hooks) (state: GameState) : GameState =
+    let tryResumeBattleDamage (hooks: Hooks) (state: GameState) : Result<GameState, DuelError> =
         match state.PendingResolution, state.Phase with
         | None, BattlePhase (BattleStep.Damage (ctx, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
             finishDamageStep
@@ -220,4 +219,4 @@ module internal BattlePipeline =
                 (restorePlayerTurnAnsweringPlayer state)
                 ctx
                 destroyed
-        | _ -> state
+        | _ -> Ok state

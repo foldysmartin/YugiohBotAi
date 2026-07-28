@@ -77,7 +77,9 @@ module internal CardDataProjection =
             Effects = pre.Effects
         }
 
-    let applyBoardEvents (state: GameState) (events: Events) : GameState =
+    let applyBoardEvents (state: GameState) (events: Events) : Result<GameState, Board.BoardError> =
         let board = ofGameStateBoardFields state
-        let after = Board.apply board events
-        mergeBoardIntoGameState state after
+
+        match Board.apply board events with
+        | Error e -> Error e
+        | Ok after -> Ok (mergeBoardIntoGameState state after)

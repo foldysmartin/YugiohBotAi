@@ -84,18 +84,13 @@ module internal EquipBaseImpl =
             | Destroyed monsterCardId ->
                 match BoardQueries.equippedTo state card.Data.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                    ActionResolution.Resolvable (fun _ -> [
-                        ModificationRemoved (monsterCardId, card.Data.id)
-                        Destroyed card.Data.id
-                    ])
+                    // Monster already left the field; zone mods are gone. Destroy the equip only.
+                    ActionResolution.Resolvable (fun _ -> [ Destroyed card.Data.id ])
                 | _ -> ActionResolution.Resolvable (fun _ -> [])
             | Tributed monsterCardId ->
                 match BoardQueries.equippedTo state card.Data.id with
                 | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                    ActionResolution.Resolvable (fun _ -> [
-                        ModificationRemoved (monsterCardId, card.Data.id)
-                        Destroyed card.Data.id
-                    ])
+                    ActionResolution.Resolvable (fun _ -> [ Destroyed card.Data.id ])
                 | _ -> ActionResolution.Resolvable (fun _ -> [])
             | _ -> ActionResolution.Resolvable (fun _ -> [])
 

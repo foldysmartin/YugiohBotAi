@@ -44,6 +44,18 @@ module Board =
         AdditionalVisibility: AdditionalVisibility list
     }
 
+    type BoardError =
+        | CardNotInHand of cardId: CardId * player: PlayerId
+        | CardNotOnField of cardId: CardId
+        | InvalidZoneKind of zone: FieldZone
+        | ZoneOccupied of zone: FieldZone * player: PlayerId
+        | PlayerZonesMissing of player: PlayerId
+        | VisibilityCardMissing of cardId: CardId
+        | DeckLookInvalid of player: PlayerId * requested: int * available: int
+        | VisibilityScopeInvalid of cardId: CardId
+        | ChainLinkMissing of cardId: CardId
+        | VisibilityUpdateFailed of cardId: CardId
+
     let create firstPlayer turnNumber phase zones lifePoints : BoardState =
         {
             PlayerTurn = firstPlayer
@@ -150,59 +162,65 @@ module Board =
         (state: BoardState)
         (cardId: CardId)
         (update: FieldMonster -> FieldMonster)
-        =
+        : Result<BoardState, BoardError> =
         match findFieldMonster state cardId with
-        | None -> state
+        | None -> Error (CardNotOnField cardId)
         | Some (player, zones, zoneIndex, monster) ->
-            updateMonsterInZone state player zones zoneIndex (update monster)
+            Ok (updateMonsterInZone state player zones zoneIndex (update monster))
 
-    let private moveFieldCardToGraveyard (state: BoardState) (cardId: CardId) =
+    let private moveFieldCardToGraveyard (state: BoardState) (cardId: CardId) : Result<BoardState, BoardError> =
         match findFieldCardLocation state cardId with
-        | None -> state
+        | None -> Error (CardNotOnField cardId)
         | Some (player, zones, FieldZone.MonsterZone zoneIndex) ->
             match zones.MonsterZones.[zoneIndex] with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some monster ->
                 let updatedMonsterZones =
                     zones.MonsterZones
                     |> List.mapi (fun index existing -> if index = zoneIndex then None else existing)
 
-                updateZones
-                    state
-                    player
-                    {
-                        zones with
-                            MonsterZones = updatedMonsterZones
-                            Graveyard = monster.Card :: zones.Graveyard
-                    }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            zones with
+                                MonsterZones = updatedMonsterZones
+                                Graveyard = monster.Card :: zones.Graveyard
+                        }
+                )
         | Some (player, zones, FieldZone.SpellTrapZone zoneIndex) ->
             match zones.SpellTrapZones.[zoneIndex] with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some spellTrap ->
                 let updatedSpellTrapZones =
                     zones.SpellTrapZones
                     |> List.mapi (fun index existing -> if index = zoneIndex then None else existing)
 
-                updateZones
-                    state
-                    player
-                    {
-                        zones with
-                            SpellTrapZones = updatedSpellTrapZones
-                            Graveyard = spellTrap.Card :: zones.Graveyard
-                    }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            zones with
+                                SpellTrapZones = updatedSpellTrapZones
+                                Graveyard = spellTrap.Card :: zones.Graveyard
+                        }
+                )
         | Some (player, zones, FieldSpellZone) ->
             match zones.FieldZone with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some fieldSpell ->
-                updateZones
-                    state
-                    player
-                    {
-                        zones with
-                            FieldZone = None
-                            Graveyard = fieldSpell.Card :: zones.Graveyard
-                    }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            zones with
+                                FieldZone = None
+                                Graveyard = fieldSpell.Card :: zones.Graveyard
+                        }
+                )
 
     let private applyDrawn (state: BoardState) (player: PlayerId) (count: int) =
         let rec drawN remaining current =
@@ -261,15 +279,16 @@ module Board =
 
     let private removeResolvedLink (chain: CardId list) (cardId: CardId) =
         match List.rev chain with
-        | id :: rest when id = cardId -> List.rev rest
+        | id :: rest when id = cardId -> Some (List.rev rest)
         | rev ->
             match List.tryFindIndex (fun id -> id = cardId) rev with
-            | None -> chain
+            | None -> None
             | Some index ->
                 rev
                 |> List.indexed
                 |> List.choose (fun (i, id) -> if i = index then None else Some id)
                 |> List.rev
+                |> Some
 
     let private tryCardInPlayerHand (state: BoardState) (player: PlayerId) (cardId: CardId) =
         match Map.tryFind player state.Zones with
@@ -286,34 +305,41 @@ module Board =
         (zoneIndex: int)
         (position: Position)
         (consumeNormalSummon: bool)
-        =
+        : Result<BoardState, BoardError> =
         match tryCardInPlayerHand state player cardId with
-        | None -> state
+        | None ->
+            match Map.tryFind player state.Zones with
+            | None -> Error (PlayerZonesMissing player)
+            | Some _ -> Error (CardNotInHand (cardId, player))
         | Some (zones, card) ->
-            let fieldMonster = {
-                Card = card
-                Position = position
-                SummonedOnTurn = state.TurnNumber
-                PositionChangedOnTurn = None
-                AttackedOnTurn = None
-                Modifications = []
-            }
+            match List.tryItem zoneIndex zones.MonsterZones with
+            | None -> Error (InvalidZoneKind (FieldZone.MonsterZone zoneIndex))
+            | Some (Some _) -> Error (ZoneOccupied (FieldZone.MonsterZone zoneIndex, player))
+            | Some None ->
+                let fieldMonster = {
+                    Card = card
+                    Position = position
+                    SummonedOnTurn = state.TurnNumber
+                    PositionChangedOnTurn = None
+                    AttackedOnTurn = None
+                    Modifications = []
+                }
 
-            let updatedMonsterZones =
-                zones.MonsterZones
-                |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
+                let updatedMonsterZones =
+                    zones.MonsterZones
+                    |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
 
-            let updatedZones = {
-                removeCardFromHand zones cardId with
-                    MonsterZones = updatedMonsterZones
-                    NormalSummonOnTurn =
-                        if consumeNormalSummon then
-                            Some state.TurnNumber
-                        else
-                            zones.NormalSummonOnTurn
-            }
+                let updatedZones = {
+                    removeCardFromHand zones cardId with
+                        MonsterZones = updatedMonsterZones
+                        NormalSummonOnTurn =
+                            if consumeNormalSummon then
+                                Some state.TurnNumber
+                            else
+                                zones.NormalSummonOnTurn
+                }
 
-            updateZones state player updatedZones
+                Ok (updateZones state player updatedZones)
 
     let private placeSpellTrapFromHand
         (state: BoardState)
@@ -321,46 +347,63 @@ module Board =
         (cardId: CardId)
         (zoneIndex: int)
         (position: SpellTrapPosition)
-        =
+        : Result<BoardState, BoardError> =
         match tryCardInPlayerHand state player cardId with
-        | None -> state
+        | None ->
+            match Map.tryFind player state.Zones with
+            | None -> Error (PlayerZonesMissing player)
+            | Some _ -> Error (CardNotInHand (cardId, player))
         | Some (zones, card) ->
-            let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+            match List.tryItem zoneIndex zones.SpellTrapZones with
+            | None -> Error (InvalidZoneKind (FieldZone.SpellTrapZone zoneIndex))
+            | Some (Some _) -> Error (ZoneOccupied (FieldZone.SpellTrapZone zoneIndex, player))
+            | Some None ->
+                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
 
-            let updatedSpellTrapZones =
-                zones.SpellTrapZones
-                |> List.mapi (fun index existing ->
-                    if index = zoneIndex then
-                        Some fieldSpellTrap
-                    else
-                        existing)
+                let updatedSpellTrapZones =
+                    zones.SpellTrapZones
+                    |> List.mapi (fun index existing ->
+                        if index = zoneIndex then
+                            Some fieldSpellTrap
+                        else
+                            existing)
 
-            updateZones
-                state
-                player
-                {
-                    removeCardFromHand zones cardId with
-                        SpellTrapZones = updatedSpellTrapZones
-                }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            removeCardFromHand zones cardId with
+                                SpellTrapZones = updatedSpellTrapZones
+                        }
+                )
 
     let private placeFieldSpellFromHand
         (state: BoardState)
         (player: PlayerId)
         (cardId: CardId)
         (position: SpellTrapPosition)
-        =
+        : Result<BoardState, BoardError> =
         match tryCardInPlayerHand state player cardId with
-        | None -> state
+        | None ->
+            match Map.tryFind player state.Zones with
+            | None -> Error (PlayerZonesMissing player)
+            | Some _ -> Error (CardNotInHand (cardId, player))
         | Some (zones, card) ->
-            let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+            match zones.FieldZone with
+            | Some _ -> Error (ZoneOccupied (FieldSpellZone, player))
+            | None ->
+                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
 
-            updateZones
-                state
-                player
-                {
-                    removeCardFromHand zones cardId with
-                        FieldZone = Some fieldSpellTrap
-                }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            removeCardFromHand zones cardId with
+                                FieldZone = Some fieldSpellTrap
+                        }
+                )
 
     let private appendChain (state: BoardState) (cardId: CardId) =
         { state with Chain = state.Chain @ [ cardId ] }
@@ -370,14 +413,14 @@ module Board =
         (player: PlayerId)
         (cardId: CardId)
         (zoneIndex: int)
-        =
+        : Result<BoardState, BoardError> =
         match tryCardInPlayerHand state player cardId with
         | Some _ ->
             placeSpellTrapFromHand state player cardId zoneIndex FaceUp
-            |> fun afterPlace -> appendChain afterPlace cardId
+            |> Result.map (fun afterPlace -> appendChain afterPlace cardId)
         | None ->
             match Map.tryFind player state.Zones with
-            | None -> state
+            | None -> Error (PlayerZonesMissing player)
             | Some zones ->
                 match List.tryItem zoneIndex zones.SpellTrapZones |> Option.flatten with
                 | Some spellTrap when spellTrap.Card.id = cardId ->
@@ -396,18 +439,20 @@ module Board =
                             else
                                 existing)
 
-                    updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
-                    |> fun afterFaceUp -> appendChain afterFaceUp cardId
-                | _ -> state
+                    Ok (
+                        updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
+                        |> fun afterFaceUp -> appendChain afterFaceUp cardId
+                    )
+                | _ -> Error (CardNotOnField cardId)
 
-    let private activateFieldSpellAt (state: BoardState) (player: PlayerId) (cardId: CardId) =
+    let private activateFieldSpellAt (state: BoardState) (player: PlayerId) (cardId: CardId) : Result<BoardState, BoardError> =
         match tryCardInPlayerHand state player cardId with
         | Some _ ->
             placeFieldSpellFromHand state player cardId FaceUp
-            |> fun afterPlace -> appendChain afterPlace cardId
+            |> Result.map (fun afterPlace -> appendChain afterPlace cardId)
         | None ->
             match Map.tryFind player state.Zones with
-            | None -> state
+            | None -> Error (PlayerZonesMissing player)
             | Some zones ->
                 match zones.FieldZone with
                 | Some fieldSpell when fieldSpell.Card.id = cardId ->
@@ -418,9 +463,11 @@ module Board =
                             fieldSpell.EquippedTo
                             (Some state.TurnNumber)
 
-                    updateZones state player { zones with FieldZone = Some updatedFieldSpell }
-                    |> fun afterFaceUp -> appendChain afterFaceUp cardId
-                | _ -> state
+                    Ok (
+                        updateZones state player { zones with FieldZone = Some updatedFieldSpell }
+                        |> fun afterFaceUp -> appendChain afterFaceUp cardId
+                    )
+                | _ -> Error (CardNotOnField cardId)
 
     let private applyPhase (state: BoardState) (phase: Phase) =
         { state with Phase = phase }
@@ -433,21 +480,21 @@ module Board =
             PlayerTurn = opponentOf state.PlayerTurn
             TurnNumber = state.TurnNumber + 1 }
 
-    let private applyOne (state: BoardState) (event: Event) : BoardState =
+    let private applyOne (state: BoardState) (event: Event) : Result<BoardState, BoardError> =
         match event with
         | Summoned (cardId, zone, player) ->
             match zone with
             | FieldZone.MonsterZone zoneIndex ->
                 placeMonsterFromHand state player cardId zoneIndex FaceUpAttack true
             | FieldZone.SpellTrapZone _
-            | FieldSpellZone -> state
+            | FieldSpellZone -> Error (InvalidZoneKind zone)
 
         | SpecialSummoned (cardId, zone, player, position) ->
             match zone with
             | FieldZone.MonsterZone zoneIndex ->
                 placeMonsterFromHand state player cardId zoneIndex position false
             | FieldZone.SpellTrapZone _
-            | FieldSpellZone -> state
+            | FieldSpellZone -> Error (InvalidZoneKind zone)
 
         | Event.Set (cardId, zone, player) ->
             match zone with
@@ -460,7 +507,7 @@ module Board =
 
         | FlipSummoned cardId ->
             match findFieldMonster state cardId with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some (player, zones, zoneIndex, monster) ->
                 let updatedMonster = {
                     monster with
@@ -468,18 +515,18 @@ module Board =
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
 
-                updateMonsterInZone state player zones zoneIndex updatedMonster
+                Ok (updateMonsterInZone state player zones zoneIndex updatedMonster)
 
         | Flipped cardId ->
             match findFieldMonster state cardId with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some (player, zones, zoneIndex, monster) ->
                 let updatedMonster = { monster with Position = FaceUpDefense }
-                updateMonsterInZone state player zones zoneIndex updatedMonster
+                Ok (updateMonsterInZone state player zones zoneIndex updatedMonster)
 
         | ChangedPosition cardId ->
             match findFieldMonster state cardId with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some (player, zones, zoneIndex, monster) ->
                 let newPosition =
                     match monster.Position with
@@ -493,90 +540,102 @@ module Board =
                         PositionChangedOnTurn = Some state.TurnNumber
                 }
 
-                updateMonsterInZone state player zones zoneIndex updatedMonster
+                Ok (updateMonsterInZone state player zones zoneIndex updatedMonster)
 
         | DeclaredAttack (attackerCardId, _) ->
             match findFieldMonster state attackerCardId with
-            | None -> state
+            | None -> Error (CardNotOnField attackerCardId)
             | Some (player, zones, zoneIndex, monster) ->
                 let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
-                updateMonsterInZone state player zones zoneIndex updated
+                Ok (updateMonsterInZone state player zones zoneIndex updated)
 
         | Tributed cardId ->
             moveFieldCardToGraveyard state cardId
 
         | LifePointsLost (player, amount) ->
             let current = state.LifePoints.[player]
-            { state with LifePoints = state.LifePoints |> Map.add player (current - amount) }
+            Ok { state with LifePoints = state.LifePoints |> Map.add player (current - amount) }
 
         | LookedAtDeck (player, cardIds, _sourceCardId) ->
-            let zones = state.Zones.[player]
-            let count = List.length cardIds
+            match Map.tryFind player state.Zones with
+            | None -> Error (PlayerZonesMissing player)
+            | Some zones ->
+                let count = List.length cardIds
+                let available = List.length zones.Deck
 
-            if count = 0 || List.length zones.Deck < count then
-                state
-            else
-                let lookedCards, restDeck = List.splitAt count zones.Deck
+                if count = 0 || available < count then
+                    Error (DeckLookInvalid (player, count, available))
+                else
+                    let lookedCards, restDeck = List.splitAt count zones.Deck
 
-                let newEntries =
-                    lookedCards
-                    |> List.map (fun card -> { card = card; scope = Private player })
+                    let newEntries =
+                        lookedCards
+                        |> List.map (fun card -> { card = card; scope = Private player })
 
-                { updateZones state player { zones with Deck = restDeck } with
-                    AdditionalVisibility = state.AdditionalVisibility @ newEntries }
+                    Ok
+                        { updateZones state player { zones with Deck = restDeck } with
+                            AdditionalVisibility = state.AdditionalVisibility @ newEntries }
 
         | PlacedOnDeckTop cardId ->
             match state.AdditionalVisibility |> List.tryFind (fun entry -> entry.card.id = cardId) with
-            | None -> state
+            | None -> Error (VisibilityCardMissing cardId)
             | Some entry ->
                 match entry.scope with
-                | Public -> state
+                | Public -> Error (VisibilityScopeInvalid cardId)
                 | Private owner ->
-                    let zones = state.Zones.[owner]
-
-                    { updateZones state owner { zones with Deck = entry.card :: zones.Deck } with
-                        AdditionalVisibility =
-                            state.AdditionalVisibility
-                            |> List.filter (fun e -> e.card.id <> cardId) }
+                    match Map.tryFind owner state.Zones with
+                    | None -> Error (PlayerZonesMissing owner)
+                    | Some zones ->
+                        Ok
+                            { updateZones state owner { zones with Deck = entry.card :: zones.Deck } with
+                                AdditionalVisibility =
+                                    state.AdditionalVisibility
+                                    |> List.filter (fun e -> e.card.id <> cardId) }
 
         | Destroyed cardId ->
             moveFieldCardToGraveyard state cardId
-            |> fun afterGy -> removeVisibilityForCard afterGy cardId
+            |> Result.map (fun afterGy -> removeVisibilityForCard afterGy cardId)
 
         | Drawn (player, count) ->
-            applyDrawn state player count
+            Ok (applyDrawn state player count)
 
         | Revealed cardId ->
             match findFieldCardData state cardId with
-            | None -> state
+            | None -> Error (VisibilityUpdateFailed cardId)
             | Some (_, _, _, card) ->
-                { state with
-                    AdditionalVisibility =
-                        state.AdditionalVisibility @ [ { card = card; scope = Public } ] }
+                Ok
+                    { state with
+                        AdditionalVisibility =
+                            state.AdditionalVisibility @ [ { card = card; scope = Public } ] }
 
         | Unrevealed cardId ->
-            removeVisibilityForCard state cardId
+            if state.AdditionalVisibility |> List.exists (fun entry -> entry.card.id = cardId) then
+                Ok (removeVisibilityForCard state cardId)
+            else
+                Error (VisibilityUpdateFailed cardId)
 
         | ReturnedToHand cardId ->
             match findFieldMonster state cardId with
-            | None -> state
+            | None -> Error (CardNotOnField cardId)
             | Some (player, zones, zoneIndex, monster) ->
                 let updatedMonsterZones =
                     zones.MonsterZones
                     |> List.mapi (fun index existing -> if index = zoneIndex then None else existing)
 
-                updateZones
-                    state
-                    player
-                    {
-                        zones with
-                            MonsterZones = updatedMonsterZones
-                            Hand = zones.Hand @ [ monster.Card ]
-                    }
+                Ok (
+                    updateZones
+                        state
+                        player
+                        {
+                            zones with
+                                MonsterZones = updatedMonsterZones
+                                Hand = zones.Hand @ [ monster.Card ]
+                        }
+                )
 
         | LifePointsGained (player, amount) ->
             let current = state.LifePoints.[player]
-            { state with LifePoints = state.LifePoints |> Map.add player (current + amount) }
+            Ok { state with LifePoints = state.LifePoints |> Map.add player (current + amount) }
 
         | ModificationApplied (monsterCardId, modification) ->
             updateMonsterModifier state monsterCardId (fun monster ->
@@ -589,7 +648,7 @@ module Board =
                         monster.Modifications
                         |> List.filter (fun modification -> modificationSource modification <> sourceCard) })
 
-        | TurnEnded -> applyTurnEnded state
+        | TurnEnded -> Ok (applyTurnEnded state)
 
         | Equipped (equipCardId, monsterCardId) ->
             state.Zones
@@ -603,7 +662,7 @@ module Board =
                     | _ -> None)
                 |> List.tryPick id)
             |> function
-            | None -> state
+            | None -> Error (CardNotOnField equipCardId)
             | Some (player, zones, zoneIndex, fieldSpellTrap) ->
                 let updatedSpellTrap = { fieldSpellTrap with EquippedTo = Some monsterCardId }
 
@@ -615,7 +674,7 @@ module Board =
                         else
                             existing)
 
-                updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones }
+                Ok (updateZones state player { zones with SpellTrapZones = updatedSpellTrapZones })
 
         | Activated (cardId, zone, player) ->
             match zone with
@@ -623,49 +682,59 @@ module Board =
                 activateSpellTrapAt state player cardId zoneIndex
             | FieldSpellZone ->
                 activateFieldSpellAt state player cardId
-            | FieldZone.MonsterZone _ -> state
+            | FieldZone.MonsterZone _ -> Error (InvalidZoneKind zone)
 
         | Resolved cardId ->
-            { state with Chain = removeResolvedLink state.Chain cardId }
+            // Idempotent remove: Duel currently drops the link before emitting Resolved, so the
+            // board projection may already lack cardId until Board.Chain becomes authoritative.
+            match removeResolvedLink state.Chain cardId with
+            | None -> Ok state
+            | Some chain -> Ok { state with Chain = chain }
 
         | EnterDrawPhase ->
-            applyPhase state DrawPhase
+            Ok (applyPhase state DrawPhase)
 
         | EnterMainPhase1 ->
-            applyPhase state MainPhase1
+            Ok (applyPhase state MainPhase1)
 
         | EnterBattlePhaseStart ->
-            applyPhase state (BattlePhase BattleStep.Start)
+            Ok (applyPhase state (BattlePhase BattleStep.Start))
 
         | EnterBattleStep ->
-            applyPhase state (BattlePhase BattleStep.Battle)
+            Ok (applyPhase state (BattlePhase BattleStep.Battle))
 
         | EnterBattlePhaseEnd ->
-            applyPhase state (BattlePhase BattleStep.End)
+            Ok (applyPhase state (BattlePhase BattleStep.End))
 
         | EnterMainPhase2 ->
-            applyPhase state MainPhase2
+            Ok (applyPhase state MainPhase2)
 
         | EnterEndPhase ->
-            applyPhase state EndPhase
+            Ok (applyPhase state EndPhase)
 
         | EnterStartOfDamageStep context ->
-            applyDamageTiming state context DamageTiming.Start
+            Ok (applyDamageTiming state context DamageTiming.Start)
 
         | EnterBeforeDamageCalculation context ->
-            applyDamageTiming state context DamageTiming.BeforeDamageCalculation
+            Ok (applyDamageTiming state context DamageTiming.BeforeDamageCalculation)
 
         | EnterDamageCalculation (context, flipped) ->
-            applyDamageTiming state context (DamageTiming.DamageCalculation flipped)
+            Ok (applyDamageTiming state context (DamageTiming.DamageCalculation flipped))
 
         | EnterAfterDamageCalculation (context, flipped, destroyed) ->
-            applyDamageTiming state context (DamageTiming.AfterDamageCalculation (flipped, destroyed))
+            Ok (applyDamageTiming state context (DamageTiming.AfterDamageCalculation (flipped, destroyed)))
 
         | EnterEndOfDamageStep (context, destroyed) ->
-            applyDamageTiming state context (DamageTiming.End destroyed)
+            Ok (applyDamageTiming state context (DamageTiming.End destroyed))
 
         | GameOver (winner, reason) ->
-            { state with GameOver = Some (winner, reason) }
+            Ok { state with GameOver = Some (winner, reason) }
 
-    let apply (state: BoardState) (events: Events) : BoardState =
-        List.fold applyOne state events
+    let apply (state: BoardState) (events: Events) : Result<BoardState, BoardError> =
+        List.fold
+            (fun acc event ->
+                match acc with
+                | Error e -> Error e
+                | Ok current -> applyOne current event)
+            (Ok state)
+            events

@@ -74,6 +74,13 @@ type DuelError =
     /// <summary>Chosen <see cref="T:YugiohBot.Board.Target"/> is not among the pending resolution choices.</summary>
     /// <param name="target">The target the player selected.</param>
     | InvalidSelectTarget of target: Target
+    /// <summary>
+    /// <see cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
+    /// rejected a mechanical event.
+    /// </summary>
+    /// <param name="error">The board-layer failure.</param>
+    /// <seealso cref="T:YugiohBot.Board.Board.BoardError"/>
+    | BoardApply of error: Board.BoardError
 
 /// <summary>Setup failure when creating or rebinding a duel state.</summary>
 type SetupError =
