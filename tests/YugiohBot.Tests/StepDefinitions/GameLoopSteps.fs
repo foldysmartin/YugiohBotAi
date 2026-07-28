@@ -37,10 +37,25 @@ type GameLoopSteps() =
 
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards for the game loop`` (player, count) =
-        resetCardRegistry ()
-        let deck = makeDeck "LoopCard" (int count)
+        let playerId = parsePlayer player
 
-        match parsePlayer player with
+        let otherDeck =
+            match playerId with
+            | Player1 -> player2Deck
+            | Player2 -> player1Deck
+
+        // Full reset for isolation, then restore the other player's already-built deck bag.
+        resetCardRegistry ()
+        otherDeck |> List.iter rememberCard
+
+        let prefix =
+            match playerId with
+            | Player1 -> "P1LoopCard"
+            | Player2 -> "P2LoopCard"
+
+        let deck = makeDeck prefix (int count)
+
+        match playerId with
         | Player1 -> player1Deck <- deck
         | Player2 -> player2Deck <- deck
 

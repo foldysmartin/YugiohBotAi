@@ -26,7 +26,13 @@ module private Helpers =
     let firstPlayer (seed: int) : PlayerId =
         if seed % 2 = 0 then Player1 else Player2
 
+    let mutable private cardBag: Map<CardId, Card> = Map.empty
+
+    let clearCardBag () =
+        cardBag <- Map.empty
+
     let createSeededGame (seed: int) : DuelState =
+        clearCardBag ()
         let rng = System.Random(positiveSeed seed)
         let deck = makeDeck 10
 
@@ -105,8 +111,6 @@ module private Helpers =
         |> List.find (function
             | CardDefinition.Spell spell when spell.Key = "Forest" -> true
             | _ -> false)
-
-    let mutable private cardBag: Map<CardId, Card> = Map.empty
 
     let rememberCard (card: Card) =
         cardBag <- cardBag |> Map.add card.Data.id card

@@ -2,6 +2,7 @@ module YugiohBot.ArchitectureTests
 
 open System
 open System.IO
+open System.Text.RegularExpressions
 open System.Xml.Linq
 open Xunit
 
@@ -190,15 +191,12 @@ let private behaviouralTestRoots =
         Path.Combine(testsRoot, "YugiohBot.Tests")
     |]
 
-let private isBoardApplyCall (line: string) =
-    let trimmed = line.TrimStart()
+/// Token match for Board.apply call sites (qualified or not), including pipe/end-of-line forms.
+let private boardApplyCallPattern =
+    Regex(@"\b(?:YugiohBot\.Board\.)?Board\.apply\b", RegexOptions.Compiled)
 
-    not (isCommentOrBlankLine line)
-    && (trimmed.Contains("Board.apply ", StringComparison.Ordinal)
-        || trimmed.Contains("Board.apply(", StringComparison.Ordinal)
-        || trimmed.Contains("Board.apply<", StringComparison.Ordinal)
-        || trimmed.Contains("YugiohBot.Board.Board.apply ", StringComparison.Ordinal)
-        || trimmed.Contains("YugiohBot.Board.Board.apply(", StringComparison.Ordinal))
+let private isBoardApplyCall (line: string) =
+    not (isCommentOrBlankLine line) && boardApplyCallPattern.IsMatch(line)
 
 [<Fact>]
 let ``NoBoardApplyCalls under tests`` () =

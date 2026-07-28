@@ -215,22 +215,46 @@ type GameSteps() =
 
     [<Given>]
     member _.``player (.*) has a deck of (.*) cards`` (player, count) =
-        resetCardRegistry ()
-        let deck = makeDeck "Card" (int count)
+        let playerId = parsePlayer player
 
-        match parsePlayer player with
+        let otherDeck =
+            match playerId with
+            | Player1 -> player2Deck
+            | Player2 -> player1Deck
+
+        // Full reset for isolation, then restore the other player's already-built deck bag.
+        resetCardRegistry ()
+        otherDeck |> List.iter rememberCard
+
+        let prefix =
+            match playerId with
+            | Player1 -> "P1Card"
+            | Player2 -> "P2Card"
+
+        let deck = makeDeck prefix (int count)
+
+        match playerId with
         | Player1 -> player1Deck <- deck
         | Player2 -> player2Deck <- deck
 
     [<Given>]
     member _.``player (.*) has an ordered deck of (.*) distinct catalog cards`` (player, count) =
+        let playerId = parsePlayer player
+
+        let otherDeck =
+            match playerId with
+            | Player1 -> player2Deck
+            | Player2 -> player1Deck
+
         resetCardRegistry ()
+        otherDeck |> List.iter rememberCard
+
         let deck = orderedCatalogDeck ()
 
         if deck.Length <> int count then
             failwith $"orderedCatalogDeck returned {deck.Length} cards, expected {count}"
 
-        match parsePlayer player with
+        match playerId with
         | Player1 -> player1Deck <- deck
         | Player2 -> player2Deck <- deck
 
