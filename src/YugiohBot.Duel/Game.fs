@@ -66,7 +66,6 @@ module internal Game =
         | EnterBattleStep
         | EnterBattlePhaseEnd
         | Event.EnterMainPhase2
-        | Event.EnterEndPhase
         | GameOver _
         | Resolved _
         | EnterStartOfDamageStep _
@@ -393,8 +392,6 @@ module internal Game =
                     eventResolver.FoldEvents s [ TurnEnded ]
                     |> Result.bind (fun afterTurnEnded ->
                         if afterTurnEnded.GameOver.IsSome then
-                            Ok afterTurnEnded
-                        elif afterTurnEnded.PendingResolution.IsSome then
                             Ok afterTurnEnded
                         else
                             runDrawPhasePath duelState afterTurnEnded)

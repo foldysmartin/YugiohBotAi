@@ -38,7 +38,7 @@ Scenario: Face-down at controller's turn end stays on field
     And the chain is empty
     And no pending resolution is open
 
-Scenario: Opponent's turn end leaves face-up Worm Beast on field
+Scenario: Opponent's End Phase leaves face-up Worm Beast on field
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first

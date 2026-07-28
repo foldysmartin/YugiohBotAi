@@ -20,6 +20,7 @@ module Filters =
         let faceDown = FiltersImpl.Field.faceDown
         let isTrap = FiltersImpl.Field.isTrap
         let inSpellTrapZone = FiltersImpl.Field.inSpellTrapZone
+        let controlledByActivePlayer = FiltersImpl.Field.controlledByActivePlayer
         let allOf filters = FiltersImpl.Field.allOf filters
         let anyOf filters = FiltersImpl.Field.anyOf filters
 

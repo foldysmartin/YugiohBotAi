@@ -3038,6 +3038,25 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``zone (.*) already has a face-up attack illegal turn-ended monster "(.*)"`` (zoneIndex, monsterName) =
+        let current = requireState ()
+
+        if monsterName <> "Test Illegal TurnEnded" then
+            failwith $"Expected Test Illegal TurnEnded monster, got \"{monsterName}\""
+
+        state <-
+            Some(
+                placeTestIllegalTurnEndedMonsterInZone
+                    current
+                    (Duel.answeringPlayer current)
+                    (int zoneIndex)
+                    FaceUpAttack
+                    monsterName
+                    (current.Board.TurnNumber - 1)
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) zone (.*) already has a face-down defense look-reorder monster "(.*)" with (.*) atk and (.*) def`` (playerName, zoneIndex, monsterName, attack, defense) =
         let current = requireState ()
         let player = parsePlayer playerName
@@ -3664,6 +3683,12 @@ type GameSteps() =
         match applyError with
         | Some (InvalidSelectTarget (Target.Card _)) -> ()
         | _ -> failwith $"Expected InvalidSelectTarget Card, got {applyError}"
+
+    [<Then>]
+    member _.``the action fails with IllegalTurnEndedTrigger`` () =
+        match applyError with
+        | Some (IllegalTurnEndedTrigger _) -> ()
+        | _ -> failwith $"Expected IllegalTurnEndedTrigger, got {applyError}"
 
     [<Then>]
     member _.``player (.*) graveyard is empty`` (playerName) =

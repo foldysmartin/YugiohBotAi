@@ -66,7 +66,8 @@ module internal MonsterDefinitions =
 
     let theWickedWormBeast () =
         create "The Wicked Worm Beast" 3 1400 700 Beast Earth
-        |> withTrigger TurnEnd (returnAllMatching (Field.allOf [ self; Field.faceUp ]))
+        |> withTrigger OnEnterEndPhase (
+            returnAllMatching (Field.allOf [ self; Field.faceUp; Field.controlledByActivePlayer ]))
         |> build
 
     let cocoonOfEvolution () =

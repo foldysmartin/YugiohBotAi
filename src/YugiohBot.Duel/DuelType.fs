@@ -45,6 +45,7 @@ type DuelError =
     | CardAlreadyFaceUp of cardId: CardId
     | InvalidSelectTarget of target: Target
     | BoardApply of error: Board.BoardError
+    | IllegalTurnEndedTrigger of cardId: CardId
 
 type SetupError =
     | DeckTooSmall of PlayerId * required: int * actual: int

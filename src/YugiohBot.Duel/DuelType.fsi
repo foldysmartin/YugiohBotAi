@@ -81,6 +81,13 @@ type DuelError =
     /// <param name="error">The board-layer failure.</param>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardError"/>
     | BoardApply of error: Board.BoardError
+    /// <summary>
+    /// A <c>TurnEnded</c> trigger returned <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/>
+    /// or would open a chain. Post-<c>TurnEnded</c> triggers must resolve as direct event folds only.
+    /// </summary>
+    /// <param name="cardId">The card whose <c>TurnEnded</c> trigger violated the contract.</param>
+    /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    | IllegalTurnEndedTrigger of cardId: CardId
 
 /// <summary>Setup failure when creating or rebinding a duel state.</summary>
 type SetupError =

@@ -62,12 +62,18 @@ module Monster =
 
     /// <summary>Timing for mandatory automatic monster trigger effects.</summary>
     /// <remarks>
-    /// <c>TurnEnd</c> maps to <c>TurnEnded</c>. Triggers run before the board advances
-    /// <c>PlayerTurn</c> / <c>TurnNumber</c>.
+    /// <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.OnEnterEndPhase"/> maps to <c>EnterEndPhase</c> (Ep1).
+    /// <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/> maps to <c>TurnEnded</c> (after the board advances
+    /// <c>PlayerTurn</c> / <c>TurnNumber</c>). Post-<c>TurnEnded</c> resolutions must be direct event folds only:
+    /// no <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> and no chain links, else
+    /// <see cref="F:YugiohBot.Duel.DuelError.IllegalTurnEndedTrigger"/>.
     /// </remarks>
     /// <seealso cref="M:YugiohBot.CardEffects.Monster.withTrigger(YugiohBot.CardEffects.Monster.TriggerWhen,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.CardId,Microsoft.FSharp.Core.FSharpFunc{YugiohBot.Board.Board.BoardState,Microsoft.FSharp.Core.FSharpResult{YugiohBot.Duel.ActionResolution,YugiohBot.Duel.DuelError}}},YugiohBot.CardEffects.Monster.T)"/>
+    /// <seealso cref="F:YugiohBot.Duel.DuelError.IllegalTurnEndedTrigger"/>
     type TriggerWhen =
-        /// <summary>Fires on <c>TurnEnded</c> when this card's controller is the ending turn player.</summary>
+        /// <summary>Fires on <c>EnterEndPhase</c> for either player's field copy of this card.</summary>
+        | OnEnterEndPhase
+        /// <summary>Fires on <c>TurnEnded</c> for either player's field copy of this card.</summary>
         | TurnEnd
 
     /// <summary>
@@ -82,11 +88,14 @@ module Monster =
     /// <returns>A new <see cref="T:YugiohBot.CardEffects.Monster.T"/> with the trigger layer appended.</returns>
     /// <remarks>
     /// Delegates to internal monster builder implementation.
-    /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/>, resolves only when this card is on the field
-    /// and its controller is <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/> (pre-advance).
+    /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.OnEnterEndPhase"/>, resolves when this card is on the field
+    /// (either player) during <c>EnterEndPhase</c>.
+    /// For <see cref="F:YugiohBot.CardEffects.Monster.TriggerWhen.TurnEnd"/>, resolves when this card is on the field
+    /// (either player) after <c>TurnEnded</c> applies; must not request input or open a chain.
     /// </remarks>
     /// <seealso cref="T:YugiohBot.CardEffects.Monster.TriggerWhen"/>
     /// <seealso cref="T:YugiohBot.Duel.ActionResolution"/>
+    /// <seealso cref="F:YugiohBot.Duel.DuelError.IllegalTurnEndedTrigger"/>
     /// <seealso cref="M:YugiohBot.CardEffects.Targeting.returnAllMatching(YugiohBot.CardEffects.FieldTargetFilter,YugiohBot.Board.CardId,YugiohBot.Board.Board.BoardState)"/>
     val withTrigger:
         TriggerWhen

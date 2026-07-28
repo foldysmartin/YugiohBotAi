@@ -192,6 +192,10 @@ let ``Chain Resolve`` (scenario: XunitSerializableScenario) =
 let ``Event History`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
 
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.IllegalTurnEnded.feature")>]
+let ``Illegal TurnEnded`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
+
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FlipSummonWindows.feature")>]
 let ``Flip Summon Windows`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)

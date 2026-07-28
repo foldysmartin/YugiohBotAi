@@ -6,6 +6,7 @@ module internal MonsterDraftTriggerImpl =
 
     open YugiohBot.Duel
     type TriggerWhen =
+        | OnEnterEndPhase
         | TurnEnd
 
     let private resolutionFromResult (result: Result<ActionResolution, DuelError>) : ActionResolution option =
@@ -21,9 +22,14 @@ module internal MonsterDraftTriggerImpl =
         : Card =
         TriggerComposition.wrapTrigger (fun state event ->
             match when_, event with
+            | OnEnterEndPhase, Event.EnterEndPhase ->
+                match BoardQueries.findCardLocation state card.Data.id with
+                | Some (BoardQueries.OnField _) ->
+                    resolutionFromResult (resolveTrigger card.Data.id state)
+                | _ -> None
             | TurnEnd, TurnEnded ->
                 match BoardQueries.findCardLocation state card.Data.id with
-                | Some (BoardQueries.OnField (controller, _)) when controller = state.PlayerTurn ->
+                | Some (BoardQueries.OnField _) ->
                     resolutionFromResult (resolveTrigger card.Data.id state)
                 | _ -> None
             | _ -> None) card

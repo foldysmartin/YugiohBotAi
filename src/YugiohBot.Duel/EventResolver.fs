@@ -70,10 +70,16 @@ module internal EventResolver =
             match state.Zones.[player].FieldZone with
             | Some { Position = FaceUp } -> true
             | _ -> false
-        | _ -> true
+        | _ -> false
 
     let private collectContinuousCards (state: GameState) : Card list =
-        collectTriggerCards state
+        let playerTurn = state.PlayerTurn
+        let opponent = DuelStateAccess.opponent playerTurn
+
+        asCards state (
+            collectFieldCardDataForPlayer state playerTurn
+            @ collectFieldCardDataForPlayer state opponent
+        )
         |> List.filter (fun card -> shouldInvokeContinuousEffect state card)
 
     let private shouldSkipTriggerForCard (state: GameState) (event: Event) (card: Card) =
@@ -94,13 +100,14 @@ module internal EventResolver =
         let rec resolveEvent (state: GameState) (event: Event) : Result<GameState, DuelError> =
             match event with
             | TurnEnded ->
-                // Triggers see the ending PlayerTurn; Board.apply then advances turn.
-                match runTriggerEffects state TurnEnded with
-                | TriggerPaused pausedState -> Ok pausedState
-                | TriggerError error -> Error error
-                | TriggerComplete stateAfterTriggers ->
-                    hooks.ApplyEvent stateAfterTriggers TurnEnded
-                    |> Result.bind runContinuousEffects
+                // Apply TurnEnded first (advance turn), then both-players no-chain triggers.
+                hooks.ApplyEvent state TurnEnded
+                |> Result.bind (fun stateAfterApply ->
+                    match runTurnEndedTriggers stateAfterApply with
+                    | TriggerPaused _ ->
+                        failwith "TurnEnded trigger pass must not pause for input"
+                    | TriggerError error -> Error error
+                    | TriggerComplete stateAfterTriggers -> runContinuousEffects stateAfterTriggers)
             | _ when hooks.IsControlEvent event ->
                 hooks.ApplyEvent state event
             | _ ->
@@ -171,6 +178,47 @@ module internal EventResolver =
             match event with
             | FlipSummoned flipSummonedId when flipSummonedId = cardId -> true
             | _ -> false
+
+        and processTurnEndedTriggerResolution
+            (sourceCardId: CardId)
+            (state: GameState)
+            (resolution: ActionResolution)
+            : TriggerPassResult option =
+            match resolution with
+            | ActionResolution.AwaitingInput _ ->
+                Some (TriggerError (IllegalTurnEndedTrigger sourceCardId))
+            | ActionResolution.Resolvable resolve ->
+                match resolve (boardOf state) with
+                | [] -> None
+                | events ->
+                    match foldResolvedEvents state events with
+                    | Error error -> Some (TriggerError error)
+                    | Ok stateAfterEvents ->
+                        if stateAfterEvents.PendingResolution.IsSome
+                           || not stateAfterEvents.Chain.IsEmpty then
+                            Some (TriggerError (IllegalTurnEndedTrigger sourceCardId))
+                        else
+                            Some (TriggerComplete stateAfterEvents)
+
+        and runTurnEndedTriggers (state: GameState) : TriggerPassResult =
+            let cards = collectTriggerCards state
+
+            let rec loop remaining currentState =
+                match remaining with
+                | [] -> TriggerComplete currentState
+                | card :: rest when shouldSkipTriggerForCard currentState TurnEnded card ->
+                    loop rest currentState
+                | card :: rest ->
+                    let resolution = invokeTrigger card currentState TurnEnded
+
+                    match processTurnEndedTriggerResolution card.Data.id currentState resolution with
+                    | None -> loop rest currentState
+                    | Some (TriggerPaused _) ->
+                        TriggerError (IllegalTurnEndedTrigger card.Data.id)
+                    | Some (TriggerError error) -> TriggerError error
+                    | Some (TriggerComplete stateAfterEvents) -> loop rest stateAfterEvents
+
+            loop cards state
 
         and processTriggerResolution
             (sourceCardId: CardId)

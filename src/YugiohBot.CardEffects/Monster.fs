@@ -7,6 +7,7 @@ module Monster =
     type T = private Draft of MonsterBuilderImpl.MonsterDraft
 
     type TriggerWhen =
+        | OnEnterEndPhase
         | TurnEnd
 
     let create name level atk def monsterType attribute =
@@ -21,6 +22,7 @@ module Monster =
     let withTrigger when_ resolveTrigger (Draft draft) =
         let implWhen =
             match when_ with
+            | OnEnterEndPhase -> MonsterDraftTriggerImpl.OnEnterEndPhase
             | TurnEnd -> MonsterDraftTriggerImpl.TurnEnd
 
         MonsterBuilderImpl.withTrigger implWhen resolveTrigger draft |> Draft

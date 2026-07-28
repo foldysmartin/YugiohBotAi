@@ -78,6 +78,11 @@ module internal FiltersImpl =
             | Some zones -> zones.MonsterZones |> List.choose id
             | None -> []
 
+    let private fieldControlledByActivePlayer : FieldTargetFilter =
+        fun state _source ->
+            controlledByActivePlayer state
+            |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+
     let opponentMonster : FieldTargetFilter =
         fun state _source ->
             match state.Zones |> Map.tryFind (opponentOf state.PlayerTurn) with
@@ -206,6 +211,7 @@ module internal FiltersImpl =
         let faceDown = fieldFaceDown
         let isTrap = isTrap
         let inSpellTrapZone = inSpellTrapZone
+        let controlledByActivePlayer = fieldControlledByActivePlayer
         let allOf = fieldAllOf
         let anyOf = fieldAnyOf
 

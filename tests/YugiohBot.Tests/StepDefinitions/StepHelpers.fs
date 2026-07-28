@@ -466,6 +466,21 @@ let selfReturnerCard (name: string) : Card =
     |> build
     |> withDisplayName name
 
+/// <summary>
+/// Test-only monster whose <c>TurnEnded</c> trigger returns AwaitingInput (illegal post-TurnEnded contract).
+/// </summary>
+let testIllegalTurnEndedMonster (name: string) : Card =
+    create name 2 500 500 Warrior Earth
+    |> withTrigger TurnEnd (fun _cardId _state ->
+        Ok (
+            ActionResolution.AwaitingInput (
+                [ Pass ],
+                fun _ -> Ok (ActionResolution.Resolvable (fun _ -> []))
+            )
+        ))
+    |> build
+    |> withDisplayName name
+
 let blueMedicineCard (name: string) : Card =
     catalogCard "BlueMedicine" name
 
@@ -1653,6 +1668,22 @@ let placeSelfReturnerInZone
     (summonedOnTurn: int)
     : DuelState =
     placeCatalogMonsterInZoneWithCard state player zoneIndex position summonedOnTurn (selfReturnerCard name)
+
+let placeTestIllegalTurnEndedMonsterInZone
+    (state: DuelState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (name: string)
+    (summonedOnTurn: int)
+    : DuelState =
+    placeCatalogMonsterInZoneWithCard
+        state
+        player
+        zoneIndex
+        position
+        summonedOnTurn
+        (testIllegalTurnEndedMonster name)
 
 let playerHasCardInHand (state: DuelState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName

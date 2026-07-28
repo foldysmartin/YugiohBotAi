@@ -60,9 +60,10 @@ type [<NoEquality; NoComparison>] CardEffects = {
     triggerEffect: Board.BoardState -> Event -> ActionResolution
 
     /// <summary>
-    /// Ongoing buff reconciliation pass.
+    /// Ongoing buff reconciliation pass for face-up field cards only.
     /// Must return <see cref="F:YugiohBot.Duel.ActionResolution.Resolvable"/> only;
     /// <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/> is ignored during the continuous pass.
+    /// Graveyard, hand, deck, and face-down cards are not invoked.
     /// </summary>
     /// <returns><see cref="T:YugiohBot.Duel.ActionResolution"/> describing continuous effect outcomes.</returns>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>

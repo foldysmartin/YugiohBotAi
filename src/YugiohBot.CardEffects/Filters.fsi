@@ -161,6 +161,18 @@ module Filters =
         val inSpellTrapZone: FieldTargetFilter
 
         /// <summary>
+        /// Returns card ids of monsters in the <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>'s monster zones.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing the turn player's monster-zone targets.
+        /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
+        /// </returns>
+        /// <remarks>Delegates to internal filter implementation.</remarks>
+        /// <seealso cref="T:YugiohBot.CardEffects.FieldTargetFilter"/>
+        /// <seealso cref="P:YugiohBot.CardEffects.Filters.controlledByActivePlayer"/>
+        val controlledByActivePlayer: FieldTargetFilter
+
+        /// <summary>
         /// Returns the intersection of card ids selected by every filter in the list.
         /// </summary>
         /// <param name="filters">Candidate field-target filters to combine.</param>

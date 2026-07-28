@@ -64,6 +64,7 @@
     <EmbeddedResource Include="Features\JustDesserts.feature" />
     <EmbeddedResource Include="Features\ChainResolve.feature" />
     <EmbeddedResource Include="Features\EventHistory.feature" />
+    <EmbeddedResource Include="Features\IllegalTurnEnded.feature" />
     <EmbeddedResource Include="Features\FlipSummonWindows.feature" />
     <EmbeddedResource Include="Features\MidChainGameOver.feature" />
     <EmbeddedResource Include="Features\MidChainCardInput.feature" />
