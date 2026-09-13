@@ -1,0 +1,50 @@
+# Enforce a one-way layered project dependency graph
+
+## Status
+
+Accepted (retrospective)
+
+## Context
+
+The solution has several libraries (mechanical board, duel orchestration, card construction, card catalog, game loop, bots, console) plus behavioural and architecture tests. Without a clear dependency direction, lower layers start referencing higher ones (e.g. Board knowing about effects, or Duel depending on the card catalog), which collapses the Board/Duel split and makes builds and refactors brittle.
+
+The current `.fsproj` references already form a layered DAG. Ownership is roughly:
+
+- **Board** — pure mechanical state (`BoardState`, events, queries); no project references.
+- **Shuffle** — deck shuffle utility; no project references.
+- **Duel** — orchestration and public duel API; references Board and Shuffle.
+- **CardEffects** — card construction helpers (`Spell`, `Monster`, targeting/filters); references Duel and Board.
+- **Cards** — catalog and deck build; references CardEffects, Duel, Shuffle.
+- **GameLoop** — turn loop; references Duel.
+- **RandomPlayer** — random legal-action player; references GameLoop.
+- **Console** — host app; references Cards, Duel, GameLoop, RandomPlayer.
+- **Tests** — TickSpec / properties; reference Duel, CardEffects, Cards, GameLoop, RandomPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
+- **ArchitectureTests** — structural checks over source layout; no production project references.
+
+## Decision
+
+1. Dependencies may only point **down** the stack (toward Board/Shuffle), never up.
+2. Use this allowed direction (a project may reference projects above it in this list):
+
+```text
+YugiohBot.Shuffle
+YugiohBot.Board
+YugiohBot.Duel → Board, Shuffle
+YugiohBot.CardEffects → Duel, Board
+YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
+YugiohBot.GameLoop → Duel
+YugiohBot.RandomPlayer → GameLoop
+YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
+YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
+```
+
+3. Keep Board free of Duel/CardEffects/Cards references so mechanical apply stays independent of orchestration and card catalog.
+4. Put card *definitions* in Cards and card *construction/effect wiring helpers* in CardEffects; do not invert that (catalog must not become a dependency of Duel).
+
+## Consequences
+
+- New features must land in the correct layer; “quick” upward references are out of bounds.
+- Console and tests compose higher-level projects rather than reimplementing engine rules.
+- Direct `ProjectReference` edges are the living graph; reviewers should reject cycles or upward edges.
+- There is **no** dedicated ArchitectureTest today that asserts the full DAG; layering is maintained by project files and contributor docs. Broader structural enforcement is covered in ADR 0007 for other invariants.
+- Refreshing the README Projects table should match this stack.

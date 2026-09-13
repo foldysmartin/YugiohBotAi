@@ -2,19 +2,26 @@
 
 F# Yu-Gi-Oh duel engine developed as a test project for AI
 
+## Architecture
+
+Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md). Timing diagrams live in [`docs/duel/`](docs/duel/). Flow diagrams, one per user-facing flow, live in [`docs/plantuml/`](docs/plantuml/README.md).
+
 ## Projects
 
 | Project | Role |
 |---------|------|
-| `YugiohBot.Duel` | Core game types and logic (`createGame`, `actions`, `apply`) |
-| `YugiohBot.CardEffects` | Card construction (`monsterCard`) |
-| `YugiohBot.Cards` | Card pool, deck validation, and random deck build (`all`, `build`, `buildRandom`) |
+| `YugiohBot.Shuffle` | Deck shuffle utility |
+| `YugiohBot.Board` | Mechanical board state (`BoardState`, `Board.apply`, `BoardQueries`) |
+| `YugiohBot.Duel` | Duel orchestration and public API (`createGame`, `actions`, `apply`) |
+| `YugiohBot.CardEffects` | Card construction helpers (`Spell`, `Monster`, `Trap`, `Targeting`, `Filters`) |
+| `YugiohBot.Cards` | Card catalog and deck build (`all`, `build`, `buildRandom`) |
 | `YugiohBot.GameLoop` | Turn loop (`runDuel`) |
 | `YugiohBot.RandomPlayer` | Random legal-action player |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
-| `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) |
+| `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) and FsCheck properties |
+| `YugiohBot.ArchitectureTests` | Structural / boundary architecture checks |
 
-Library public APIs live in each project's `*.Public.fs` files. Internal implementation modules are not referenced across project boundaries.
+Library public APIs are published through paired `.fsi` / `.fs` signature files in each library project. Downstream code uses that surface only; unpaired implementation files are `internal`.
 
 ## Prerequisites
 
@@ -105,12 +112,19 @@ The console builds two random 40-card decks from the card pool, picks a random f
 ```text
 YugiohBot.slnx
 src/
-  YugiohBot.Duel/         # Duel.Public.fs, Game.fs (internal)
-  YugiohBot.CardEffects/  # CardEffects.Public.fs
-  YugiohBot.Cards/        # Cards.Public.fs
-  YugiohBot.GameLoop/     # GameLoop.Public.fs
-  YugiohBot.RandomPlayer/ # RandomPlayer.Public.fs
-  YugiohBot.Console/      # Program.fs, Display.fs, ConsolePlayer.fs
+  YugiohBot.Shuffle/
+  YugiohBot.Board/
+  YugiohBot.Duel/
+  YugiohBot.CardEffects/
+  YugiohBot.Cards/
+  YugiohBot.GameLoop/
+  YugiohBot.RandomPlayer/
+  YugiohBot.Console/
 tests/
-  YugiohBot.Tests/        # Features/, StepDefinitions/
+  YugiohBot.Tests/              # Features/, StepDefinitions/, Property/
+  YugiohBot.ArchitectureTests/
+docs/
+  adr/
+  duel/
+  plantuml/
 ```

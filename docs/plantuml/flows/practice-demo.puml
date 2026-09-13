@@ -1,0 +1,24 @@
+@startuml practice-demo
+!include <C4/C4_Dynamic>
+title Practice demos (--normal-spell-demo and friends)
+
+Container(console, "YugiohBot.Console", "F#", "Program.main · DemoCommon")
+Container(cards, "YugiohBot.Cards", "F#", "catalogCard · all")
+Container(duel, "YugiohBot.Duel", "F#", "createOnGoingGame · apply")
+Container(loop, "YugiohBot.GameLoop", "F#", "runDuel")
+Container(board, "YugiohBot.Board", "F#", "Board.create + Board.apply")
+
+Rel(console, cards, "1 --normal-spell-demo | --field-spell-demo | --equip-spell-demo | --moth-demo | --trap-demo", "in-process · catalogCard key · fillerDeck")
+Rel(console, board, "2 Board.create: MainPhase1, turn 1", "in-process")
+Rel(console, duel, "3 createOnGoingGame rebinds effect hooks", "in-process · no shuffle, no draw")
+Rel(console, loop, "4 runDuel resolvePlayer", "in-process · Player1 human, Player2 passive")
+Rel(loop, duel, "5 actions / apply", "in-process")
+Rel(duel, board, "6 fold the action's Events", "event fold")
+
+note right of console
+  passiveOpponent prefers Pass, then EnterEndPhase / EnterMainPhase2.
+  trap-demo uses trapResponseOpponent, which activates a legal trap first.
+  Demo setup failures failwith; there is no user-facing error path.
+  With no demo flag, Program runs the standard duel instead.
+end note
+@enduml

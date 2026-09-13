@@ -1,0 +1,32 @@
+# Prefer discriminated unions so invalid states are hard to represent
+
+## Status
+
+Accepted (retrospective)
+
+## Context
+
+A duel engine constantly deals with phases, battle sub-steps, positions, card kinds, and player actions. Encoding those as free-form strings or loosely typed records invites invalid combinations (“MainPhase” typos, actions that cannot exist in a phase, positions that monsters cannot hold) and pushes correctness into scattered runtime checks.
+
+F# discriminated unions and nested types let the type system carry much of that structure. The codebase already uses this style widely, for example:
+
+- `PlayerId`, `Position`, `Phase` (`BattlePhase of BattleStep`), `CardInfo`, `Event` on the Board side
+- `Action`, `DuelError`, `SetupError` on the Duel side
+
+Feature text and public APIs use the same whole-word vocabulary (`NormalSummon`, `Main Phase 1`), which matches the DU case names rather than abbreviations.
+
+## Decision
+
+1. Model phases, actions, positions, card info, and similar closed domains as **discriminated unions** (and nested DUs where structure matters), not as stringly-typed tags.
+2. Prefer making illegal combinations **unrepresentable** where practical (e.g. battle sub-structure under `BattlePhase of BattleStep`) over validating free strings after the fact.
+3. Keep engine logic matching on those unions; do not introduce parallel string enums for the same concepts in production code.
+4. Align public action/phase naming with whole words so Gherkin steps and API cases stay consistent (contributor naming conventions live with day-to-day rules, not as a separate architecture ADR).
+
+Runtime `Result` / error DUs (`BoardError`, `DuelError`) remain for dynamic illegality (occupied zone, action not in `actions` list, etc.); this decision does not claim every rule is encoded in types.
+
+## Consequences
+
+- Exhaustive matches surface new phases/actions at compile time when unions grow.
+- Call sites stay clearer (`EnterBattlePhase` vs a magic string).
+- Some dynamic rules still need explicit checks and error cases; types narrow the space but do not replace the rules engine.
+- Light enforcement is mainly code review and existing typed public surfaces in `.fsi` files; there is no ArchitectureTest that bans `string` phase names.

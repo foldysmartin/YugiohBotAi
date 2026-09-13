@@ -1,0 +1,29 @@
+@startuml standard-duel
+!include <C4/C4_Dynamic>
+title Standard duel (Human vs random AI)
+
+Container(console, "YugiohBot.Console", "F#", "runStandardDuel · ConsolePlayer prompt")
+Container(loop, "YugiohBot.GameLoop", "F#", "runDuel · Player type")
+Container(ai, "YugiohBot.RandomPlayer", "F#", "random legal action")
+Container(duel, "YugiohBot.Duel", "F#", "createGame / actions / apply")
+Container(board, "YugiohBot.Board", "F#", "BoardState + Board.apply")
+
+Rel(console, loop, "1 runDuel resolvePlayer initialState", "in-process · Player1 human, Player2 random")
+Rel(loop, duel, "2 actions state", "in-process")
+Rel_Up(loop, console, "3a answeringPlayer = Player1", "in-process · ConsolePlayer prints the board and prompts")
+Rel_Up(loop, ai, "3b answeringPlayer = Player2", "in-process · rng.Next legal.Length")
+Rel(loop, duel, "4 apply state action", "in-process")
+Rel(duel, board, "5 fold the action's Events", "event fold")
+Rel(loop, duel, "6 repeat while GameOver is None", "in-process · actions is [] once GameOver is set")
+Rel_Up(loop, console, "7 final DuelState, winner, reason", "in-process")
+
+note right of loop
+  A player that returns an action outside the legal list is re-prompted
+  (pickLegalAction recurses). An apply Error after a legal choice is a
+  failwith, not a retry.
+end note
+note right of console
+  Deck build failure or SetupError prints to stderr and exits 1.
+  GameOver present exits 0; otherwise exits 1.
+end note
+@enduml

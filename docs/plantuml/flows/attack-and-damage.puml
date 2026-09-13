@@ -1,0 +1,36 @@
+@startuml attack-and-damage
+!include <C4/C4_Dynamic>
+title Declare an attack and run the Damage Step
+
+Container(console, "YugiohBot.Console", "F#", "Attack attackerCardId target")
+Container(duel, "YugiohBot.Duel", "F#", "Game.resolveAttack")
+Container(board, "YugiohBot.Board", "F#", "Board.apply")
+
+Rel(console, duel, "1 Attack attackerCardId target", "in-process · BB1 idle only")
+Rel(duel, board, "2 DeclaredAttack", "event fold · emitted at BB1")
+Rel_Up(duel, console, "3 BB2 → BB3 fast windows", "in-process · turn player, then opponent")
+Rel(console, duel, "4 Pass through both windows", "in-process · run the Damage Step")
+Rel(duel, board, "5 BDS1 automatic sub-steps, then BDS2 destroy", "event fold")
+Rel(duel, board, "6 EnterBattleStep → BB1 idle", "event fold · skipped on GameOver")
+Rel_Up(duel, console, "7 Ok DuelState | Error DuelError", "in-process")
+
+note right of duel
+  Shorthand, as named in ../duel/:
+  BB1 = idle Battle Step, where an attack is declared
+  BB2 = turn-player fast window after DeclaredAttack
+  BB3 = opponent fast window after DeclaredAttack
+  BDS1 = automatic Damage Step sub-steps (no fast windows)
+  BDS2 = flip / trigger checkpoint at the end of the Damage Step
+end note
+note right of board
+  Rejects: AttackerNotInAttackPosition, MonsterAlreadyAttacked,
+  DirectAttackNotAllowed, CannotAttackOwnMonster, DefenderNotFound,
+  ActionNotAvailable outside Battle idle.
+  A face-down defender flips before EnterDamageCalculation.
+  LP loss and destruction are computed from the pre-damage board.
+  Lethal damage sets GameOver and stops before idle Battle.
+end note
+note bottom
+  Phase detail: ../duel/battle-step.puml and ../duel/damage-step.puml.
+end note
+@enduml

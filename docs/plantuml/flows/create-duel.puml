@@ -1,0 +1,27 @@
+@startuml create-duel
+!include <C4/C4_Dynamic>
+title Create a duel (opening hands → idle Main Phase 1)
+
+Container(console, "YugiohBot.Console", "F#", "runStandardDuel · random first player")
+Container(duel, "YugiohBot.Duel", "F#", "Duel.createGame · Game.createGame")
+Container(shuffle, "YugiohBot.Shuffle", "F#", "Fisher–Yates")
+Container(board, "YugiohBot.Board", "F#", "Board.create + Board.apply")
+
+Rel(console, duel, "1 createGame rng firstPlayer p1Deck p2Deck", "in-process")
+Rel(duel, shuffle, "2 shuffle both decks", "in-process")
+Rel(duel, board, "3 Board.create: StandbyPhase, turn 1, 8000 LP", "in-process")
+Rel(duel, board, "4 EnterDrawPhase → Drawn → EnterMainPhase1", "event fold")
+Rel_Up(duel, console, "5 Ok DuelState | Error SetupError", "in-process")
+
+note right of duel
+  Draw-phase fast windows D1 (turn player) and D2 (opponent)
+  auto-skip when empty before EnterMainPhase1.
+  Five-card opening hand per player; fewer yields DeckTooSmall.
+  Turn 1 skips Drawn but still enters Main Phase 1.
+  Every emitted event is appended to DuelState.EventHistory; no-op
+  applies are omitted. MissingCardEffects belongs to createOnGoingGame.
+end note
+note bottom
+  Phase-window detail: ../duel/draw.puml.
+end note
+@enduml

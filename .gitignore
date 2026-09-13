@@ -62,3 +62,5 @@ Desktop.ini
 spec.md
 temp/
 docs/specs/*
+
+.fake

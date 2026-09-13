@@ -1,0 +1,26 @@
+@startuml apply-action
+!include <C4/C4_Dynamic>
+title Apply a Main Phase action
+
+Container(console, "YugiohBot.Console", "F#", "one Action from Duel.actions")
+Container(duel, "YugiohBot.Duel", "F#", "Duel.apply → Game.apply")
+Container(board, "YugiohBot.Board", "F#", "Board.apply")
+
+Rel(console, duel, "1 action", "in-process")
+Rel(duel, board, "2 fold the action's Events", "event fold")
+Rel(duel, board, "3 fold trigger + continuous effect Events", "event fold")
+Rel_Up(duel, console, "4 Ok DuelState | Error DuelError", "in-process · Main Phase resumes at M2")
+
+note right of duel
+  Validation is per action: phase gate, card-in-hand, zone legality,
+  once-per-turn limits. Failures are DuelError values such as
+  ActionNotAvailable, CardNotInHand, ZoneOccupied, NormalSummonAlreadyUsed,
+  MonsterAlreadyAttacked. GameIsOver for any action after GameOver is set.
+  A summon, tribute, or position choice pauses as PendingResolution and
+  surfaces its choices through Duel.actions until the player answers.
+  Activate and phase changes branch to activate-and-chain.puml.
+end note
+note bottom
+  Main Phase windows: ../duel/main1.puml and ../duel/main2.puml.
+end note
+@enduml

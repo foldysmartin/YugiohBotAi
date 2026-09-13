@@ -1,0 +1,28 @@
+@startuml activate-and-chain
+!include <C4/C4_Dynamic>
+title Activate a card and resolve the chain
+
+Container(console, "YugiohBot.Console", "F#", "Activate cardId | Pass")
+Container(duel, "YugiohBot.Duel", "F#", "Game.applyActivate · Game.apply")
+Container(board, "YugiohBot.Board", "F#", "Board.apply")
+
+Rel(console, duel, "1 Activate cardId | Pass", "in-process · choice from Duel.actions")
+Rel(duel, board, "2 Activated → face-up, append Board.Chain", "event fold")
+Rel_Up(duel, console, "3 fast window: Activate | Pass", "in-process · opponent of the activator")
+Rel(console, duel, "4 next Activate | Pass", "in-process · activator window")
+Rel(duel, board, "5 resolveLIFO: Resolved per link", "event fold · last in, first out")
+Rel_Up(duel, console, "6 Ok DuelState | Error DuelError", "in-process · idle, or resume at M2")
+
+note right of duel
+  Windows open opponent first, then the activator. One Pass yields
+  priority; a window with no legal Activate auto-skips.
+  Activate at 3 or 4 adds a link and reopens both windows.
+  GameOver aborts the remaining links.
+  Activated appends the card id to BoardState.Chain; Resolved removes it.
+  DuelState.Chain mirrors that order and keeps the private resolve bodies.
+end note
+note bottom
+  Fast windows offer traps only; normal and equip spells come from
+  main-phase action aggregation.
+end note
+@enduml
