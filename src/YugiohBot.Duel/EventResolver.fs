@@ -134,6 +134,8 @@ module internal EventResolver =
             (continueWith: Action -> Result<ActionResolution, DuelError>)
             (declareAsChainLink: bool)
             : GameState =
+            // Owner override applies once, at the pause site. The continuation receives the
+            // caller's state (possibly a determinized world) and must not re-inject a snapshot.
             let stateWithOwner = withEffectOwnerAnsweringPlayer state sourceCardId
 
             { stateWithOwner with
@@ -142,20 +144,20 @@ module internal EventResolver =
                         CardInput (
                             sourceCardId,
                             choices,
-                            fun action ->
+                            fun supplied action ->
                                 match continueWith action with
                                 | Error error -> Error error
                                 | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
                                     Ok (
                                         pauseOnAwaitingInput
                                             sourceCardId
-                                            stateWithOwner
+                                            supplied
                                             nestedChoices
                                             nestedContinue
                                             declareAsChainLink
                                     )
                                 | Ok (ActionResolution.Resolvable resolve) ->
-                                    let cleared = { stateWithOwner with PendingResolution = None }
+                                    let cleared = { supplied with PendingResolution = None }
 
                                     if declareAsChainLink then
                                         let registered =

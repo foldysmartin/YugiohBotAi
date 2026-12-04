@@ -1699,6 +1699,69 @@ let setPlayerDeck (state: DuelState) (player: PlayerId) (deck: Card list) : Duel
     |> Map.add player { zones with Deck = CardDataProjection.ofCardList deck }
     |> withUpdatedZones state
 
+/// Reorders the cards the player could draw: the looked-at cards plus the deck beneath them.
+/// Card identities are preserved. The looked-at cards keep their count and stay on top in the
+/// given order; the deck below takes the rest of the order. Models the deck being settled
+/// differently while the player still has looked-at cards to place.
+let withLookedCardsAndDeckReordered
+    (state: DuelState)
+    (player: PlayerId)
+    (orderedNames: string list)
+    : DuelState =
+    let zones = state.Board.Zones.[player]
+
+    let ownPrivate =
+        state.Board.AdditionalVisibility
+        |> List.filter (fun entry ->
+            match entry.scope with
+            | Private owner -> owner = player
+            | Public -> false)
+
+    let otherVisibility =
+        state.Board.AdditionalVisibility
+        |> List.filter (fun entry ->
+            match entry.scope with
+            | Private owner -> owner <> player
+            | Public -> true)
+
+    let hidden = zones.Deck @ (ownPrivate |> List.map (fun entry -> entry.card))
+
+    let byName = hidden |> List.countBy cardDataName |> Map.ofList
+    let requested = orderedNames |> List.countBy id |> Map.ofList
+
+    if byName <> requested then
+        let describe (counts: Map<string, int>) =
+            counts |> Map.toList |> List.map (fun (name, count) -> $"{name}x{count}") |> String.concat ", "
+
+        failwith
+            $"The new order for {player} must use exactly the cards they could draw. Current: [{describe byName}] requested: [{describe requested}]"
+
+    let pools = System.Collections.Generic.Dictionary<string, CardData list>()
+
+    for card in hidden do
+        let key = cardDataName card
+        let existing = match pools.TryGetValue key with | true, items -> items | _ -> []
+        pools.[key] <- existing @ [ card ]
+
+    let ordered =
+        orderedNames
+        |> List.map (fun name ->
+            match pools.[name] with
+            | card :: rest ->
+                pools.[name] <- rest
+                card
+            | [] -> failwith $"The new order asks for \"{name}\" more times than the player has it.")
+
+    let lookCount = ownPrivate.Length
+    let looked, restDeck = List.splitAt lookCount ordered
+
+    let visibility =
+        otherVisibility @ (looked |> List.map (fun card -> { card = card; scope = Private player }))
+
+    state.Board.Zones
+    |> Map.add player { zones with Deck = restDeck }
+    |> withUpdatedZones { state with Board = { state.Board with AdditionalVisibility = visibility } }
+
 let deckTopNames (state: DuelState) (player: PlayerId) : string list =
     state.Board.Zones.[player].Deck |> List.map cardDataName
 

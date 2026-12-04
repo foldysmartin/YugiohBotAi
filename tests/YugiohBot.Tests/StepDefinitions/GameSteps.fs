@@ -3203,10 +3203,19 @@ type GameSteps() =
         state <- Some currentState
         applyError <- None
 
+    /// The deck is settled again while the player still has looked-at cards to place.
+    /// Card identities are preserved, so the pending continuation must resolve against this deck.
+    [<When>]
+    member _.``player (.*) looked cards and deck are now ordered (.*) before the reorder is finished`` (playerName, deckSpec) =
+        let current = BigEyeGameStepHelpers.requirePlayerState state playerName
+        let player = parsePlayer playerName
+        let ordered = parseQuotedCardNames deckSpec
+        state <- Some(withLookedCardsAndDeckReordered current player ordered)
+        applyError <- None
+
     [<When>]
     member _.``player (.*) attempts to place deck card "(.*)"`` (playerName, cardName) =
         let current = BigEyeGameStepHelpers.requirePlayerState state playerName
-
         match Duel.apply current (SelectTarget (Target.Card (lookupCardId cardName))) with
         | Ok _ -> failwith $"Expected Error from SelectTarget card {cardName}, got Ok"
         | Error e -> applyError <- Some e
