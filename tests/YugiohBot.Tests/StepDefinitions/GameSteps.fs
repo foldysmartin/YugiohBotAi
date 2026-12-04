@@ -495,7 +495,7 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
+        let zones = PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -504,9 +504,7 @@ type GameSteps() =
         rememberCard card
         state <-
             Some (
-                current.Board.Zones
-                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-                |> withUpdatedZones current
+                withUpdatedZones current { zones with MonsterZones = updatedMonsterZones } (Duel.answeringPlayer current)
             )
 
     [<Given>]
@@ -525,7 +523,7 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
+        let zones = PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -534,9 +532,7 @@ type GameSteps() =
         rememberCard card
         state <-
             Some (
-                current.Board.Zones
-                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-                |> withUpdatedZones current
+                withUpdatedZones current { zones with MonsterZones = updatedMonsterZones } (Duel.answeringPlayer current)
             )
 
     [<Given>]
@@ -555,7 +551,7 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
+        let zones = PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -564,9 +560,7 @@ type GameSteps() =
         rememberCard card
         state <-
             Some (
-                current.Board.Zones
-                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-                |> withUpdatedZones current
+                withUpdatedZones current { zones with MonsterZones = updatedMonsterZones } (Duel.answeringPlayer current)
             )
 
     [<Given>]
@@ -585,7 +579,7 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
+        let zones = PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -594,9 +588,7 @@ type GameSteps() =
         rememberCard card
         state <-
             Some (
-                current.Board.Zones
-                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-                |> withUpdatedZones current
+                withUpdatedZones current { zones with MonsterZones = updatedMonsterZones } (Duel.answeringPlayer current)
             )
 
     [<Given>]
@@ -615,7 +607,7 @@ type GameSteps() =
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
         }
 
-        let zones = current.Board.Zones.[(Duel.answeringPlayer current)]
+        let zones = PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones
 
         let updatedMonsterZones =
             zones.MonsterZones
@@ -624,9 +616,7 @@ type GameSteps() =
         rememberCard card
         state <-
             Some (
-                current.Board.Zones
-                |> Map.add (Duel.answeringPlayer current) { zones with MonsterZones = updatedMonsterZones }
-                |> withUpdatedZones current
+                withUpdatedZones current { zones with MonsterZones = updatedMonsterZones } (Duel.answeringPlayer current)
             )
 
     [<Given>]
@@ -1350,7 +1340,7 @@ type GameSteps() =
                 withUpdatedBoard
                     current
                     { current.Board with
-                        LifePoints = current.Board.LifePoints |> Map.add playerId (int lifePoints) }
+                        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = playerId then int lifePoints else current) current.Board.LifePoints }
             )
 
     [<Given>]
@@ -1745,7 +1735,7 @@ type GameSteps() =
     [<Then>]
     member _.``player (.*) has (.*) life points`` (player, lifePoints) =
         let current = requireState ()
-        Assert.Equal(int lifePoints, current.Board.LifePoints.[parsePlayer player])
+        Assert.Equal(int lifePoints, PlayerPair.get (parsePlayer player) current.Board.LifePoints)
 
     [<Then>]
     member _.``the game creation fails with DeckTooSmall`` () =
@@ -1870,7 +1860,7 @@ type GameSteps() =
         let current = requireState ()
 
         let assertEmptyZones (player: PlayerId) =
-            Assert.Equal<List<Board.FieldMonster option>>(List.init 5 (fun _ -> None), current.Board.Zones.[player].MonsterZones)
+            Assert.Equal<List<Board.FieldMonster option>>(List.init 5 (fun _ -> None), (PlayerPair.get player current.Board.Zones).MonsterZones)
 
         assertEmptyZones Player1
         assertEmptyZones Player2
@@ -1879,7 +1869,7 @@ type GameSteps() =
     member _.``player (.*) has 5 empty spell trap zones`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        let zones = current.Board.Zones.[player]
+        let zones = PlayerPair.get player current.Board.Zones
 
         Assert.Equal(BoardQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
         Assert.True(BoardQueries.allSpellTrapZonesEmpty zones)
@@ -1888,7 +1878,7 @@ type GameSteps() =
     member _.``player (.*) field zone is empty`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(BoardQueries.isFieldZoneEmpty current.Board.Zones.[player])
+        Assert.True(BoardQueries.isFieldZoneEmpty (PlayerPair.get player current.Board.Zones))
 
     [<Given>]
     [<When>]
@@ -2324,7 +2314,7 @@ type GameSteps() =
     member _.``player (.*) has an empty spell trap zone (.*)`` (playerName, zoneIndex) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(BoardQueries.isSpellTrapZoneEmpty current.Board.Zones.[player] (int zoneIndex))
+        Assert.True(BoardQueries.isSpellTrapZoneEmpty (PlayerPair.get player current.Board.Zones) (int zoneIndex))
 
     [<Given>]
     [<When>]
@@ -2449,8 +2439,8 @@ type GameSteps() =
     [<Then>]
     member _.``neither player has used normal summon this turn`` () =
         let current = requireState ()
-        Assert.Equal(None, current.Board.Zones.[Player1].NormalSummonOnTurn)
-        Assert.Equal(None, current.Board.Zones.[Player2].NormalSummonOnTurn)
+        Assert.Equal(None, (PlayerPair.get Player1 current.Board.Zones).NormalSummonOnTurn)
+        Assert.Equal(None, (PlayerPair.get Player2 current.Board.Zones).NormalSummonOnTurn)
 
     [<Then>]
     member _.``player (.*) deck list length is still (.*)`` (player, count) =
@@ -2464,7 +2454,7 @@ type GameSteps() =
     member _.``player (.*) in-game deck order differs from the ordered input deck`` (player) =
         let current = requireState ()
         let playerId = parsePlayer player
-        let zones = current.Board.Zones.[playerId]
+        let zones = PlayerPair.get playerId current.Board.Zones
 
         let inputDeck =
             match playerId with
@@ -2534,7 +2524,7 @@ type GameSteps() =
 
         Assert.Equal(
             Some current.Board.TurnNumber,
-            current.Board.Zones.[(Duel.answeringPlayer current)].NormalSummonOnTurn
+            (PlayerPair.get (Duel.answeringPlayer current) current.Board.Zones).NormalSummonOnTurn
         )
 
     [<Then>]
@@ -2901,7 +2891,7 @@ type GameSteps() =
         let current = requireState ()
         let playerId = parsePlayer player
 
-        match current.Board.Zones.[playerId].Graveyard with
+        match (PlayerPair.get playerId current.Board.Zones).Graveyard with
         | card :: _ ->
             match card.info with
             | CardInfo.Monster (cardName, _, _, _, _, _) -> Assert.Equal(name, cardName)
@@ -3148,14 +3138,9 @@ type GameSteps() =
         let card = create cardName 100 100 1 Warrior Earth |> build
         registerCard cardName card.Data.id
         rememberCard card
-        let zones = current.Board.Zones.[player]
+        let zones = PlayerPair.get player current.Board.Zones
 
-        state <-
-            Some (
-                current.Board.Zones
-                |> Map.add player { zones with Hand = card.Data :: zones.Hand }
-                |> withUpdatedZones current
-            )
+        state <- Some (withUpdatedZones current { zones with Hand = card.Data :: zones.Hand } player)
 
     [<When>]
     member _.``player (.*) attacks with "(.*)" targeting opponent "(.*)"`` (playerName, attackerName, defenderName) =
@@ -3731,7 +3716,7 @@ type GameSteps() =
     member _.``player (.*) graveyard is empty`` (playerName) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(List.isEmpty current.Board.Zones.[player].Graveyard)
+        Assert.True(List.isEmpty (PlayerPair.get player current.Board.Zones).Graveyard)
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*)`` (eventName: string) =

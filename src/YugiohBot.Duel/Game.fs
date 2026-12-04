@@ -14,8 +14,8 @@ module internal Game =
     let private spellTrapZoneCount = 5
     let private emptyMonsterZones = List.init monsterZoneCount (fun _ -> None)
     let private emptySpellTrapZones = List.init spellTrapZoneCount (fun _ -> None)
-    let private initialLifePoints =
-        Map.ofList [ Player1, startingLifePoints; Player2, startingLifePoints ]
+    let private initialLifePoints: PlayerPair<int> =
+        { Player1 = startingLifePoints; Player2 = startingLifePoints }
 
     let private opponentOf = DuelStateAccess.opponent
 
@@ -42,11 +42,11 @@ module internal Game =
         let dataOpt =
             match BoardQueries.findCardLocation state.Board cardId with
             | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
-                zones.[player].MonsterZones.[zoneIndex] |> Option.map (fun monster -> monster.Card)
+                (PlayerPair.get player zones).MonsterZones.[zoneIndex] |> Option.map (fun monster -> monster.Card)
             | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
-                zones.[player].SpellTrapZones.[zoneIndex] |> Option.map (fun spellTrap -> spellTrap.Card)
+                (PlayerPair.get player zones).SpellTrapZones.[zoneIndex] |> Option.map (fun spellTrap -> spellTrap.Card)
             | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-                zones.[player].FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card)
+                (PlayerPair.get player zones).FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card)
             | _ -> None
 
         dataOpt |> Option.bind (DuelStateAccess.tryGetCard state)
@@ -54,7 +54,7 @@ module internal Game =
     let private opponentHasMonsters (state: DuelState) =
         let opponent = opponentOf (DuelStateAccess.playerTurn state)
         let zones = DuelStateAccess.zones state
-        zones.[opponent].MonsterZones |> List.exists Option.isSome
+        (PlayerPair.get opponent zones).MonsterZones |> List.exists Option.isSome
 
     let private boardOf (state: DuelState) =
         DuelStateAccess.board state
@@ -120,7 +120,7 @@ module internal Game =
 
     let internal checkLifePointGameOver (state: GameState) : Result<GameState, DuelError> =
         state.LifePoints
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.tryFind (fun (_, lifePoints) -> lifePoints <= 0)
         |> function
             | None -> Ok state
@@ -164,7 +164,7 @@ module internal Game =
         let player = DuelStateAccess.playerTurn state
         let zones = DuelStateAccess.zones state
 
-        match zones.[player].FieldZone with
+        match (PlayerPair.get player zones).FieldZone with
         | None -> Ok state
         | Some { Card = card } -> foldEvents state [ Destroyed card.id ]
 
@@ -172,7 +172,7 @@ module internal Game =
         let opponent = opponentOf (DuelStateAccess.playerTurn state)
         let zones = DuelStateAccess.zones state
 
-        match zones.[opponent].FieldZone with
+        match (PlayerPair.get opponent zones).FieldZone with
         | Some { Position = FaceUp; Card = card } -> foldEvents state [ Destroyed card.id ]
         | _ -> Ok state
 
@@ -196,11 +196,11 @@ module internal Game =
         let zones = DuelStateAccess.zones state
 
         [
-            match zones.[player].FieldZone with
+            match (PlayerPair.get player zones).FieldZone with
             | Some { Card = card } -> yield Destroyed card.id
             | None -> ()
 
-            match zones.[opponent].FieldZone with
+            match (PlayerPair.get opponent zones).FieldZone with
             | Some { Position = FaceUp; Card = card } -> yield Destroyed card.id
             | _ -> ()
         ]
@@ -223,20 +223,20 @@ module internal Game =
         else
             match zone with
             | FieldZone.SpellTrapZone zoneIndex ->
-                match zones.[player].SpellTrapZones.[zoneIndex] with
+                match (PlayerPair.get player zones).SpellTrapZones.[zoneIndex] with
                 | None -> Error (CardNotOnField card.Data.id)
                 | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.Data.id)
                 | Some { Position = FaceDown } ->
                     Ok [ Activated (card.Data.id, FieldZone.SpellTrapZone zoneIndex, player) ]
             | FieldSpellZone ->
-                match zones.[player].FieldZone with
+                match (PlayerPair.get player zones).FieldZone with
                 | None -> Error (CardNotOnField card.Data.id)
                 | Some { Position = FaceUp } -> Error (CardAlreadyFaceUp card.Data.id)
                 | Some { Position = FaceDown } ->
                     let opponent = opponentOf player
 
                     let destroyEvents =
-                        match zones.[opponent].FieldZone with
+                        match (PlayerPair.get opponent zones).FieldZone with
                         | Some { Position = FaceUp; Card = oppCard } -> [ Destroyed oppCard.id ]
                         | _ -> []
 
@@ -306,7 +306,7 @@ module internal Game =
             []
         else
             let opponent = opponentOf (DuelStateAccess.playerTurn state)
-            let opponentZones = (DuelStateAccess.zones state).[opponent]
+            let opponentZones = PlayerPair.get opponent (DuelStateAccess.zones state)
 
             let opponentMonsters =
                 opponentZones.MonsterZones
@@ -603,7 +603,7 @@ module internal Game =
     let private collectBoardCardIds (state: DuelState) : CardId list =
         let fromZones =
             DuelStateAccess.zones state
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.collect (fun (_, zones) ->
                 (zones.Deck |> List.map (fun card -> card.id))
                 @ (zones.Hand |> List.map (fun card -> card.id))
@@ -637,29 +637,28 @@ module internal Game =
                 let p1Hand, p1Rest = List.splitAt openingHandSize p1Shuffled
                 let p2Hand, p2Rest = List.splitAt openingHandSize p2Shuffled
 
-                let zones =
-                    Map.ofList [
-                        Player1,
-                            {
-                                Deck = CardDataProjection.ofCardList p1Rest
-                                Hand = CardDataProjection.ofCardList p1Hand
-                                MonsterZones = emptyMonsterZones
-                                SpellTrapZones = emptySpellTrapZones
-                                FieldZone = None
-                                Graveyard = []
-                                NormalSummonOnTurn = None
-                            }
-                        Player2,
-                            {
-                                Deck = CardDataProjection.ofCardList p2Rest
-                                Hand = CardDataProjection.ofCardList p2Hand
-                                MonsterZones = emptyMonsterZones
-                                SpellTrapZones = emptySpellTrapZones
-                                FieldZone = None
-                                Graveyard = []
-                                NormalSummonOnTurn = None
-                            }
-                    ]
+                let zones: PlayerPair<PlayerZones> = {
+                    Player1 =
+                        {
+                            Deck = CardDataProjection.ofCardList p1Rest
+                            Hand = CardDataProjection.ofCardList p1Hand
+                            MonsterZones = emptyMonsterZones
+                            SpellTrapZones = emptySpellTrapZones
+                            FieldZone = None
+                            Graveyard = []
+                            NormalSummonOnTurn = None
+                        }
+                    Player2 =
+                        {
+                            Deck = CardDataProjection.ofCardList p2Rest
+                            Hand = CardDataProjection.ofCardList p2Hand
+                            MonsterZones = emptyMonsterZones
+                            SpellTrapZones = emptySpellTrapZones
+                            FieldZone = None
+                            Graveyard = []
+                            NormalSummonOnTurn = None
+                        }
+                }
 
                 let board =
                     Board.create
@@ -746,7 +745,7 @@ module internal Game =
 
         match BoardQueries.findCardLocation state.Board cardId with
         | Some (BoardQueries.InHand player) when player = DuelStateAccess.playerTurn state ->
-            let zones = zonesMap.[player]
+            let zones = PlayerPair.get player zonesMap
 
             match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
             | None -> Error (CardNotInHand cardId)

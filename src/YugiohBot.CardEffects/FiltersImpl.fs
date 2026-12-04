@@ -12,12 +12,12 @@ module internal FiltersImpl =
 
     let allFieldMonsters (state: Board.BoardState) : Board.FieldMonster list =
         state.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.collect (fun (_, zones) -> zones.MonsterZones |> List.choose id)
 
     let allFieldSpellTrapsWithController (state: Board.BoardState) : (PlayerId * Board.FieldSpellTrap) list =
         state.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.collect (fun (player, zones) ->
             let fromSpellTrapZones =
                 zones.SpellTrapZones
@@ -74,9 +74,9 @@ module internal FiltersImpl =
 
     let controlledByActivePlayer : Filter =
         fun state ->
-            match state.Zones |> Map.tryFind state.PlayerTurn with
-            | Some zones -> zones.MonsterZones |> List.choose id
-            | None -> []
+            PlayerPair.get state.PlayerTurn state.Zones
+            |> fun zones -> zones.MonsterZones
+            |> List.choose id
 
     let private fieldControlledByActivePlayer : FieldTargetFilter =
         fun state _source ->
@@ -85,12 +85,11 @@ module internal FiltersImpl =
 
     let opponentMonster : FieldTargetFilter =
         fun state _source ->
-            match state.Zones |> Map.tryFind (opponentOf state.PlayerTurn) with
-            | Some zones ->
+            PlayerPair.get (opponentOf state.PlayerTurn) state.Zones
+            |> fun zones ->
                 zones.MonsterZones
                 |> List.choose id
                 |> List.map (fun fieldMonster -> fieldMonster.Card.id)
-            | None -> []
 
     let monster : FieldTargetFilter =
         fun state _source ->
@@ -109,7 +108,7 @@ module internal FiltersImpl =
 
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> List.choose id)
 
     let private fieldTargetIds (spellTraps: Board.FieldSpellTrap list) =

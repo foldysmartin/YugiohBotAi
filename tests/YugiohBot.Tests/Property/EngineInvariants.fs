@@ -48,8 +48,8 @@ module private Helpers =
         + (zones.SpellTrapZones |> List.choose id |> List.length)
         + (if zones.FieldZone.IsSome then 1 else 0)
 
-    let cardCounts (state: DuelState) : Map<PlayerId, int> =
-        state.Board.Zones |> Map.map (fun _ zones -> zoneCardCount zones)
+    let cardCounts (state: DuelState) : PlayerPair<int> =
+        state.Board.Zones |> PlayerPair.map zoneCardCount
 
     let pickFirstListedAction (state: DuelState) : Action option =
         let listed = Duel.actions state
@@ -127,12 +127,12 @@ module private Helpers =
         rememberCard updated
         updated
 
-    let private cardDataById (zones: Map<PlayerId, PlayerZones>) (visibility: Board.AdditionalVisibility list) : Map<CardId, CardData> =
+    let private cardDataById (zones: PlayerPair<PlayerZones>) (visibility: Board.AdditionalVisibility list) : Map<CardId, CardData> =
         let addData map (data: CardData) = Map.add data.id data map
 
         let fromZones =
             zones
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.fold
                 (fun map (_, playerZones) ->
                     let map = playerZones.Deck |> List.fold addData map
@@ -156,7 +156,7 @@ module private Helpers =
 
         visibility |> List.fold (fun map entry -> addData map entry.card) fromZones
 
-    let private cardsFromExistingEffects (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : Card list =
+    let private cardsFromExistingEffects (state: DuelState) (zones: PlayerPair<PlayerZones>) : Card list =
         let dataById = cardDataById zones state.Board.AdditionalVisibility
 
         state.Effects
@@ -166,7 +166,7 @@ module private Helpers =
             | Some data -> Some { Data = data; Effects = effects }
             | None -> None)
 
-    let private rebindZones (state: DuelState) (zones: Map<PlayerId, PlayerZones>) : DuelState =
+    let private rebindZones (state: DuelState) (zones: PlayerPair<PlayerZones>) : DuelState =
         let board =
             Board.create
                 state.Board.PlayerTurn
@@ -205,7 +205,7 @@ module private Helpers =
     let setForestInFieldZone (state: DuelState) (displayName: string) (position: SpellTrapPosition) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
-        let zones = state.Board.Zones.[player]
+        let zones = PlayerPair.get player state.Board.Zones
 
         let fieldSpellTrap: FieldSpellTrap = {
             Card = spell.Data
@@ -215,18 +215,14 @@ module private Helpers =
             ActivatedOnTurn = None
         }
 
-        state.Board.Zones
-        |> Map.add player { zones with FieldZone = Some fieldSpellTrap }
-        |> rebindZones state
+        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with FieldZone = Some fieldSpellTrap } else current) state.Board.Zones)
 
     let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
-        let zones = state.Board.Zones.[player]
+        let zones = PlayerPair.get player state.Board.Zones
 
-        state.Board.Zones
-        |> Map.add player { zones with Hand = spell.Data :: zones.Hand }
-        |> rebindZones state
+        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with Hand = spell.Data :: zones.Hand } else current) state.Board.Zones)
 
 [<Property(MaxTest = 100)>]
 let ``Destroyed removes exactly one field occupant`` (seed: int) =
@@ -236,14 +232,14 @@ let ``Destroyed removes exactly one field occupant`` (seed: int) =
         Helpers.addForestToHand withField "NewField"
 
     let player = Duel.answeringPlayer state
-    let zones = state.Board.Zones.[player]
+    let zones = PlayerPair.get player state.Board.Zones
     let oldCardId = zones.FieldZone.Value.Card.id
     let beforeCount = Helpers.zoneCardCount zones
-    let newCardId = state.Board.Zones.[player].Hand |> List.head |> fun card -> card.id
+    let newCardId = (PlayerPair.get player state.Board.Zones).Hand |> List.head |> fun card -> card.id
 
     let afterState = Helpers.applyListedAction state (Action.Set newCardId)
 
-    let afterZones = afterState.Board.Zones.[player]
+    let afterZones = PlayerPair.get player afterState.Board.Zones
     let afterCount = Helpers.zoneCardCount afterZones
 
     Assert.Equal(beforeCount, afterCount)
