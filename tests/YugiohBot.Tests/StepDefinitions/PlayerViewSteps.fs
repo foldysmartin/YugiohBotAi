@@ -62,6 +62,10 @@ module private PlayerViewStepHelpers =
     let expectSameCards (expectedSpec: string) (actual: CardData list) =
         Assert.Equal<string list>(List.sort (parseQuotedCardNames expectedSpec), List.sort (names actual))
 
+    /// Events print their card ids with %A, so this sees an id in any field of any case.
+    let mentionsCard (cardId: CardId) (event: PlayerEvent) =
+        (sprintf "%A" event).Contains(string cardId)
+
 /// Steps that read PlayerView.project over the scenario state owned by GameSteps.
 type PlayerViewSteps(game: GameSteps) =
     let mutable view: PlayerState option = None
@@ -223,3 +227,34 @@ type PlayerViewSteps(game: GameSteps) =
         let available = PlayerPair.get (parsePlayer playerName) (requireView ()).NormalSummonAvailable
         let expected = (availability = "available")
         Assert.Equal(expected, available)
+
+    [<Then>]
+    member _.``the observed events include a deck look by player (.*) of (\d+) cards from "(.*)"``
+        (playerName: string, count: int, sourceName: string)
+        =
+        let expected = PlayerEvent.LookedAtDeck (parsePlayer playerName, positive count, lookupCardId sourceName)
+        Assert.Contains(expected, (requireView ()).EventHistory)
+
+    [<Then>]
+    member _.``the observed events include (\d+) cards placed on top of player (.*)'s deck`` (count: int, playerName: string) =
+        let placed = PlayerEvent.PlacedOnDeckTop (parsePlayer playerName)
+        Assert.Equal(count, (requireView ()).EventHistory |> List.filter ((=) placed) |> List.length)
+
+    [<Then>]
+    member _.``the observed events include a set by player (.*) in monster zone (\d)`` (playerName: string, zoneIndex: int) =
+        let expected = PlayerEvent.Set (FieldZone.MonsterZone zoneIndex, parsePlayer playerName)
+        Assert.Contains(expected, (requireView ()).EventHistory)
+
+    [<Then>]
+    member _.``no observed event mentions (.*)`` (names: string) =
+        let history = (requireView ()).EventHistory
+
+        for name in parseQuotedCardNames names do
+            let cardId = lookupCardId name
+            Assert.DoesNotContain(history, fun event -> PlayerViewStepHelpers.mentionsCard cardId event)
+
+    [<Then>]
+    member _.``the first observed event mentioning "(.*)" is its flip summon`` (name: string) =
+        let cardId = lookupCardId name
+        let firstMention = (requireView ()).EventHistory |> List.tryFind (PlayerViewStepHelpers.mentionsCard cardId)
+        Assert.Equal(Some (PlayerEvent.FlipSummoned cardId), firstMention)
