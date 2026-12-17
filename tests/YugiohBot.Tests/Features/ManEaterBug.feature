@@ -51,6 +51,24 @@ Scenario: Battle flip destroys without a chain
     And the chain is empty
     And no pending resolution is open
 
+Scenario: Battle flip that destroys itself is not destroyed again by battle
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And it is player 1's turn in Battle Phase on turn 2
+    And player 1 zone 0 already has a face-up attack monster "Scout" with 800 atk and 1000 def
+    And opponent zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug" with 450 atk and 600 def
+    When player 1 attacks with "Scout" targeting opponent "Man-Eater Bug"
+    Then resolving card is "Man-Eater Bug"
+    And every available action succeeds when applied
+    When the active player selects target "Man-Eater Bug"
+    Then player 2 zone 0 is empty
+    And player 2 graveyard top is "Man-Eater Bug"
+    And zone 0 has a face-up attack monster "Scout"
+    And the chain is empty
+    And no pending resolution is open
+
 Scenario: Target leaves field before resolve fizzles
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
