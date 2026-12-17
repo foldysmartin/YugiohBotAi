@@ -21,10 +21,6 @@ module Handle =
     let create state seat decisionIndex =
         { State = state; Seat = seat; DecisionIndex = decisionIndex }
 
-    let state handle = handle.State
-    let seat handle = handle.Seat
-    let decisionIndex handle = handle.DecisionIndex
-
 type Agent = Handle -> PlayerState -> Action list -> Action
 
 [<NoEquality; NoComparison>]
