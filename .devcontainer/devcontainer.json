@@ -1,0 +1,45 @@
+{
+  "name": "YugiohBotAi",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "10.0"
+    }
+  },
+  "initializeCommand": "mkdir -p \"$HOME/.claude/skills\" \"$HOME/.claude/rules\" && touch \"$HOME/.claude/CLAUDE.md\"",
+  "mounts": [
+    "source=claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    "source=${localEnv:HOME}/.claude/skills,target=/home/vscode/.claude/skills,type=bind,readonly",
+    "source=${localEnv:HOME}/.claude/rules,target=/home/vscode/.claude/rules,type=bind,readonly",
+    "source=${localEnv:HOME}/.claude/CLAUDE.md,target=/home/vscode/.claude/CLAUDE.md,type=bind,readonly",
+    "source=${localEnv:STACKED_PR_CLAUDE_HISTORY},target=/home/vscode/.claude/projects/-workspaces-${localWorkspaceFolderBasename},type=bind"
+  ],
+  "remoteEnv": {
+    "STACKED_PR_SANDBOX": "1",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    "GH_TOKEN": "${localEnv:STACKED_PR_BOT_TOKEN}",
+    "CLAUDE_CODE_OAUTH_TOKEN": "${localEnv:CLAUDE_CODE_OAUTH_TOKEN}",
+    "STACKED_PR_BOT_LOGIN": "${localEnv:STACKED_PR_BOT_LOGIN}",
+    "GIT_AUTHOR_NAME": "${localEnv:GIT_AUTHOR_NAME}",
+    "GIT_AUTHOR_EMAIL": "${localEnv:GIT_AUTHOR_EMAIL}",
+    "GIT_COMMITTER_NAME": "${localEnv:GIT_COMMITTER_NAME}",
+    "GIT_COMMITTER_EMAIL": "${localEnv:GIT_COMMITTER_EMAIL}",
+    "SSH_AUTH_SOCK": ""
+  },
+  "postCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude /home/vscode/.claude/projects && git config --global credential.https://github.com.helper '!gh auth git-credential'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "Ionide.Ionide-fsharp"
+      ],
+      "settings": {
+        "git.terminalAuthentication": false,
+        "github.gitAuthentication": false
+      }
+    }
+  }
+}
