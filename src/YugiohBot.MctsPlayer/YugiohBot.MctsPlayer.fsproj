@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="MctsPlayerType.fsi" />
+    <Compile Include="MctsPlayerType.fs" />
+    <Compile Include="MctsPlayerInternal.fs" />
+    <Compile Include="MctsPlayer.fsi" />
+    <Compile Include="MctsPlayer.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+    <ProjectReference Include="..\YugiohBot.PlayerView\YugiohBot.PlayerView.fsproj" />
+    <ProjectReference Include="..\YugiohBot.Shuffle\YugiohBot.Shuffle.fsproj" />
+  </ItemGroup>
+
+</Project>

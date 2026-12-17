@@ -19,8 +19,9 @@ The current `.fsproj` references already form a layered DAG. Ownership is roughl
 - **PlayerView** — redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`); references Duel and Board.
 - **GameLoop** — turn loop and the `Player` contract (`PlayerState -> Action list -> Action`); references Duel and PlayerView.
 - **RandomPlayer** — random legal-action player; references GameLoop.
+- **MctsPlayer** — search agent types and the leaf heuristic `MctsPlayer.evaluate`; references Duel, PlayerView, Shuffle (no GameLoop, no Cards).
 - **Console** — host app; references Cards, Duel, PlayerView, GameLoop, RandomPlayer.
-- **Tests** — TickSpec / properties; reference ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
+- **Tests** — TickSpec / properties; reference ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer, MctsPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
 - **ArchitectureTests** — structural checks over source layout; no production project references.
 
 ## Decision
@@ -38,8 +39,9 @@ YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
 YugiohBot.PlayerView → Duel, Board
 YugiohBot.GameLoop → Duel, PlayerView
 YugiohBot.RandomPlayer → GameLoop
+YugiohBot.MctsPlayer → Duel, PlayerView, Shuffle
 YugiohBot.Console → Duel, PlayerView, GameLoop, RandomPlayer, Cards
-YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer
+YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer, MctsPlayer
 ```
 
 3. Keep ValueObjects free of any project reference, and Board free of Duel/CardEffects/Cards references so mechanical apply stays independent of orchestration and card catalog.

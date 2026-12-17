@@ -22,6 +22,7 @@ let private libraryProjects =
         "YugiohBot.GameLoop"
         "YugiohBot.PlayerView"
         "YugiohBot.RandomPlayer"
+        "YugiohBot.MctsPlayer"
     |]
 
 let private projectSourceDirectory (projectName: string) =

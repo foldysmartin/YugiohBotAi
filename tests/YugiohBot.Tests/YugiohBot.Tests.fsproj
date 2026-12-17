@@ -20,6 +20,7 @@
     <Compile Include="Property\RandomPlay.fs" />
     <Compile Include="Property\EngineInvariants.fs" />
     <Compile Include="Property\PlayerViewInvariants.fs" />
+    <Compile Include="Property\MctsPlayerInvariants.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
 
@@ -96,6 +97,7 @@
     <ProjectReference Include="..\..\src\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.PlayerView\YugiohBot.PlayerView.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.RandomPlayer\YugiohBot.RandomPlayer.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.MctsPlayer\YugiohBot.MctsPlayer.fsproj" />
   </ItemGroup>
 
 </Project>
