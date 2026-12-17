@@ -16,8 +16,10 @@ module PlayerPair =
     val get: player: PlayerId -> pair: PlayerPair<'T> -> 'T
     /// <summary>Maps both entries with the same function.</summary>
     val map: mapping: ('T -> 'U) -> pair: PlayerPair<'T> -> PlayerPair<'U>
-    /// <summary>Maps both entries with a function that also receives the player.</summary>
-    val mapByPlayer: mapping: (PlayerId -> 'T -> 'U) -> pair: PlayerPair<'T> -> PlayerPair<'U>
+    /// <summary>Replaces the value for <paramref name="player"/>; the other entry is unchanged.</summary>
+    val set: player: PlayerId -> value: 'T -> pair: PlayerPair<'T> -> PlayerPair<'T>
+    /// <summary>Applies <paramref name="mapping"/> to the value for <paramref name="player"/> only.</summary>
+    val update: player: PlayerId -> mapping: ('T -> 'T) -> pair: PlayerPair<'T> -> PlayerPair<'T>
     /// <summary>Lists both entries as (player, value) pairs.</summary>
     val toList: pair: PlayerPair<'T> -> (PlayerId * 'T) list
 

@@ -79,11 +79,11 @@ let playerZones (state: DuelState) (player: PlayerId) : Board.PlayerZones =
 
 let setPlayerZones (state: DuelState) (player: PlayerId) (zones: Board.PlayerZones) : Board.BoardState =
     { state.Board with
-        Zones = PlayerPair.mapByPlayer (fun owner current -> if owner = player then zones else current) state.Board.Zones }
+        Zones = PlayerPair.set player zones state.Board.Zones }
 
 let setPlayerLifePoints (state: DuelState) (player: PlayerId) (lifePoints: int) : Board.BoardState =
     { state.Board with
-        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = player then lifePoints else current) state.Board.LifePoints }
+        LifePoints = PlayerPair.set player lifePoints state.Board.LifePoints }
 
 let deckCount (state: DuelState) (player: PlayerId) : int =
     (playerZones state player).Deck.Length
@@ -213,7 +213,7 @@ let private rebindFixtureState (state: DuelState) (zones: PlayerPair<Board.Playe
 
 /// Rebinds after replacing one player's zones; the other player's zones are untouched.
 let withUpdatedZones (state: DuelState) (updatedZones: Board.PlayerZones) (player: PlayerId) : DuelState =
-    rebindFixtureState state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then updatedZones else current) state.Board.Zones)
+    rebindFixtureState state (PlayerPair.set player updatedZones state.Board.Zones)
 
 let withUpdatedBoard (state: DuelState) (board: Board.BoardState) : DuelState =
     rebindFixtureBoard state board state.AnsweringPlayer
