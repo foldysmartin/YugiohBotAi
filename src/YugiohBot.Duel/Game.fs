@@ -1023,6 +1023,3 @@ module internal Game =
                 | Pass ->
                     Error (ActionNotAvailable Pass)
         )
-
-    let applyEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
-        withHistorySession state.RecentEvents (fun () -> foldEvents state events)
