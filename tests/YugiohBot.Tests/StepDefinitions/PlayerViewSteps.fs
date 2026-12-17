@@ -122,28 +122,29 @@ type PlayerViewSteps(game: GameSteps) =
         | other -> failwith $"Expected revealed {name} in opponent monster zone {zoneIndex}, got {other}"
 
     [<Then>]
-    member _.``the opponent's monster zone (\d) shows "(.*)" (face-up \w+) with (\d+) attack, (\d+) defense and (\d+) modifications``
-        (zoneIndex: string, name: string, position: string, attack: int, defense: int, modifications: int)
+    member _.``the (viewer's|opponent's) monster zone (\d) shows "(.*)" (face-up \w+) with (\d+) attack, (\d+) defense and (\d+) modifications``
+        (side: string, zoneIndex: string, name: string, position: string, attack: int, defense: int, modifications: int)
         =
-        match opponentMonsterAt zoneIndex with
-        | Some (OpponentMonster.FaceUp (card, shownPosition, shownAttack, shownDefense, shownModifications)) ->
-            Assert.Equal(name, cardDataName card)
-            Assert.Equal(PlayerViewStepHelpers.parseFaceUpPosition position, shownPosition)
-            Assert.Equal((attack, defense), (shownAttack, shownDefense))
-            Assert.Equal(modifications, shownModifications.Length)
-        | other -> failwith $"Expected face-up {name} in opponent monster zone {zoneIndex}, got {other}"
+        let shown =
+            match side with
+            | "viewer's" ->
+                match viewerMonsterAt zoneIndex with
+                | Some (ViewerMonster.FaceUp (card, shownPosition, shownAttack, shownDefense, shownModifications)) ->
+                    Some (card, shownPosition, shownAttack, shownDefense, shownModifications)
+                | _ -> None
+            | _ ->
+                match opponentMonsterAt zoneIndex with
+                | Some (OpponentMonster.FaceUp (card, shownPosition, shownAttack, shownDefense, shownModifications)) ->
+                    Some (card, shownPosition, shownAttack, shownDefense, shownModifications)
+                | _ -> None
 
-    [<Then>]
-    member _.``the viewer's monster zone (\d) shows "(.*)" (face-up \w+) with (\d+) attack, (\d+) defense and (\d+) modifications``
-        (zoneIndex: string, name: string, position: string, attack: int, defense: int, modifications: int)
-        =
-        match viewerMonsterAt zoneIndex with
-        | Some (ViewerMonster.FaceUp (card, shownPosition, shownAttack, shownDefense, shownModifications)) ->
+        match shown with
+        | Some (card, shownPosition, shownAttack, shownDefense, shownModifications) ->
             Assert.Equal(name, cardDataName card)
             Assert.Equal(PlayerViewStepHelpers.parseFaceUpPosition position, shownPosition)
             Assert.Equal((attack, defense), (shownAttack, shownDefense))
             Assert.Equal(modifications, shownModifications.Length)
-        | other -> failwith $"Expected face-up {name} in viewer monster zone {zoneIndex}, got {other}"
+        | None -> failwith $"Expected face-up {name} in the {side} monster zone {zoneIndex}"
 
     [<Then>]
     member _.``the viewer's monster zone (\d) is set with "(.*)"`` (zoneIndex: string, name: string) =
@@ -258,3 +259,15 @@ type PlayerViewSteps(game: GameSteps) =
         let cardId = lookupCardId name
         let firstMention = (requireView ()).EventHistory |> List.tryFind (PlayerViewStepHelpers.mentionsCard cardId)
         Assert.Equal(Some (PlayerEvent.FlipSummoned cardId), firstMention)
+
+    [<Then>]
+    member _.``the observed events include a special summon of "(.*)" by player (.*) in monster zone (\d)``
+        (name: string, playerName: string, zoneIndex: int)
+        =
+        let isThatSummon =
+            function
+            | PlayerEvent.SpecialSummoned (cardId, zone, player, _) ->
+                cardId = lookupCardId name && zone = FieldZone.MonsterZone zoneIndex && player = parsePlayer playerName
+            | _ -> false
+
+        Assert.Contains((requireView ()).EventHistory, isThatSummon)
