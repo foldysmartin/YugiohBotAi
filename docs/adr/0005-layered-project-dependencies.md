@@ -19,7 +19,7 @@ The current `.fsproj` references already form a layered DAG. Ownership is roughl
 - **PlayerView** — redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`); references Duel and Board.
 - **GameLoop** — turn loop and the `Player` contract (`PlayerState -> Action list -> Action`); references Duel and PlayerView.
 - **RandomPlayer** — random legal-action player; references GameLoop.
-- **MctsPlayer** — search agent types and the leaf heuristic `MctsPlayer.evaluate`; references Duel, PlayerView, Shuffle (no GameLoop, no Cards).
+- **MctsPlayer** — search agent types and the leaf heuristic `MctsPlayer.evaluate` and the match harness `MctsPlayer.runMatch`; references Duel, PlayerView, Shuffle (no GameLoop, no Cards).
 - **Console** — host app; references Cards, Duel, PlayerView, GameLoop, RandomPlayer.
 - **Tests** — TickSpec / properties; reference ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer, MctsPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
 - **ArchitectureTests** — structural checks over source layout; no production project references.

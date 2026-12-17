@@ -21,6 +21,11 @@ type SimulationConfig = {
 [<Sealed>]
 type Handle
 
+/// <summary>Operations on <see cref="T:YugiohBot.MctsPlayer.Handle"/>.</summary>
+module Handle =
+    /// <summary>Creates the handle for one decision.</summary>
+    val internal create: state: DuelState -> seat: PlayerId -> decisionIndex: int -> Handle
+
 /// <summary>A searching player: given the true-state handle, its observation and the legal actions, picks one.</summary>
 type Agent = Handle -> PlayerState -> Action list -> Action
 

@@ -17,6 +17,10 @@ type Handle = {
     DecisionIndex: int
 }
 
+module Handle =
+    let create state seat decisionIndex =
+        { State = state; Seat = seat; DecisionIndex = decisionIndex }
+
 type Agent = Handle -> PlayerState -> Action list -> Action
 
 [<Struct>]

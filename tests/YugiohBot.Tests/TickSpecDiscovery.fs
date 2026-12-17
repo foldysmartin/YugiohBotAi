@@ -211,3 +211,7 @@ let ``Mid-chain Card Input`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.PlayerView.feature")>]
 let ``Player View`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MctsMatch.feature")>]
+let ``Mcts Match`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)
