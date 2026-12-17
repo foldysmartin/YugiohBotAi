@@ -4,7 +4,7 @@
 
 Canonical architecture decisions live in [`docs/adr/`](docs/adr/README.md). Prefer those ADRs over restating layering, purity, signatures, or testing model here.
 
-Phase-window behaviour is drawn in [`docs/duel/`](docs/duel/); user-facing flows are C4 dynamic diagrams in [`docs/plantuml/`](docs/plantuml/README.md). Re-render with `docs/plantuml/render.sh` after editing a flow.
+Phase-window behaviour is drawn in [`docs/duel/`](docs/duel/); user-facing flows are sequence diagrams in [`docs/plantuml/`](docs/plantuml/README.md). Re-render with `docs/plantuml/render.sh` after editing a flow.
 
 ## Day-to-day rules
 
