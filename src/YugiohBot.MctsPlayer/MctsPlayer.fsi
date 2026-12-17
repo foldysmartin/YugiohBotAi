@@ -64,11 +64,21 @@ module MctsPlayer =
     /// <remarks>Pure and deterministic; the score weighs life points, face-up attack, hand and graveyard size, and normal summon availability.</remarks>
     val evaluate: viewer: PlayerId -> observation: PlayerState -> Reward
 
-    /// <summary>Creates a search agent that samples worlds and runs Monte Carlo search in each.</summary>
+    /// <summary>Default budget: 1000 iterations per world, 4 worlds, seed 42.</summary>
+    val defaultConfig: SimulationConfig
+
+    /// <summary>Creates a search agent that samples worlds and runs MCTS in each.</summary>
     /// <param name="config">The per-decision budget and the base seed.</param>
     /// <returns>An agent to seat in <see cref="M:YugiohBot.MctsPlayer.MctsPlayer.runMatch(YugiohBot.MctsPlayer.MatchSetup)"/>.</returns>
-    /// <remarks>Deterministic for a given config, observation, and decision; always returns a legal action.
-    /// A single legal action is returned without search.</remarks>
+    /// <remarks>
+    /// Each decision samples <c>WorldsPerDecision</c> worlds from the handle's true state (the opponent's
+    /// unseen hand and deck reshuffled together, the agent's own deck reshuffled), runs
+    /// <c>IterationsPerDecision</c> UCB1 iterations in each world in parallel, and returns the action with
+    /// the most root visits summed across worlds; ties go to the earliest legal action. A world in which
+    /// an action fails to apply is discarded; if every world is discarded the first legal action is returned.
+    /// A single legal action is returned without search.
+    /// Deterministic for a given config, observation, and decision; always returns a legal action.
+    /// </remarks>
     val createAgent: config: SimulationConfig -> Agent
 
     /// <summary>Plays one duel between two seated agents.</summary>

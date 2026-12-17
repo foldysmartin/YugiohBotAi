@@ -33,3 +33,11 @@ Scenario: the same seed produces the same winner and event history
     When a match is played with a searching agent as player 1 against a random agent, match seed 7
     And the same match is played again
     Then both matches have the same winner and the same event history
+
+Scenario: the default search budget
+    Then the default search config has 1000 iterations per decision, 4 worlds and seed 42
+
+Scenario: a searching agent falls back to the first listed action when every sampled world fails
+    Given two random decks of 12 cards for a match with seed 7
+    When a searching agent is asked to choose between an action no world can apply and the real legal actions
+    Then it returns the action no world can apply
