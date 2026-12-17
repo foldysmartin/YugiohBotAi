@@ -64,6 +64,13 @@ module MctsPlayer =
     /// <remarks>Pure and deterministic; the score weighs life points, face-up attack, hand and graveyard size, and normal summon availability.</remarks>
     val evaluate: viewer: PlayerId -> observation: PlayerState -> Reward
 
+    /// <summary>Creates a search agent that samples worlds and runs Monte Carlo search in each.</summary>
+    /// <param name="config">The per-decision budget and the base seed.</param>
+    /// <returns>An agent to seat in <see cref="M:YugiohBot.MctsPlayer.MctsPlayer.runMatch(YugiohBot.MctsPlayer.MatchSetup)"/>.</returns>
+    /// <remarks>Deterministic for a given config, observation, and decision; always returns a legal action.
+    /// A single legal action is returned without search.</remarks>
+    val createAgent: config: SimulationConfig -> Agent
+
     /// <summary>Plays one duel between two seated agents.</summary>
     /// <param name="setup">The seed, first player, and each seat's deck and agent.</param>
     /// <returns><c>Error</c> when the duel cannot be set up from the decks; otherwise the finished match.</returns>

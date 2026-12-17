@@ -43,6 +43,12 @@ type MctsMatchSteps() =
         player2Deck <- deck2
 
     [<Given>]
+    member _.``two random decks of (.*) cards for a match with seed (.*)`` (count, seed) =
+        let _, deck1, deck2 = buildSeededRandomDecks (int seed)
+        player1Deck <- List.truncate (int count) deck1
+        player2Deck <- List.truncate (int count) deck2
+
+    [<Given>]
     member _.``player (.*) has a deck of (.*) cards for a match`` (player, count) =
         let playerId = parsePlayer player
 
@@ -59,6 +65,20 @@ type MctsMatchSteps() =
         let firstPlayer = parsePlayer player
         lastSetup <- Some(int seed, firstPlayer, agentFor)
         matchOutcome <- Some(play (int seed) firstPlayer agentFor)
+
+    [<When>]
+    member _.``a match is played with a searching agent as player (.*) against a random agent, match seed (.*)``(player, seed) =
+        let searcher = parsePlayer player
+        let searcherSide = if searcher = Player1 then 1 else 2
+
+        let agentFor side =
+            if side = searcherSide then
+                MctsPlayer.createAgent (searchConfig 10 2 (int seed))
+            else
+                randomAgentFor (int seed * 10 + side)
+
+        lastSetup <- Some(int seed, Player1, agentFor)
+        matchOutcome <- Some(play (int seed) Player1 agentFor)
 
     [<When>]
     member _.``the same match is played again`` () =

@@ -8,6 +8,8 @@
     <Compile Include="MctsPlayerType.fsi" />
     <Compile Include="MctsPlayerType.fs" />
     <Compile Include="MctsPlayerInternal.fs" />
+    <Compile Include="MctsWorld.fs" />
+    <Compile Include="MctsSearch.fs" />
     <Compile Include="MctsPlayer.fsi" />
     <Compile Include="MctsPlayer.fs" />
   </ItemGroup>

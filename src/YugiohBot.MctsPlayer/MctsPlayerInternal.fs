@@ -22,7 +22,7 @@ module internal MctsPlayerInternal =
         Scale = 1000.0
     }
 
-    let private opponentOf =
+    let opponentOf =
         function
         | Player1 -> Player2
         | Player2 -> Player1

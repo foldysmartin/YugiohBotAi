@@ -40,6 +40,9 @@ module MctsPlayer =
     let evaluate (viewer: PlayerId) (observation: PlayerState) : Reward =
         Reward(MctsPlayerInternal.evaluate viewer observation)
 
+    let createAgent (config: SimulationConfig) : Agent =
+        fun handle _ legal -> MctsSearch.decide config handle.State handle.Seat handle.DecisionIndex legal
+
     let private seatOf (setup: MatchSetup) (player: PlayerId) = PlayerPair.get player setup.Seats
 
     let private playDecisions (setup: MatchSetup) (initial: DuelState) : MatchResult =
