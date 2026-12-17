@@ -42,6 +42,7 @@ Scenario: ATK vs ATK equal ATK both destroyed
     And the active player attacks with "TwinA" targeting opponent "TwinB"
     Then zone 0 is empty
     And opponent zone 1 is empty
+    And the event history does not contain LifePointsLost
     And player 1 graveyard top is "TwinA"
     And player 2 graveyard top is "TwinB"
     And player 1 has 8000 life points
@@ -259,6 +260,7 @@ Scenario: ATK vs DEF tie damages neither
     And the active player enters Battle Phase
     And the active player attacks with "Knight" targeting opponent "Wall"
     Then opponent zone 1 has a face-up defense monster "Wall"
+    And the event history does not contain LifePointsLost
     And player 1 has 8000 life points
     And player 2 has 8000 life points
     And zone 0 has a face-up attack monster "Knight"

@@ -1,5 +1,7 @@
 namespace YugiohBot.Board
 
+open YugiohBot.ValueObjects
+
 type PlayerId =
     | Player1
     | Player2
@@ -217,15 +219,15 @@ type Event =
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
-    | LifePointsLost of player: PlayerId * amount: int
+    | LifePointsLost of player: PlayerId * amount: Positive<int>
     | LookedAtDeck of player: PlayerId * cardIds: CardId list * sourceCardId: CardId
     | PlacedOnDeckTop of cardId: CardId
-    | Drawn of player: PlayerId * count: int
+    | Drawn of player: PlayerId * count: Positive<int>
     | Revealed of cardId: CardId
     | Unrevealed of cardId: CardId
     | Activated of cardId: CardId * zone: FieldZone * player: PlayerId
     | Resolved of cardId: CardId
-    | LifePointsGained of player: PlayerId * amount: int
+    | LifePointsGained of player: PlayerId * amount: Positive<int>
     | Destroyed of cardId: CardId
     | ReturnedToHand of cardId: CardId
     | ModificationApplied of monsterCardId: CardId * modification: Modification

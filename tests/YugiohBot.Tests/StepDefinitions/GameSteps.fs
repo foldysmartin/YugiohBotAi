@@ -3,6 +3,7 @@ namespace YugiohBot.Tests.StepDefinitions
 open TickSpec
 open global.Xunit
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 open YugiohBot.Duel
 open YugiohBot.CardEffects.Monster
 open StepHelpers
@@ -329,7 +330,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -344,7 +345,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -362,8 +363,8 @@ type GameSteps() =
                     name
                     100
                     100
-                    (current.Board.TurnNumber - 1)
-                    (Some current.Board.TurnNumber)
+                    (Positive.value current.Board.TurnNumber - 1)
+                    (Some (Positive.value current.Board.TurnNumber))
             )
 
     [<Given>]
@@ -379,7 +380,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpDefense
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -398,7 +399,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -416,7 +417,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -436,7 +437,7 @@ type GameSteps() =
                     (int def)
                     (int attackModifier)
                     0
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -456,7 +457,7 @@ type GameSteps() =
                     (int def)
                     (int attackModifier)
                     (int defenseModifier)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -476,7 +477,7 @@ type GameSteps() =
                     (int def)
                     6
                     Machine
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -489,7 +490,7 @@ type GameSteps() =
         let fieldMonster: FieldMonster = {
             Card = card.Data
             Position = FaceUpAttack
-            SummonedOnTurn = current.Board.TurnNumber - 1
+            SummonedOnTurn = Positive.value current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
@@ -517,7 +518,7 @@ type GameSteps() =
         let fieldMonster: FieldMonster = {
             Card = card.Data
             Position = FaceUpAttack
-            SummonedOnTurn = current.Board.TurnNumber - 1
+            SummonedOnTurn = Positive.value current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
@@ -545,7 +546,7 @@ type GameSteps() =
         let fieldMonster: FieldMonster = {
             Card = card.Data
             Position = FaceUpAttack
-            SummonedOnTurn = current.Board.TurnNumber - 1
+            SummonedOnTurn = Positive.value current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
@@ -573,7 +574,7 @@ type GameSteps() =
         let fieldMonster: FieldMonster = {
             Card = card.Data
             Position = FaceUpAttack
-            SummonedOnTurn = current.Board.TurnNumber - 1
+            SummonedOnTurn = Positive.value current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
@@ -601,7 +602,7 @@ type GameSteps() =
         let fieldMonster: FieldMonster = {
             Card = card.Data
             Position = FaceUpAttack
-            SummonedOnTurn = current.Board.TurnNumber - 1
+            SummonedOnTurn = Positive.value current.Board.TurnNumber - 1
             PositionChangedOnTurn = None
             AttackedOnTurn = None
             Modifications = modificationsFromShorthand (int attackModifier) (int defenseModifier)
@@ -637,7 +638,7 @@ type GameSteps() =
                     (int def)
                     6
                     Machine
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -657,7 +658,7 @@ type GameSteps() =
                     (int def)
                     4
                     Aqua
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -678,7 +679,7 @@ type GameSteps() =
                     (int def)
                     4
                     Aqua
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -698,7 +699,7 @@ type GameSteps() =
                     (int def)
                     5
                     Fairy
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -719,7 +720,7 @@ type GameSteps() =
                     (int def)
                     5
                     Fairy
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -739,7 +740,7 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -760,7 +761,7 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -781,7 +782,7 @@ type GameSteps() =
                     4
                     Warrior
                     Dark
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -803,7 +804,7 @@ type GameSteps() =
                     4
                     Warrior
                     Dark
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -940,7 +941,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -960,7 +961,7 @@ type GameSteps() =
                     (int def)
                     1
                     Zombie
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -978,7 +979,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -999,7 +1000,7 @@ type GameSteps() =
                     (int def)
                     1
                     Insect
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1017,7 +1018,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1036,7 +1037,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1054,7 +1055,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1073,7 +1074,7 @@ type GameSteps() =
                     (int atk)
                     (int def)
                     4
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1093,7 +1094,7 @@ type GameSteps() =
                     (int atk)
                     (int def)
                     4
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1112,7 +1113,7 @@ type GameSteps() =
                     (int atk)
                     (int def)
                     4
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1133,7 +1134,7 @@ type GameSteps() =
                     4
                     Fish
                     Water
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1155,7 +1156,7 @@ type GameSteps() =
                     4
                     Fish
                     Water
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1171,7 +1172,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpAttack
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1188,7 +1189,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpAttack
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1204,7 +1205,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1221,7 +1222,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1270,7 +1271,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1289,7 +1290,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1307,7 +1308,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1326,7 +1327,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -1358,7 +1359,7 @@ type GameSteps() =
                     name
                     (int atk)
                     (int def)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<When>]
@@ -1707,13 +1708,13 @@ type GameSteps() =
         let target = int turnNumber
         let mutable current = requireState ()
 
-        while current.Board.TurnNumber < target do
+        while Positive.value current.Board.TurnNumber < target do
             match Duel.apply current endTurn with
             | Ok next -> current <- passThroughFastActionWindows next
             | Error e -> failwith $"Expected Ok from EnterEndPhase while advancing to turn {target}, got Error {e}"
 
-        if current.Board.TurnNumber <> target then
-            failwith $"Expected turn {target} after advancing, got {current.Board.TurnNumber}"
+        if Positive.value current.Board.TurnNumber <> target then
+            failwith $"Expected turn {target} after advancing, got {Positive.value current.Board.TurnNumber}"
 
         state <- Some current
         applyError <- None
@@ -1783,7 +1784,7 @@ type GameSteps() =
 
     [<Then>]
     member _.``turn number is (.*)`` (turnNumber) =
-        Assert.Equal(int turnNumber, (requireState ()).Board.TurnNumber)
+        Assert.Equal(int turnNumber, Positive.value (requireState ()).Board.TurnNumber)
 
     [<Then>]
     member _.``available actions include EnterEndPhase`` () =
@@ -2026,7 +2027,7 @@ type GameSteps() =
                     (int def)
                     6
                     Dinosaur
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -2046,7 +2047,7 @@ type GameSteps() =
                     (int def)
                     3
                     Rock
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -2067,7 +2068,7 @@ type GameSteps() =
                     (int def)
                     1
                     Zombie
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<When>]
@@ -2994,7 +2995,7 @@ type GameSteps() =
                     current
                     { current.Board with
                         PlayerTurn = player
-                        TurnNumber = turn
+                        TurnNumber = positive turn
                         Phase = BattlePhase BattleStep.Battle }
                     player
             )
@@ -3012,7 +3013,7 @@ type GameSteps() =
                     current
                     { current.Board with
                         PlayerTurn = player
-                        TurnNumber = turn
+                        TurnNumber = positive turn
                         Phase = MainPhase1 }
                     player
             )
@@ -3031,7 +3032,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     name
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3050,7 +3051,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceDownDefense
                     monsterName
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3069,7 +3070,7 @@ type GameSteps() =
                     (int zoneIndex)
                     FaceUpAttack
                     monsterName
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3089,7 +3090,7 @@ type GameSteps() =
                     (int zoneIndex)
                     (int attack)
                     (int defense)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3109,7 +3110,7 @@ type GameSteps() =
                     (int zoneIndex)
                     (int attack)
                     (int defense)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3126,7 +3127,7 @@ type GameSteps() =
                     current
                     player
                     (int zoneIndex)
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3327,7 +3328,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3345,7 +3346,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3363,7 +3364,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3381,7 +3382,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3402,7 +3403,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3423,7 +3424,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<When>]
@@ -3472,7 +3473,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3495,7 +3496,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3513,7 +3514,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3536,7 +3537,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3554,7 +3555,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3575,7 +3576,7 @@ type GameSteps() =
                     player
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3598,7 +3599,7 @@ type GameSteps() =
                     opponent
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3616,7 +3617,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3634,7 +3635,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceUpDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3652,7 +3653,7 @@ type GameSteps() =
                     (Duel.answeringPlayer current)
                     (int zoneIndex)
                     FaceDownDefense
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Given>]
@@ -3673,7 +3674,7 @@ type GameSteps() =
                     player
                     (int zoneIndex)
                     FaceUpAttack
-                    (current.Board.TurnNumber - 1)
+                    (Positive.value current.Board.TurnNumber - 1)
             )
 
     [<Then>]
@@ -3723,6 +3724,13 @@ type GameSteps() =
         Assert.True(
             history |> List.exists (eventMatchesCase eventName),
             $"Expected the event history to contain {eventName}, got: {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the event history does not contain ([A-Za-z][A-Za-z0-9]*)`` (eventName: string) =
+        let history = Duel.eventHistory (requireState ())
+        Assert.False(
+            history |> List.exists (eventMatchesCase eventName),
+            $"Expected the event history not to contain {eventName}, got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``

@@ -1,5 +1,7 @@
 namespace YugiohBot.Board
 
+open YugiohBot.ValueObjects
+
 module Board =
     type AdditionalVisibility = {
         card: CardData
@@ -30,12 +32,12 @@ module Board =
         SpellTrapZones: ZoneRow<FieldSpellTrap>
         FieldZone: FieldSpellTrap option
         Graveyard: CardData list
-        NormalSummonOnTurn: int option
+        NormalSummonOnTurn: Positive<int> option
     }
 
     type BoardState = {
         PlayerTurn: PlayerId
-        TurnNumber: int
+        TurnNumber: Positive<int>
         Phase: Phase
         Zones: PlayerPair<PlayerZones>
         LifePoints: PlayerPair<int>
@@ -154,7 +156,7 @@ module Board =
                     updateZones state player { toGraveyard with SpellTrapZones = updatedSpellTrapZones })
             | FieldSpellZone -> Ok (updateZones state player { toGraveyard with FieldZone = None })
 
-    let private applyDrawn (state: BoardState) (player: PlayerId) (count: int) =
+    let private applyDrawn (state: BoardState) (player: PlayerId) (count: Positive<int>) =
         let rec drawN remaining current =
             if remaining <= 0 || current.GameOver.IsSome then
                 current
@@ -173,7 +175,7 @@ module Board =
 
                     drawN (remaining - 1) (updateZones current player updatedZones)
 
-        drawN count state
+        drawN (Positive.value count) state
 
     let private removeCardFromHand (zones: PlayerZones) (cardId: CardId) =
         { zones with Hand = zones.Hand |> List.filter (fun card -> card.id <> cardId) }
@@ -250,7 +252,7 @@ module Board =
                 let fieldMonster = {
                     Card = card
                     Position = position
-                    SummonedOnTurn = state.TurnNumber
+                    SummonedOnTurn = (Positive.value state.TurnNumber)
                     PositionChangedOnTurn = None
                     AttackedOnTurn = None
                     Modifications = []
@@ -286,7 +288,7 @@ module Board =
             | Error error -> Error error
             | Ok (Some _) -> Error (ZoneOccupied (FieldZone.SpellTrapZone zoneIndex, player))
             | Ok None ->
-                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+                let fieldSpellTrap = fieldSpellTrapFromPosition card position (Positive.value state.TurnNumber)
 
                 zones.SpellTrapZones
                 |> ZoneRow.updateAt zoneIndex (Some fieldSpellTrap)
@@ -312,7 +314,7 @@ module Board =
             match zones.FieldZone with
             | Some _ -> Error (ZoneOccupied (FieldSpellZone, player))
             | None ->
-                let fieldSpellTrap = fieldSpellTrapFromPosition card position state.TurnNumber
+                let fieldSpellTrap = fieldSpellTrapFromPosition card position (Positive.value state.TurnNumber)
 
                 Ok (
                     updateZones
@@ -347,7 +349,7 @@ module Board =
                         spellTrap.Card
                         spellTrap.SetOnTurn
                         spellTrap.EquippedTo
-                        (Some state.TurnNumber)
+                        (Some (Positive.value state.TurnNumber))
 
                 zones.SpellTrapZones
                 |> ZoneRow.updateAt zoneIndex (Some updatedSpellTrap)
@@ -372,7 +374,7 @@ module Board =
                         fieldSpell.Card
                         fieldSpell.SetOnTurn
                         fieldSpell.EquippedTo
-                        (Some state.TurnNumber)
+                        (Some (Positive.value state.TurnNumber))
 
                 Ok (
                     updateZones state player { zones with FieldZone = Some updatedFieldSpell }
@@ -389,7 +391,7 @@ module Board =
     let private applyTurnEnded (state: BoardState) =
         { state with
             PlayerTurn = opponentOf state.PlayerTurn
-            TurnNumber = state.TurnNumber + 1 }
+            TurnNumber = Positive.add state.TurnNumber Positive.one }
 
     let private applyOne (state: BoardState) (event: Event) : Result<BoardState, BoardError> =
         match event with
@@ -423,7 +425,7 @@ module Board =
                 let updatedMonster = {
                     monster with
                         Position = FaceUpAttack
-                        PositionChangedOnTurn = Some state.TurnNumber
+                        PositionChangedOnTurn = Some (Positive.value state.TurnNumber)
                 }
 
                 updateMonsterInZone state player zones zoneIndex updatedMonster
@@ -448,7 +450,7 @@ module Board =
                 let updatedMonster = {
                     monster with
                         Position = newPosition
-                        PositionChangedOnTurn = Some state.TurnNumber
+                        PositionChangedOnTurn = Some (Positive.value state.TurnNumber)
                 }
 
                 updateMonsterInZone state player zones zoneIndex updatedMonster
@@ -457,14 +459,14 @@ module Board =
             match findFieldMonster state attackerCardId with
             | None -> Error (CardNotOnField attackerCardId)
             | Some (player, zones, zoneIndex, monster) ->
-                let updated = { monster with AttackedOnTurn = Some state.TurnNumber }
+                let updated = { monster with AttackedOnTurn = Some (Positive.value state.TurnNumber) }
                 updateMonsterInZone state player zones zoneIndex updated
 
         | Tributed cardId ->
             moveFieldCardToGraveyard state cardId
 
         | LifePointsLost (player, amount) ->
-            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints - amount) state.LifePoints }
+            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints - Positive.value amount) state.LifePoints }
 
         | LookedAtDeck (player, cardIds, _sourceCardId) ->
             let zones = PlayerPair.get player state.Zones
@@ -538,7 +540,7 @@ module Board =
                         })
 
         | LifePointsGained (player, amount) ->
-            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints + amount) state.LifePoints }
+            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints + Positive.value amount) state.LifePoints }
 
         | ModificationApplied (monsterCardId, modification) ->
             updateMonsterModifier state monsterCardId (fun monster ->
@@ -633,3 +635,20 @@ module Board =
                 | Ok current -> applyOne current event)
             (Ok state)
             events
+
+    let private eventWhenPositive (describe: string) (build: Positive<int> -> Event) (amount: int) : Events =
+        if amount = 0 then
+            []
+        else
+            match Positive.tryCreate amount with
+            | Ok positive -> [ build positive ]
+            | Error (NotPositive actual) -> invalidOp $"{describe} must not be negative, got {actual}"
+
+    let lifePointsLost (player: PlayerId) (amount: int) : Events =
+        eventWhenPositive "Life points lost" (fun positive -> LifePointsLost (player, positive)) amount
+
+    let lifePointsGained (player: PlayerId) (amount: int) : Events =
+        eventWhenPositive "Life points gained" (fun positive -> LifePointsGained (player, positive)) amount
+
+    let drawn (player: PlayerId) (count: int) : Events =
+        eventWhenPositive "Draw count" (fun positive -> Drawn (player, positive)) count

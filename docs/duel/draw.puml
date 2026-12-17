@@ -15,8 +15,8 @@ state "continuous reconcile" as CR <<blackbox>>
 
 [*] --> EnterDraw : Duel commits EnterDrawPhase
 EnterDraw --> DrawCheck : Board.apply EnterDrawPhase
-DrawCheck --> Drawn : TurnNumber > 1\n(Board.apply Drawn)
-DrawCheck --> D1 : TurnNumber = 1\n(skip Drawn)
+DrawCheck --> Drawn : TurnNumber (Positive<int>) > 1\n(Board.apply Drawn, count = Positive.one)
+DrawCheck --> D1 : TurnNumber = Positive.one\n(skip Drawn)
 Drawn --> D1
 
 state D1 as "D1 — TP fast window" {

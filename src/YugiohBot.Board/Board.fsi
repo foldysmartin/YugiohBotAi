@@ -1,5 +1,7 @@
 namespace YugiohBot.Board
 
+open YugiohBot.ValueObjects
+
 module Board =
     /// <summary>
     /// Extra card visibility outside normal public-zone rules.
@@ -47,7 +49,7 @@ module Board =
         SpellTrapZones: ZoneRow<FieldSpellTrap>
         FieldZone: FieldSpellTrap option
         Graveyard: CardData list
-        NormalSummonOnTurn: int option
+        NormalSummonOnTurn: Positive<int> option
     }
 
     /// <summary>Pure board snapshot: zones, LP, phase, turn, chain ids, and extra visibility.</summary>
@@ -62,7 +64,7 @@ module Board =
     /// <seealso cref="T:YugiohBot.Board.BoardError"/>
     type BoardState = {
         PlayerTurn: PlayerId
-        TurnNumber: int
+        TurnNumber: Positive<int>
         Phase: Phase
         Zones: PlayerPair<PlayerZones>
         LifePoints: PlayerPair<int>
@@ -87,7 +89,7 @@ module Board =
     /// <seealso cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
     val create:
         firstPlayer: PlayerId ->
-        turnNumber: int ->
+        turnNumber: Positive<int> ->
         phase: Phase ->
         zones: PlayerPair<PlayerZones> ->
         lifePoints: PlayerPair<int> ->
@@ -113,3 +115,24 @@ module Board =
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
     /// <seealso cref="T:YugiohBot.Board.BoardError"/>
     val apply: BoardState -> Events -> Result<BoardState, BoardError>
+
+    /// <summary>Events for <paramref name="player"/> losing <paramref name="amount"/> life points.</summary>
+    /// <param name="player">The duelist who loses life points.</param>
+    /// <param name="amount">Life points lost; zero means nothing happens.</param>
+    /// <returns>An empty list for zero, otherwise a single <see cref="F:YugiohBot.Board.Event.LifePointsLost"/>.</returns>
+    /// <exception cref="T:System.InvalidOperationException">A negative amount is a caller bug.</exception>
+    val lifePointsLost: player: PlayerId -> amount: int -> Events
+
+    /// <summary>Events for <paramref name="player"/> gaining <paramref name="amount"/> life points.</summary>
+    /// <param name="player">The duelist who gains life points.</param>
+    /// <param name="amount">Life points gained; zero means nothing happens.</param>
+    /// <returns>An empty list for zero, otherwise a single <see cref="F:YugiohBot.Board.Event.LifePointsGained"/>.</returns>
+    /// <exception cref="T:System.InvalidOperationException">A negative amount is a caller bug.</exception>
+    val lifePointsGained: player: PlayerId -> amount: int -> Events
+
+    /// <summary>Events for <paramref name="player"/> drawing <paramref name="count"/> cards.</summary>
+    /// <param name="player">The duelist who draws.</param>
+    /// <param name="count">Cards to draw; zero means nothing happens.</param>
+    /// <returns>An empty list for zero, otherwise a single <see cref="F:YugiohBot.Board.Event.Drawn"/>.</returns>
+    /// <exception cref="T:System.InvalidOperationException">A negative count is a caller bug.</exception>
+    val drawn: player: PlayerId -> count: int -> Events

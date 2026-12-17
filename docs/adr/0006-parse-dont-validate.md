@@ -27,6 +27,10 @@ Zone rows follow the same rule: `ZoneRow<'T>` is built once from exactly five sl
 
 Runtime `Result` / error DUs (`BoardError` in `YugiohBot.Board`, `DuelError`) remain for dynamic illegality (occupied zone, action not in `actions` list, etc.); this decision does not claim every rule is encoded in types.
 
+## Numeric rules as value objects
+
+A number that must be greater than zero (turn numbers, draw counts, life-point amounts) is a `Positive<'T>` from `YugiohBot.ValueObjects`. It is built once with `Positive.tryCreate`, which returns `Error (NotPositive actual)` for zero, negative or NaN input, so downstream code never re-checks the sign. Where zero meant "nothing happens", the producer emits no event instead of a zero-valued one.
+
 ## Consequences
 
 - Exhaustive matches surface new phases/actions at compile time when unions grow.

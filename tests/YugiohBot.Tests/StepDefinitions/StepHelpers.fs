@@ -2,6 +2,7 @@ module internal StepHelpers
 
 open YugiohBot.Cards
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 open YugiohBot.Duel
 open YugiohBot.CardEffects
 open YugiohBot.CardEffects.Filters
@@ -96,6 +97,10 @@ let zoneSlot (zoneIndex: int) (row: ZoneRow<'T>) : 'T option =
     match ZoneRow.item zoneIndex row with
     | Ok slot -> slot
     | Error error -> failwith $"Invalid zone index in fixture: {error}"
+
+/// <summary>Builds a positive number; a fixture asking for zero or less is a test bug, so it fails loudly.</summary>
+let positive (n: int) : Positive<int> =
+    Positive.tryCreate n |> Result.defaultWith (fun error -> failwithf "%A" error)
 
 /// <summary>Replaces a zone slot; a fixture asking for an invalid index is a test bug, so it fails loudly.</summary>
 let withZoneSlot (zoneIndex: int) (slot: 'T option) (row: ZoneRow<'T>) : ZoneRow<'T> =
@@ -240,7 +245,7 @@ let buildMainPhase1State
     let board =
         Board.create
             activePlayer
-            turnNumber
+            (positive turnNumber)
             MainPhase1
             zones
             defaultLifePoints
@@ -260,7 +265,7 @@ let setBattlePhase (turnNumber: int) (state: DuelState) : DuelState =
         state
         { state.Board with
             Phase = BattlePhase BattleStep.Battle
-            TurnNumber = turnNumber }
+            TurnNumber = positive turnNumber }
 
 let findHandCardByName (state: DuelState) (player: PlayerId) (name: string) : Card =
     (playerZones state player).Hand
@@ -1164,7 +1169,7 @@ let placeSpellTrapInZone
     let fieldSpellTrap: FieldSpellTrap = {
         Card = card.Data
         Position = position
-        SetOnTurn = Some state.Board.TurnNumber
+        SetOnTurn = Some (Positive.value state.Board.TurnNumber)
         EquippedTo = None
         ActivatedOnTurn = None
     }
@@ -1217,7 +1222,7 @@ let placeFaceUpTrapInZone
         Position = FaceUp
         SetOnTurn = None
         EquippedTo = None
-        ActivatedOnTurn = Some state.Board.TurnNumber
+        ActivatedOnTurn = Some (Positive.value state.Board.TurnNumber)
     }
 
     let zones = (playerZones state player)
@@ -1269,7 +1274,7 @@ let placeFieldSpell
     let fieldSpellTrap: FieldSpellTrap = {
         Card = card.Data
         Position = position
-        SetOnTurn = Some state.Board.TurnNumber
+        SetOnTurn = Some (Positive.value state.Board.TurnNumber)
         EquippedTo = None
         ActivatedOnTurn = None
     }
@@ -1825,7 +1830,7 @@ let buildGameOverState (winner: PlayerId) : DuelState =
     let board =
         Board.create
             loser
-            2
+            (positive 2)
             MainPhase1
             zones
             defaultLifePoints
