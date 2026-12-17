@@ -26,11 +26,11 @@ Ep1 --> Ep2 : clear
 Ep2 --> Ep1 : Activate\n(afterChain = Ep1)
 Ep2 --> Ep3 : Pass / auto-skip
 Ep3 --> Ep1 : Activate\n(afterChain = Ep1)
-Ep3 --> TurnEnded : Pass / auto-skip\nBoard.apply TurnEnded
+Ep3 --> TurnEnded : Pass / auto-skip\nBoard.apply TurnEnded\nTurnNumber = Positive.add TurnNumber Positive.one
 
 TurnEnded --> Triggers : both players'\nno-chain TurnEnded triggers
 Triggers --> DrawPhase : EnterDrawPhase
-DrawPhase --> Drawn : TurnNumber > 1 → Drawn
+DrawPhase --> Drawn : TurnNumber > 1 → Drawn 1
 DrawPhase --> D1 : turn-1 skip Drawn
 Drawn --> D1
 D1 --> D2 : see draw.puml

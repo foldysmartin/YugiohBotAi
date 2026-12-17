@@ -2,6 +2,7 @@ namespace YugiohBot.Duel
 
 
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 type [<NoEquality; NoComparison>] CardEffects = {
     canNormalSummon: Board.BoardState -> bool
     canSet: Board.BoardState -> bool
@@ -52,7 +53,7 @@ and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (Board.
 and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
     AnsweringPlayer: PlayerId
-    TurnNumber: int
+    TurnNumber: Positive<int>
     Phase: Phase
     Zones: PlayerPair<Board.PlayerZones>
     LifePoints: PlayerPair<int>

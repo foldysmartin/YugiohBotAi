@@ -1,5 +1,7 @@
 namespace YugiohBot.Board
 
+open YugiohBot.ValueObjects
+
 /// <summary>Identifies which duelist is acting or owns a zone.</summary>
 type PlayerId =
     | Player1
@@ -284,7 +286,7 @@ type Event =
     | Flipped of cardId: CardId
     | ChangedPosition of cardId: CardId
     | DeclaredAttack of attackerCardId: CardId * target: AttackTarget
-    | LifePointsLost of player: PlayerId * amount: int
+    | LifePointsLost of player: PlayerId * amount: Positive<int>
     /// <summary>
     /// Look at top deck cards for <paramref name="player"/>; <paramref name="sourceCardId"/> is the effect source.
     /// </summary>
@@ -304,7 +306,7 @@ type Event =
     /// when <c>TurnNumber &gt; 1</c>.
     /// Effect draws (for example Skelengel) emit it as a normal resolve event.
     /// </remarks>
-    | Drawn of player: PlayerId * count: int
+    | Drawn of player: PlayerId * count: Positive<int>
     /// <summary>
     /// Snapshot a field card into board additional visibility
     /// with <see cref="F:YugiohBot.Board.VisibilityScope.Public"/> scope.
@@ -336,7 +338,7 @@ type Event =
     /// Missing link is idempotent (board unchanged). Duel open-chain bodies stay aligned by emitting this when a link completes.
     /// </remarks>
     | Resolved of cardId: CardId
-    | LifePointsGained of player: PlayerId * amount: int
+    | LifePointsGained of player: PlayerId * amount: Positive<int>
     /// <summary>Card was destroyed and sent to the graveyard from the field.</summary>
     | Destroyed of cardId: CardId
     /// <summary>Field monster was returned to the end of its owner's hand.</summary>

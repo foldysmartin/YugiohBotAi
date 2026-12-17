@@ -2,6 +2,7 @@ namespace YugiohBot.Console
 
 open System
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 open YugiohBot.Duel
 
 module internal Display =
@@ -254,7 +255,7 @@ module internal Display =
             if Duel.answeringPlayer state = humanPlayer then "Your turn" else "Opponent's turn"
 
         let lines =
-            [ $"=== {turnOwner} | Turn {board.TurnNumber} | {phaseLabel board.Phase} ==="
+            [ $"=== {turnOwner} | Turn {Positive.value board.TurnNumber} | {phaseLabel board.Phase} ==="
               $"LP: You {humanLp} | Opponent {opponentLp}"
               ""
               "Your monsters (zones 0-4):"
