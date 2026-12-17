@@ -14,7 +14,7 @@ alwaysApply: true
 ## Do
 
 - Treat `BoardState` as the pure mechanical snapshot; mutate it only via `Board.apply`.
-- Treat `DuelState` as the public duel snapshot (`Board` + `EventHistory` + orchestration).
+- Treat `DuelState` as the public duel snapshot (`Board` + `RecentEvents` + orchestration). Read the history oldest first with `Duel.eventHistory`, not the newest-first field.
 - Coordinate timing windows, chains, and effect resolution in Duel (pending / continuations), not with module globals.
 - Prefer `Duel.answeringPlayer` over reading orchestration fields ad hoc.
 

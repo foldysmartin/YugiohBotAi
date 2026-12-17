@@ -179,7 +179,7 @@ let private rebindFixtureBoard
     let skeleton =
         {
             Board = board
-            EventHistory = state.EventHistory
+            RecentEvents = state.RecentEvents
             AnsweringPlayer = answeringPlayer
             PendingResolution = state.PendingResolution
             Chain = state.Chain

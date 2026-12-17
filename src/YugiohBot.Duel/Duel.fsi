@@ -55,3 +55,13 @@ module Duel =
     /// <seealso cref="T:YugiohBot.Duel.DuelState"/>
     /// <seealso cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>
     val answeringPlayer: DuelState -> PlayerId
+
+    /// <summary>Returns the board-changing events since duel start, oldest first.</summary>
+    /// <param name="state">Current duel state.</param>
+    /// <returns>The recorded <see cref="T:YugiohBot.Board.Events"/>, oldest first.</returns>
+    /// <remarks>
+    /// Delegates to internal duel state access; reverses
+    /// <see cref="P:YugiohBot.Duel.DuelState.RecentEvents"/>, which is stored newest first.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.Duel.DuelState"/>
+    val eventHistory: DuelState -> Events

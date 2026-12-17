@@ -14,3 +14,5 @@ module Duel =
     let apply state action = Game.apply state action
 
     let answeringPlayer state = DuelStateAccess.answeringPlayer state
+
+    let eventHistory state = DuelStateAccess.eventHistory state
