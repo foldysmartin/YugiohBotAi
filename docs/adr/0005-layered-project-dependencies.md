@@ -16,10 +16,11 @@ The current `.fsproj` references already form a layered DAG. Ownership is roughl
 - **Duel** — orchestration and public duel API; references Board and Shuffle.
 - **CardEffects** — card construction helpers (`Spell`, `Monster`, targeting/filters); references Duel and Board.
 - **Cards** — catalog and deck build; references CardEffects, Duel, Shuffle.
+- **PlayerView** — redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`); references Duel and Board.
 - **GameLoop** — turn loop; references Duel.
 - **RandomPlayer** — random legal-action player; references GameLoop.
 - **Console** — host app; references Cards, Duel, GameLoop, RandomPlayer.
-- **Tests** — TickSpec / properties; reference Duel, CardEffects, Cards, GameLoop, RandomPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
+- **Tests** — TickSpec / properties; reference ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
 - **ArchitectureTests** — structural checks over source layout; no production project references.
 
 ## Decision
@@ -34,13 +35,15 @@ YugiohBot.Board → ValueObjects
 YugiohBot.Duel → Board, Shuffle, ValueObjects
 YugiohBot.CardEffects → Duel, Board
 YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
+YugiohBot.PlayerView → Duel, Board
 YugiohBot.GameLoop → Duel
 YugiohBot.RandomPlayer → GameLoop
 YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
-YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, GameLoop, RandomPlayer
+YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer
 ```
 
 3. Keep ValueObjects free of any project reference, and Board free of Duel/CardEffects/Cards references so mechanical apply stays independent of orchestration and card catalog.
+   Keep PlayerView free of GameLoop and Cards references: it observes duel state and knows nothing of who consumes the observation.
 4. Put card *definitions* in Cards and card *construction/effect wiring helpers* in CardEffects; do not invert that (catalog must not become a dependency of Duel).
 
 ## Consequences

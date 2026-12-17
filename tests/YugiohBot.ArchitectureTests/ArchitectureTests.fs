@@ -20,6 +20,7 @@ let private libraryProjects =
         "YugiohBot.CardEffects"
         "YugiohBot.Cards"
         "YugiohBot.GameLoop"
+        "YugiohBot.PlayerView"
         "YugiohBot.RandomPlayer"
     |]
 
