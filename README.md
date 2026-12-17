@@ -156,7 +156,8 @@ with more than one legal action it:
 `MctsPlayer.defaultConfig` is 1000 iterations per world, 4 worlds and seed 42. Sampling draws the
 opponent's hidden cards from their real remaining cards, so the agent knows which cards are left even
 if not where; quote its strength with that caveat. The flow is drawn in
-[`ai-match`](docs/plantuml/flows/ai-match.puml).
+[`ai-match`](docs/plantuml/flows/ai-match.puml); the planned learned evaluator is in
+[`docs/ai/phase-2-learned-evaluator.md`](docs/ai/phase-2-learned-evaluator.md).
 
 ## Solution layout
 
