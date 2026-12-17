@@ -10,6 +10,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 
 | Project | Role |
 |---------|------|
+| `YugiohBot.ValueObjects` | Numeric value objects (`Positive<'T>`) |
 | `YugiohBot.Shuffle` | Deck shuffle utility |
 | `YugiohBot.Board` | Mechanical board state (`BoardState`, `ZoneRow`, `Board.apply`, `BoardQueries`) |
 | `YugiohBot.Duel` | Duel orchestration and public API (`createGame`, `actions`, `apply`) |

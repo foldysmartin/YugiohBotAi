@@ -9,7 +9,7 @@ Each library project under `src/` exposes its cross-project surface through **`.
 
 ## Scope
 
-Applies to the seven library projects: `YugiohBot.Shuffle`, `Board`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`.
+Applies to the eight library projects: `YugiohBot.ValueObjects`, `Shuffle`, `Board`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`.
 
 Console and test projects do not use `.fsi` files.
 
