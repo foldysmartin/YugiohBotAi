@@ -20,12 +20,7 @@ module private Observed =
     }
 
     let observations (seed: int) : Observation list =
-        let rng, deck1, deck2 = StepHelpers.buildSeededRandomDecks (abs seed)
-
-        let start =
-            match Duel.createGame rng (StepHelpers.randomFirstPlayer rng) deck1 deck2 with
-            | Ok state -> state
-            | Error error -> failwith $"createGame failed: {error}"
+        let rng, start = RandomPlay.createSeededRandomDuel seed
 
         RandomPlay.randomLegalWalk rng start walkLength
         |> List.collect (fun state ->

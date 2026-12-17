@@ -34,7 +34,7 @@ BDS1 --> BDS2
 
 state BDS2 as "BDS2 — flip / trigger checkpoint" {
   BDS2 : triggerEffect → chains as needed
-  BDS2 : EnterEndOfDamageStep
+  BDS2 : EnterEndOfDamageStep (marked monsters still on the field)
   BDS2 : Destroyed… via Board.apply
 }
 
@@ -46,6 +46,13 @@ note right of BDS1
   from TickSpec — not player-visible.
   AttackContext remains on Phase.
   Flip (if any) is before EnterCalc.
+end note
+
+note right of BDS2
+  The flip effect resolves before the End of
+  the Damage Step. A monster it already sent
+  away (e.g. a Man-Eater Bug that destroyed
+  itself) is not destroyed again by battle.
 end note
 
 CA -[hidden]-> TE
