@@ -32,10 +32,7 @@ module private Observed =
             [ Player1; Player2 ]
             |> List.map (fun viewer -> { Viewer = viewer; State = state; View = PlayerView.project viewer state }))
 
-    let opponentOf =
-        function
-        | Player1 -> Player2
-        | Player2 -> Player1
+    let opponentOf = StepHelpers.opponentOf
 
     let opponentZones (observation: Observation) : PlayerZones =
         PlayerPair.get (opponentOf observation.Viewer) observation.State.Board.Zones
@@ -141,3 +138,4 @@ let ``every board-changing event is observed once`` (seed: int) =
             |> List.filter (Observed.isPhaseOrDamageTiming >> not)
 
         projectedKinds.Length = observation.View.EventHistory.Length)
+

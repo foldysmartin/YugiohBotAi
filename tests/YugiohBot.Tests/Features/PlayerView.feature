@@ -149,3 +149,29 @@ Scenario: A flip makes the card's id appear in later events
     And player 2 views the duel
     Then the observed events include a set by player 1 in monster zone 0
     And the first observed event mentioning "Mystery" is its flip summon
+
+Scenario: A card placed back on the deck and looked at again is still credited to its owner's deck
+    Given player 2 deck top to bottom is "A", "B", "C", "D", "E", "F"
+    And player 2 zone 0 already has a face-down defense look-reorder monster "Big Eye"
+    And player 2 zone 1 already has a face-down defense look-reorder monster "Big Eye"
+    When player 2 flips monster in zone 0
+    And player 2 reorders deck top to "C", "A", "B", "D", "E"
+    And player 2 flips monster in zone 1
+    And player 1 views the duel
+    Then the observed events include 5 cards placed on top of player 2's deck
+    And the opponent's deck count is 6
+
+Scenario: A special summon is observed with its card id
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    And the active player special summons "Larvae Moth"
+    And the active player tributes "Petit Moth"
+    And the active player selects summon position Face-Up Attack
+    And the active player selects zone 1
+    And player 2 views the duel
+    Then the observed events include a special summon of "Larvae Moth" by player 1 in monster zone 1
