@@ -20,8 +20,8 @@ module DemoCommon =
     let emptyPlayerZones (deck: Card list) (hand: Card list) : Board.PlayerZones =
         { Deck = List.map ofCard deck
           Hand = List.map ofCard hand
-          MonsterZones = List.init 5 (fun _ -> None)
-          SpellTrapZones = List.init 5 (fun _ -> None)
+          MonsterZones = ZoneRow.empty
+          SpellTrapZones = ZoneRow.empty
           FieldZone = None
           Graveyard = []
           NormalSummonOnTurn = None }
@@ -34,12 +34,13 @@ module DemoCommon =
           AttackedOnTurn = None
           Modifications = [] }
 
-    let placeMonster (zones: Board.PlayerZones) (zoneIndex: int) (monster: Board.FieldMonster) : Board.PlayerZones =
-        let updated =
-            zones.MonsterZones
-            |> List.mapi (fun index existing -> if index = zoneIndex then Some monster else existing)
+    let private placeInRow (zoneIndex: int) (occupant: 'T) (row: ZoneRow<'T>) : ZoneRow<'T> =
+        match ZoneRow.updateAt zoneIndex (Some occupant) row with
+        | Ok updated -> updated
+        | Error error -> failwithf "Demo scenario uses an invalid zone index %d: %A" zoneIndex error
 
-        { zones with MonsterZones = updated }
+    let placeMonster (zones: Board.PlayerZones) (zoneIndex: int) (monster: Board.FieldMonster) : Board.PlayerZones =
+        { zones with MonsterZones = placeInRow zoneIndex monster zones.MonsterZones }
 
     let placeFaceDownSpellTrap
         (zones: Board.PlayerZones)
@@ -55,11 +56,7 @@ module DemoCommon =
             ActivatedOnTurn = None
         }
 
-        let updated =
-            zones.SpellTrapZones
-            |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
-
-        { zones with SpellTrapZones = updated }
+        { zones with SpellTrapZones = placeInRow zoneIndex fieldSpellTrap zones.SpellTrapZones }
 
     /// Ends the turn quickly so you stay in control of the practice duel.
     let passiveOpponent : Player =

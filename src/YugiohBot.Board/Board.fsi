@@ -43,8 +43,8 @@ module Board =
     type PlayerZones = {
         Deck: CardData list
         Hand: CardData list
-        MonsterZones: FieldMonster option list
-        SpellTrapZones: FieldSpellTrap option list
+        MonsterZones: ZoneRow<FieldMonster>
+        SpellTrapZones: ZoneRow<FieldSpellTrap>
         FieldZone: FieldSpellTrap option
         Graveyard: CardData list
         NormalSummonOnTurn: int option

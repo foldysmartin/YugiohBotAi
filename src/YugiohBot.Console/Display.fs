@@ -64,9 +64,9 @@ module internal Display =
             $"  \"{name}\" ({spellTrapPositionLabel spellTrap.Position})"
 
     let private formatSpellTrapZones (board: Board.BoardState) (zones: Board.PlayerZones) : string list =
-        [ 0 .. 4 ]
-        |> List.map (fun zoneIndex ->
-            match zones.SpellTrapZones.[zoneIndex] with
+        ZoneRow.toList zones.SpellTrapZones
+        |> List.mapi (fun zoneIndex slot ->
+            match slot with
             | Some spellTrap -> formatSpellTrapLine board zoneIndex spellTrap
             | None -> $"  [{zoneIndex}] (empty)")
 
@@ -116,9 +116,9 @@ module internal Display =
             $"  [{zoneIndex}] \"{name}\" ({positionLabel fieldMonster.Position})"
 
     let private formatMonsterZones (zones: Board.PlayerZones) : string list =
-        [ 0 .. 4 ]
-        |> List.map (fun zoneIndex ->
-            match zones.MonsterZones.[zoneIndex] with
+        ZoneRow.toList zones.MonsterZones
+        |> List.mapi (fun zoneIndex slot ->
+            match slot with
             | Some fieldMonster -> formatMonsterLine zoneIndex fieldMonster
             | None -> $"  [{zoneIndex}] (empty)")
 
@@ -208,15 +208,13 @@ module internal Display =
             )
             |> Option.orElse (
                 zones.MonsterZones
-                |> List.tryPick (function
-                    | Some monster when monster.Card.id = cardId -> Some monster.Card
-                    | _ -> None)
+                |> ZoneRow.tryFind (fun monster -> monster.Card.id = cardId)
+                |> Option.map (fun monster -> monster.Card)
             )
             |> Option.orElse (
                 zones.SpellTrapZones
-                |> List.tryPick (function
-                    | Some spellTrap when spellTrap.Card.id = cardId -> Some spellTrap.Card
-                    | _ -> None)
+                |> ZoneRow.tryFind (fun spellTrap -> spellTrap.Card.id = cardId)
+                |> Option.map (fun spellTrap -> spellTrap.Card)
             )
             |> Option.orElse (
                 match zones.FieldZone with

@@ -44,8 +44,8 @@ module private Helpers =
         zones.Hand.Length
         + zones.Deck.Length
         + zones.Graveyard.Length
-        + (zones.MonsterZones |> List.choose id |> List.length)
-        + (zones.SpellTrapZones |> List.choose id |> List.length)
+        + (zones.MonsterZones |> ZoneRow.indexed |> List.length)
+        + (zones.SpellTrapZones |> ZoneRow.indexed |> List.length)
         + (if zones.FieldZone.IsSome then 1 else 0)
 
     let cardCounts (state: DuelState) : PlayerPair<int> =
@@ -149,12 +149,12 @@ module private Helpers =
 
                     let map =
                         playerZones.MonsterZones
-                        |> List.choose id
+                        |> ZoneRow.choose Some
                         |> List.fold (fun m monster -> addData m monster.Card) map
 
                     let map =
                         playerZones.SpellTrapZones
-                        |> List.choose id
+                        |> ZoneRow.choose Some
                         |> List.fold (fun m spellTrap -> addData m spellTrap.Card) map
 
                     match playerZones.FieldZone with

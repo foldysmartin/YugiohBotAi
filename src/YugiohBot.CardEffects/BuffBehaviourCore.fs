@@ -76,8 +76,7 @@ module internal BuffBehaviourCore =
         |> PlayerPair.toList
         |> List.exists (fun (_, zones) ->
             zones.SpellTrapZones
-            |> List.choose id
-            |> List.exists (fun spellTrap ->
+            |> ZoneRow.exists (fun spellTrap ->
                 spellTrap.Card.id = sourceCardId
                 && spellTrap.Position = FaceUp
                 && spellTrap.EquippedTo.IsSome))
