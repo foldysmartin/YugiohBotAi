@@ -470,11 +470,11 @@ module internal Game =
                                     CardInput (
                                         sourceCardId,
                                         choices,
-                                        fun supplied action ->
+                                        fun action supplied ->
                                             continueWith action
                                             |> Result.bind (fun resolution ->
-                                                // Recurse on the caller's state so a determinized
-                                                // world sampled during the pause survives.
+                                                // Recurse on the supplied state, not the one
+                                                // captured when the effect paused.
                                                 handleCardApplyResult
                                                     sourceCardId
                                                     (DuelStateAccess.withGameState state (fun _ -> supplied))
@@ -786,13 +786,13 @@ module internal Game =
             Error GameIsOver
         else
             match DuelStateAccess.pendingResolution state with
-            | Some (CardInput (_sourceCardId, choices, continueWith)) ->
+            | Some (CardInput (_sourceCardId, choices, onChoice)) ->
                 if not (List.contains action choices) then
                     match action with
                     | SelectTarget target -> Error (InvalidSelectTarget target)
                     | _ -> Error (ActionNotAvailable action)
                 else
-                    continueWith (DuelStateAccess.toGameState state) action
+                    onChoice action (DuelStateAccess.toGameState state)
                     |> Result.bind (fun stateAfterInputGs ->
                         let stateAfterInput =
                             DuelStateAccess.withGameState state (fun _ -> stateAfterInputGs)
