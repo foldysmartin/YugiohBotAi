@@ -19,7 +19,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 | `YugiohBot.PlayerView` | Redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`) |
 | `YugiohBot.GameLoop` | Turn loop (`runDuel`) and the `Player` contract (`PlayerState -> Action list -> Action`) |
 | `YugiohBot.RandomPlayer` | Random legal-action player (ignores its observation) |
-| `YugiohBot.MctsPlayer` | Search agent types, the leaf heuristic (`MctsPlayer.evaluate`, `Reward`) and the match harness (`MctsPlayer.runMatch` plays a seated duel between two agents) |
+| `YugiohBot.MctsPlayer` | Search agent (`MctsPlayer.createAgent` samples worlds and searches each), the leaf heuristic (`MctsPlayer.evaluate`, `Reward`) and the match harness (`MctsPlayer.runMatch` plays a seated duel between two agents) |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
 | `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) and FsCheck properties |
 | `YugiohBot.ArchitectureTests` | Structural / boundary architecture checks |

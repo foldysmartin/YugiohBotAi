@@ -66,3 +66,41 @@ let ``a life point lead scores strictly higher than the same board without it`` 
         let ahead = { level with LifePoints = PlayerPair.update viewer ((+) 100) level.LifePoints }
 
         Reward.value (MctsPlayer.evaluate viewer ahead) > Reward.value (MctsPlayer.evaluate viewer level))
+
+/// Matches between a searching agent and a random agent on seeded random decks.
+module private SearchMatch =
+    let private randomAgent (seed: int) : Agent =
+        let rng = System.Random seed
+        fun _ observation legal -> YugiohBot.RandomPlayer.RandomPlayer.create rng observation legal
+
+    /// Short decks end a match by deck-out within a few turns, which keeps searched matches fast.
+    let private deckSize = 12
+
+    /// The searcher takes the seat the seed picks, so both seats are exercised.
+    let play (iterations: int) (worlds: int) (seed: int) : MatchResult =
+        let rng, deck1, deck2 = StepHelpers.buildSeededRandomDecks (abs seed)
+        let firstPlayer = StepHelpers.randomFirstPlayer rng
+        let searcher = StepHelpers.randomFirstPlayer rng
+
+        let agentFor player =
+            if player = searcher then
+                MctsPlayer.createAgent (StepHelpers.searchConfig iterations worlds seed)
+            else
+                randomAgent seed
+
+        let setup =
+            { Seed = seed
+              FirstPlayer = firstPlayer
+              Seats =
+                { Player1 = { Deck = List.truncate deckSize deck1; Agent = agentFor Player1 }
+                  Player2 = { Deck = List.truncate deckSize deck2; Agent = agentFor Player2 } } }
+
+        match MctsPlayer.runMatch setup with
+        | Ok result -> result
+        | Error error -> failwith $"Match setup failed: {error}"
+
+[<Property(MaxTest = 5)>]
+let ``a searching agent only ever returns legal actions`` (seed: int) =
+    // runMatch raises InvalidOperationException on an illegal action, which fails the property.
+    let result = SearchMatch.play 10 2 seed
+    result.FinalState.Board.GameOver = Some(result.Winner, result.Reason)

@@ -6,10 +6,10 @@ open YugiohBot.PlayerView
 
 module MctsPlayer =
     let evaluate (viewer: PlayerId) (observation: PlayerState) : Reward =
-        match observation.GameOver with
-        | Some(winner, _) when winner = viewer -> Reward.win
-        | Some _ -> Reward.loss
-        | None -> Reward.ofScore MctsPlayerInternal.defaultWeights.Scale (MctsPlayerInternal.rawScore MctsPlayerInternal.defaultWeights viewer observation)
+        MctsPlayerInternal.evaluate viewer observation
+
+    let createAgent (config: SimulationConfig) : Agent =
+        fun handle _ legal -> MctsSearch.decide config handle legal
 
     let private seatOf (setup: MatchSetup) (player: PlayerId) = PlayerPair.get player setup.Seats
 

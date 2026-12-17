@@ -22,3 +22,14 @@ Scenario: an agent returning an illegal action fails the match
     And player 2 has a deck of 10 cards for a match
     When a match is played with an agent that returns an illegal action
     Then the match fails naming the action and the legal list
+
+Scenario: a seeded MCTS match ends with a winner
+    Given two random decks of 12 cards for a match with seed 7
+    When a match is played with a searching agent as player 1 against a random agent, match seed 7
+    Then the match has a winner and the final state is game over
+
+Scenario: the same seed produces the same winner and event history
+    Given two random decks of 12 cards for a match with seed 7
+    When a match is played with a searching agent as player 1 against a random agent, match seed 7
+    And the same match is played again
+    Then both matches have the same winner and the same event history

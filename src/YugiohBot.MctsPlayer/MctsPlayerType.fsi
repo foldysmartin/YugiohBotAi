@@ -25,6 +25,12 @@ type Handle
 module Handle =
     /// <summary>Creates the handle for one decision.</summary>
     val internal create: state: DuelState -> seat: PlayerId -> decisionIndex: int -> Handle
+    /// <summary>The true duel state at the decision.</summary>
+    val internal state: handle: Handle -> DuelState
+    /// <summary>The player making the decision.</summary>
+    val internal seat: handle: Handle -> PlayerId
+    /// <summary>How many actions the match applied before this decision, starting at 0.</summary>
+    val internal decisionIndex: handle: Handle -> int
 
 /// <summary>A searching player: given the true-state handle, its observation and the legal actions, picks one.</summary>
 type Agent = Handle -> PlayerState -> Action list -> Action
