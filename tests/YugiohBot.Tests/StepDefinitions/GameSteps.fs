@@ -208,6 +208,11 @@ type GameSteps() =
                 applyError <- None
             | Error e -> failwith $"Expected Ok from SelectTarget monster zone {zoneIndex}, got Error {e}"
 
+    /// The scenario's duel state, shared with step classes that take GameSteps in their constructor.
+    member _.CurrentState
+        with get () = requireState ()
+        and set (value: DuelState) = state <- Some value
+
     [<Given>]
     [<When>]
     member _.``the active player has level (.*) monster "(.*)" in hand`` (level, name) =

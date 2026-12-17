@@ -10,11 +10,11 @@ Cross-project APIs in F# can drift if “public” means whatever happens to be 
 
 The compiler already supports signature files (`.fsi`): members not declared in the signature stay inaccessible to other files and projects. Pairing each public surface with a signature makes the published contract explicit and reviewable.
 
-Libraries that need a stable cross-project surface: `YugiohBot.ValueObjects`, `Shuffle`, `Board`, `Duel`, `CardEffects`, `Cards`, `GameLoop`, `RandomPlayer`. Console and test projects do not publish that kind of contract.
+Libraries that need a stable cross-project surface: `YugiohBot.ValueObjects`, `Shuffle`, `Board`, `Duel`, `CardEffects`, `Cards`, `PlayerView`, `GameLoop`, `RandomPlayer`. Console and test projects do not publish that kind of contract.
 
 ## Decision
 
-1. Each of the eight library projects exposes its cross-project surface only through **paired `.fsi` / `.fs` files**.
+1. Each of the nine library projects exposes its cross-project surface only through **paired `.fsi` / `.fs` files**.
 2. Layout: `{Name}Type.fsi`/`.fs` for type clusters; `{Module}.fsi`/`.fs` for public modules; unpaired `.fs` files must be `module internal` or `type internal` (`Program.fs` exempt).
 3. Each `.fsi` appears **immediately before** its paired `.fs` in the `.fsproj`.
 4. Export only what a downstream consumer needs; do not grow the signature for unused helpers.

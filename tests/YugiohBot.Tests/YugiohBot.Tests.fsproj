@@ -13,6 +13,7 @@
     <Compile Include="StepDefinitions\GameSteps.fs" />
     <Compile Include="StepDefinitions\CardsSteps.fs" />
     <Compile Include="StepDefinitions\GameLoopSteps.fs" />
+    <Compile Include="StepDefinitions\PlayerViewSteps.fs" />
     <Compile Include="Property\PlayerPairInvariants.fs" />
     <Compile Include="Property\ZoneRowInvariants.fs" />
     <Compile Include="Property\PositiveInvariants.fs" />
@@ -71,6 +72,7 @@
     <EmbeddedResource Include="Features\FlipSummonWindows.feature" />
     <EmbeddedResource Include="Features\MidChainGameOver.feature" />
     <EmbeddedResource Include="Features\MidChainCardInput.feature" />
+    <EmbeddedResource Include="Features\PlayerView.feature" />
   </ItemGroup>
 
   <ItemGroup>
@@ -90,6 +92,7 @@
     <ProjectReference Include="..\..\src\YugiohBot.CardEffects\YugiohBot.CardEffects.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.Cards\YugiohBot.Cards.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
+    <ProjectReference Include="..\..\src\YugiohBot.PlayerView\YugiohBot.PlayerView.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.RandomPlayer\YugiohBot.RandomPlayer.fsproj" />
   </ItemGroup>
 
