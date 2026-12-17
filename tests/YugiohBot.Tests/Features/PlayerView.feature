@@ -114,3 +114,38 @@ Scenario: Normal summon availability is visible for both players
     And player 2 views the duel
     Then the view shows normal summon unavailable for player 1
     And the view shows normal summon available for player 2
+
+# Observed events (spec §7.2): phase entries are dropped, and hidden card ids are removed.
+
+Scenario: An opponent's look event carries a count and no card ids
+    Given player 2 deck top to bottom is "A", "B", "C", "D", "E", "F"
+    And player 2 zone 0 already has a face-down defense look-reorder monster "Big Eye"
+    When player 2 flips monster in zone 0
+    And player 2 reorders deck top to "C", "A", "B", "D", "E"
+    And player 1 views the duel
+    Then the observed events include a deck look by player 2 of 5 cards from "Big Eye"
+    And the observed events include 5 cards placed on top of player 2's deck
+    And no observed event mentions "A", "B", "C", "D", "E"
+
+Scenario: A set card's event carries no card id
+    Given player 1 deck top to bottom is "A", "B", "C"
+    And the active player has monster "Mystery" in hand
+    When the active player sets "Mystery"
+    And the active player selects zone 0
+    And player 2 views the duel
+    Then the observed events include a set by player 1 in monster zone 0
+    And no observed event mentions "Mystery"
+
+Scenario: A flip makes the card's id appear in later events
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has monster "Mystery" in hand
+    And the active player sets "Mystery"
+    And the active player selects zone 0
+    And the active player ends their turn
+    And the active player ends their turn
+    And the active player flips monster in zone 0
+    And player 2 views the duel
+    Then the observed events include a set by player 1 in monster zone 0
+    And the first observed event mentioning "Mystery" is its flip summon

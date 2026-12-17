@@ -12,5 +12,6 @@ Canonical architecture decisions for YugiohBot live here. Day-to-day contributor
 | [0006](0006-parse-dont-validate.md) | Prefer discriminated unions so invalid states are hard to represent |
 | [0007](0007-architecture-tests-as-enforcement.md) | Encode architectural invariants as ArchitectureTests |
 | [0008](0008-state-parametric-continuations.md) | Paused resolutions resume from the state they are given |
+| [0009](0009-redacted-player-view.md) | Players observe a redacted view, never the duel state |
 
 Timing diagrams (not ADRs): [`docs/duel/`](../duel/).

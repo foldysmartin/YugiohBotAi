@@ -17,7 +17,9 @@
     <Compile Include="Property\PlayerPairInvariants.fs" />
     <Compile Include="Property\ZoneRowInvariants.fs" />
     <Compile Include="Property\PositiveInvariants.fs" />
+    <Compile Include="Property\RandomPlay.fs" />
     <Compile Include="Property\EngineInvariants.fs" />
+    <Compile Include="Property\PlayerViewInvariants.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
 

@@ -60,11 +60,6 @@ module private Helpers =
         else
             Some listed.[0]
 
-    let applyListedAction (state: DuelState) (action: Action) : DuelState =
-        match Duel.apply state action with
-        | Ok next -> next
-        | Error error -> failwith $"Listed action {action} failed: {error}"
-
     let rec walkFirstLegal (state: DuelState) (stepsRemaining: int) : DuelState =
         if stepsRemaining <= 0 || state.Board.GameOver.IsSome then
             state
@@ -72,16 +67,8 @@ module private Helpers =
             match pickFirstListedAction state with
             | None -> state
             | Some action ->
-                let next = applyListedAction state action
+                let next = RandomPlay.applyListedAction state action
                 walkFirstLegal next (stepsRemaining - 1)
-
-    let rec walkRandomLegal (rng: System.Random) (state: DuelState) (stepsRemaining: int) : DuelState =
-        match Duel.actions state with
-        | [] -> state
-        | _ when stepsRemaining <= 0 || state.Board.GameOver.IsSome -> state
-        | listed ->
-            let action = listed.[rng.Next listed.Length]
-            walkRandomLegal rng (applyListedAction state action) (stepsRemaining - 1)
 
     let assertListedActionsSucceed (state: DuelState) =
         for action in Duel.actions state do
@@ -246,7 +233,7 @@ let ``Destroyed removes exactly one field occupant`` (seed: int) =
     let beforeCount = Helpers.zoneCardCount zones
     let newCardId = (PlayerPair.get player state.Board.Zones).Hand |> List.head |> fun card -> card.id
 
-    let afterState = Helpers.applyListedAction state (Action.Set newCardId)
+    let afterState = RandomPlay.applyListedAction state (Action.Set newCardId)
 
     let afterZones = PlayerPair.get player afterState.Board.Zones
     let afterCount = Helpers.zoneCardCount afterZones
@@ -277,7 +264,7 @@ let ``card count is conserved`` (seed: int) =
             match Helpers.pickFirstListedAction state with
             | None -> ()
             | Some action ->
-                state <- Helpers.applyListedAction state action
+                state <- RandomPlay.applyListedAction state action
                 let nextCounts = Helpers.cardCounts state
 
                 if nextCounts <> initialCounts then
@@ -324,7 +311,7 @@ let ``monsterStats never returns negative values`` (attack, defense, attackModif
 [<Property(MaxTest = 100)>]
 let ``event history is the newest-first record read oldest first`` (seed: int) =
     let rng = System.Random(Helpers.positiveSeed seed)
-    let state = Helpers.walkRandomLegal rng (Helpers.createSeededGame seed) 40
+    let state = RandomPlay.walkRandomLegal rng (Helpers.createSeededGame seed) 40
     let history = Duel.eventHistory state
 
     Assert.Equal<Event list>(List.rev state.RecentEvents, history)
@@ -335,7 +322,7 @@ let ``event history is the newest-first record read oldest first`` (seed: int) =
 [<Property(MaxTest = 100)>]
 let ``turn number is at least one and rises by exactly one per TurnEnded`` (seed: int) =
     let rng = System.Random(Helpers.positiveSeed seed)
-    let state = Helpers.walkRandomLegal rng (Helpers.createSeededGame seed) 60
+    let state = RandomPlay.walkRandomLegal rng (Helpers.createSeededGame seed) 60
     let turnsEnded = Duel.eventHistory state |> List.filter ((=) TurnEnded) |> List.length
 
     Positive.value state.Board.TurnNumber >= 1
