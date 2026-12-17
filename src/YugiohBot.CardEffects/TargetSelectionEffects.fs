@@ -153,6 +153,6 @@ module internal TargetSelectionEffects =
             ActionResolution.Resolvable (fun resolveState ->
                 match BoardQueries.findCardLocation resolveState sourceCardId with
                 | Some (BoardQueries.OnField (controller, _))
-                | Some (BoardQueries.InGraveyard controller) -> [ Drawn (controller, count) ]
+                | Some (BoardQueries.InGraveyard controller) -> Board.drawn controller count
                 | _ -> [])
         )

@@ -3,6 +3,7 @@ module YugiohBot.Tests.Property.PositiveInvariants
 open System
 open global.FsCheck
 open global.FsCheck.Xunit
+open YugiohBot.Board
 open YugiohBot.ValueObjects
 
 let private accepted<'T when 'T :> System.Numerics.INumber<'T>> (n: 'T) =
@@ -69,3 +70,29 @@ let ``equality and comparison follow the underlying values`` (a: PositiveInt) (b
     match Positive.tryCreate a.Get, Positive.tryCreate b.Get with
     | Ok l, Ok r -> (l = r) = (a.Get = b.Get) && compare l r = compare a.Get b.Get
     | _ -> false
+
+[<Property(MaxTest = 100)>]
+let ``event builders emit nothing for zero and one event for a positive amount`` (n: PositiveInt) =
+    let amount = n.Get % 10_000 + 1
+
+    Board.lifePointsLost Player1 0 = []
+    && Board.lifePointsGained Player2 0 = []
+    && Board.drawn Player1 0 = []
+    && List.length (Board.lifePointsLost Player1 amount) = 1
+    && List.length (Board.lifePointsGained Player2 amount) = 1
+    && List.length (Board.drawn Player1 amount) = 1
+
+[<Property(MaxTest = 100)>]
+let ``event builders reject a negative amount`` (n: PositiveInt) =
+    let amount = -(n.Get % 10_000 + 1)
+
+    let throwsInvalid build =
+        try
+            build () |> ignore
+            false
+        with :? InvalidOperationException ->
+            true
+
+    throwsInvalid (fun () -> Board.lifePointsLost Player1 amount)
+    && throwsInvalid (fun () -> Board.lifePointsGained Player1 amount)
+    && throwsInvalid (fun () -> Board.drawn Player1 amount)

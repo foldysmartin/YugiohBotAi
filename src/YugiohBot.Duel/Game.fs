@@ -3,6 +3,7 @@
 module internal Game =
 
     open YugiohBot.Board
+    open YugiohBot.ValueObjects
     open Board
 
     open YugiohBot.Duel
@@ -15,11 +16,8 @@ module internal Game =
 
     let private opponentOf = DuelStateAccess.opponent
 
-    let private shouldSkipDraw (state: DuelState) =
-        DuelStateAccess.turnNumber state = 1
-
     let private shouldSkipDrawGs (state: GameState) =
-        state.TurnNumber = 1
+        state.TurnNumber = Positive.one
 
     let private idleAfterPhase (state: GameState) : GameState =
         { state with
@@ -359,7 +357,7 @@ module internal Game =
                     if shouldSkipDrawGs afterDrawPhase then
                         Ok afterDrawPhase
                     else
-                        foldGsFor duelState afterDrawPhase [ Drawn (afterDrawPhase.PlayerTurn, 1) ]
+                        foldGsFor duelState afterDrawPhase [ Drawn (afterDrawPhase.PlayerTurn, Positive.one) ]
 
                 afterDrawnResult
                 |> Result.bind (fun afterDrawn ->
@@ -392,7 +390,7 @@ module internal Game =
                 ChainController.enterEp1 (foldGsFor duelState) onEpComplete afterEndPhase)
 
     /// <summary>
-    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so RecentEvents records emitted events.
+    /// createGame / turn-1 draw phase (turn 1 skips the draw) on <see cref="T:YugiohBot.Duel.DuelState"/> so RecentEvents records emitted events.
     /// </summary>
     let private advanceThroughDrawPhase (state: DuelState) : Result<DuelState, DuelError> =
         if (DuelStateAccess.gameOver state).IsSome then
@@ -403,23 +401,12 @@ module internal Game =
                 if (DuelStateAccess.gameOver afterDrawPhase).IsSome then
                     Ok afterDrawPhase
                 else
-                    let afterDrawnResult =
-                        if shouldSkipDraw afterDrawPhase then
-                            Ok afterDrawPhase
-                        else
-                            foldEvents afterDrawPhase [ Drawn (DuelStateAccess.playerTurn afterDrawPhase, 1) ]
+                    let onDComplete (s: GameState) =
+                        eventResolver.ResolveEvent s EnterMainPhase1
+                        |> Result.map idleAfterPhase
 
-                    afterDrawnResult
-                    |> Result.bind (fun afterDrawn ->
-                        if (DuelStateAccess.gameOver afterDrawn).IsSome then
-                            Ok afterDrawn
-                        else
-                            let onDComplete (s: GameState) =
-                                eventResolver.ResolveEvent s EnterMainPhase1
-                                |> Result.map idleAfterPhase
-
-                            ChainController.enterD1 (foldGsFor afterDrawn) onDComplete (DuelStateAccess.toGameState afterDrawn)
-                            |> Result.map (fun gs -> fromGameState afterDrawn gs)))
+                    ChainController.enterD1 (foldGsFor afterDrawPhase) onDComplete (DuelStateAccess.toGameState afterDrawPhase)
+                    |> Result.map (fun gs -> fromGameState afterDrawPhase gs))
 
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : Result<GameState, DuelError> =
         ChainController.enterM2 (foldGsFor duelState) gs
@@ -504,7 +491,7 @@ module internal Game =
             | Some (_, _, attacker) ->
                 if attacker.Position <> FaceUpAttack then
                     Error (AttackerNotInAttackPosition attackerCardId)
-                elif attacker.AttackedOnTurn = Some (DuelStateAccess.turnNumber state) then
+                elif attacker.AttackedOnTurn = Some (Positive.value (DuelStateAccess.turnNumber state)) then
                     Error (MonsterAlreadyAttacked attackerCardId)
                 else
                     let canAttack =
@@ -628,7 +615,7 @@ module internal Game =
                 let board =
                     Board.create
                         firstPlayer
-                        1
+                        Positive.one
                         StandbyPhase
                         zones
                         initialLifePoints
@@ -670,7 +657,7 @@ module internal Game =
         aggregateMainPhaseActions state
 
     let private mainPhase1TransitionActions (state: DuelState) : Action list =
-        if DuelStateAccess.turnNumber state = 1 then
+        if DuelStateAccess.turnNumber state = Positive.one then
             [ Action.EnterEndPhase ]
         else
             [ EnterBattlePhase; Action.EnterEndPhase ]
@@ -890,7 +877,7 @@ module internal Game =
                                 handleCardApplyResult fieldMonster.Card.id state (Ok resolution)
                 | EnterBattlePhase ->
                     match DuelStateAccess.phase state with
-                    | MainPhase1 when DuelStateAccess.turnNumber state = 1 -> Error BattlePhaseNotAllowedOnTurnOne
+                    | MainPhase1 when DuelStateAccess.turnNumber state = Positive.one -> Error BattlePhaseNotAllowedOnTurnOne
                     | MainPhase1 ->
                         let commit (s: GameState) : Result<GameState, DuelError> =
                             eventResolver.ResolveEvent s EnterBattlePhaseStart

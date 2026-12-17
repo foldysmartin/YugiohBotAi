@@ -6,6 +6,7 @@ open global.Xunit
 open YugiohBot.CardEffects.Monster
 open YugiohBot.Cards
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
@@ -218,7 +219,7 @@ module private Helpers =
         let fieldSpellTrap: FieldSpellTrap = {
             Card = spell.Data
             Position = position
-            SetOnTurn = Some state.Board.TurnNumber
+            SetOnTurn = Some (Positive.value state.Board.TurnNumber)
             EquippedTo = None
             ActivatedOnTurn = None
         }
@@ -330,3 +331,12 @@ let ``event history is the newest-first record read oldest first`` (seed: int) =
     Assert.Equal(Some EnterDrawPhase, List.tryHead history)
 
     true
+
+[<Property(MaxTest = 100)>]
+let ``turn number is at least one and rises by exactly one per TurnEnded`` (seed: int) =
+    let rng = System.Random(Helpers.positiveSeed seed)
+    let state = Helpers.walkRandomLegal rng (Helpers.createSeededGame seed) 60
+    let turnsEnded = Duel.eventHistory state |> List.filter ((=) TurnEnded) |> List.length
+
+    Positive.value state.Board.TurnNumber >= 1
+    && Positive.value state.Board.TurnNumber = 1 + turnsEnded

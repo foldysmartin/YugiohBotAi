@@ -3,6 +3,7 @@ namespace YugiohBot.CardEffects
 module internal TrapCards =
 
     open YugiohBot.Board
+    open YugiohBot.ValueObjects
 
     open YugiohBot.Duel
     let private opponentOf = function
@@ -11,7 +12,7 @@ module internal TrapCards =
 
     let private setOnTurnAllowsActivation (state: Board.BoardState) (setOnTurn: int option) =
         match setOnTurn with
-        | Some setTurn -> state.TurnNumber > setTurn
+        | Some setTurn -> Positive.value state.TurnNumber > setTurn
         | None -> false
 
     let private faceDownSpellTrapFor

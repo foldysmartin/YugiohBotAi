@@ -2,6 +2,7 @@ namespace YugiohBot.Duel
 
 
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 /// <summary>Card behaviour hooks evaluated against a mechanical <see cref="T:YugiohBot.Board.Board.BoardState"/>.</summary>
 /// <seealso cref="T:YugiohBot.Duel.Card"/>
 /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
@@ -184,7 +185,7 @@ and [<NoEquality; NoComparison>] GameState = {
     PlayerTurn: PlayerId
     /// <summary>Player who may act on chained or pending choices.</summary>
     AnsweringPlayer: PlayerId
-    TurnNumber: int
+    TurnNumber: Positive<int>
     Phase: Phase
     Zones: PlayerPair<Board.PlayerZones>
     LifePoints: PlayerPair<int>

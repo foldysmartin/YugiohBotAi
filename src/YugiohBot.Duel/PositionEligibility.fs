@@ -3,6 +3,7 @@ namespace YugiohBot.Duel
 module internal PositionEligibility =
 
     open YugiohBot.Board
+    open YugiohBot.ValueObjects
 
     open YugiohBot.Duel
     let private fieldMonsterForCard (state: GameState) (cardId: CardId) : Board.FieldMonster option =
@@ -10,16 +11,16 @@ module internal PositionEligibility =
         |> ZoneRow.tryFind (fun monster -> monster.Card.id = cardId)
 
     let private canChangeMonsterPosition (state: GameState) (monster: Board.FieldMonster) =
-        monster.SummonedOnTurn <> state.TurnNumber
-        && monster.PositionChangedOnTurn <> Some state.TurnNumber
+        monster.SummonedOnTurn <> (Positive.value state.TurnNumber)
+        && monster.PositionChangedOnTurn <> Some (Positive.value state.TurnNumber)
 
     let validateFlipSummon (state: GameState) (cardId: CardId) : Result<ActionResolution, DuelError> =
         match fieldMonsterForCard state cardId with
         | None -> Error (CardNotOnField cardId)
         | Some monster ->
-            if monster.SummonedOnTurn = state.TurnNumber then
+            if monster.SummonedOnTurn = (Positive.value state.TurnNumber) then
                 Error (MonsterSummonedThisTurn cardId)
-            elif monster.PositionChangedOnTurn = Some state.TurnNumber then
+            elif monster.PositionChangedOnTurn = Some (Positive.value state.TurnNumber) then
                 Error (PositionAlreadyChanged cardId)
             else
                 match monster.Position with
@@ -30,9 +31,9 @@ module internal PositionEligibility =
         match fieldMonsterForCard state cardId with
         | None -> Error (CardNotOnField cardId)
         | Some monster ->
-            if monster.SummonedOnTurn = state.TurnNumber then
+            if monster.SummonedOnTurn = (Positive.value state.TurnNumber) then
                 Error (MonsterSummonedThisTurn cardId)
-            elif monster.PositionChangedOnTurn = Some state.TurnNumber then
+            elif monster.PositionChangedOnTurn = Some (Positive.value state.TurnNumber) then
                 Error (PositionAlreadyChanged cardId)
             else
                 match monster.Position with
