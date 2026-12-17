@@ -219,3 +219,7 @@ let ``Player View`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FieldTargetFilters.feature")>]
 let ``Field Target Filters`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MctsMatch.feature")>]
+let ``Mcts Match`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

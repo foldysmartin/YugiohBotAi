@@ -44,6 +44,7 @@ Ownership the diagrams double as a map of:
 | `YugiohBot.Cards` | card catalog and deck build |
 | `YugiohBot.GameLoop` | the `Player` type and the turn loop (`runDuel`) |
 | `YugiohBot.RandomPlayer` | a random legal-action `Player` |
+| `YugiohBot.MctsPlayer` | seated agents and the match loop (`runMatch`) |
 
 ## Focus
 
@@ -59,6 +60,7 @@ pointer note.
 | `apply-action` | `YugiohBot.Duel` | `YugiohBot.Console` | `Board` | `activate-and-chain`, `../duel/main1.puml`, `../duel/main2.puml` |
 | `activate-and-chain` | `YugiohBot.Duel` | `YugiohBot.Console` | `Board` | `../duel/` |
 | `attack-and-damage` | `YugiohBot.Duel` | `YugiohBot.Console` | `Board` | `../duel/battle-step.puml`, `../duel/damage-step.puml` |
+| `ai-match` | `YugiohBot.MctsPlayer` | `YugiohBot.Console` | `Duel` (createGame, actions, apply), `PlayerView` | `apply-action` |
 | `practice-demo` | `YugiohBot.Console` (demo setup) | `Program.main` | `Cards`, `Board`, `Duel`, `GameLoop` | `standard-duel` for the loop |
 
 - Do not duplicate content between diagrams. Point at the diagram that owns it.
@@ -119,6 +121,7 @@ container if the command is missing.
 | `apply-action` | `Duel` | `Duel.apply`, `Game.apply`, `SummonPipeline.declareNormalSummon`/`declareSpecialSummon`, `ZoneSelection` |
 | `activate-and-chain` | `Duel` | `Game.applyActivate`, `ChainController.afterChainLinkDeclared`/`resolveLIFO`/`handlePass`, `EventResolver` |
 | `attack-and-damage` | `Duel` | `Game.resolveAttack`, `ChainController.enterBb2`, `BattlePipeline.runDamageTimingPipeline` |
+| `ai-match` | `MctsPlayer` | `MctsPlayer.runMatch`, `Duel.createGame`, `Duel.answeringPlayer`, `PlayerView.project` |
 | `practice-demo` | `Console` | `Program.main` demo flags, `DemoCommon.freshMainPhase1State`/`runDemoWithOpponent`, `Duel.createOnGoingGame` |
 
 The right-hand column names functions for drift-checking. Those names never appear as participants

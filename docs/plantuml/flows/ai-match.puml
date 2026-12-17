@@ -1,0 +1,35 @@
+@startuml ai-match
+title Play a seated match between two agents (MctsPlayer.runMatch)
+autonumber
+
+participant "YugiohBot.Console" as console
+participant "YugiohBot.MctsPlayer" as match
+participant "YugiohBot.PlayerView" as view
+participant "YugiohBot.Duel" as duel
+
+console -> match : Play the match from both seats' decks and agents, the seed and the first player (MctsPlayer.runMatch)
+match -> duel : Create the game from Random seed, first player and both decks (Duel.createGame)
+duel --> match : Ok DuelState | Error SetupError
+note right of match
+  An Error SetupError is returned to the caller unchanged and no agent is asked.
+  A duel that is already over returns its MatchResult without asking an agent.
+end note
+
+loop until GameOver is set
+  match -> duel : List the legal actions and the answering player (Duel.actions, Duel.answeringPlayer)
+  match -> match : Create the per-decision Handle holding the true state, the seat and the decision index
+  match -> view : Project the answering seat's redacted view (PlayerView.project)
+  match -> match : Ask that seat's Agent for an action, passing the Handle, the PlayerState and the legal list
+  note right of match
+    An action outside the legal list raises InvalidOperationException naming the action
+    and the legal list.
+  end note
+  match -> duel : Apply the chosen action (Duel.apply)
+  note right of duel
+    An Error from Duel.apply after a legal action is an engine bug and raises
+    InvalidOperationException. What apply does is drawn in apply-action.puml.
+  end note
+end
+
+match --> console : Ok MatchResult (final state, winner, end reason)
+@enduml
