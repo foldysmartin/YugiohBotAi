@@ -1,27 +1,28 @@
 @startuml create-duel
-!include <C4/C4_Dynamic>
-title Create a duel (opening hands → idle Main Phase 1)
+title Create a duel (opening hands to the idle Main Phase 1)
+autonumber
 
-Container(console, "YugiohBot.Console", "F#", "runStandardDuel · random first player")
-Container(duel, "YugiohBot.Duel", "F#", "Duel.createGame · Game.createGame")
-Container(shuffle, "YugiohBot.Shuffle", "F#", "Fisher–Yates")
-Container(board, "YugiohBot.Board", "F#", "Board.create + Board.apply")
+participant "YugiohBot.Console" as console
+participant "YugiohBot.Duel" as duel
+participant "YugiohBot.Board" as board
+participant "YugiohBot.Shuffle" as shuffle
 
-Rel(console, duel, "1 createGame rng firstPlayer p1Deck p2Deck", "in-process")
-Rel(duel, shuffle, "2 shuffle both decks", "in-process")
-Rel(duel, board, "3 Board.create: StandbyPhase, turn 1, 8000 LP", "in-process")
-Rel(duel, board, "4 EnterDrawPhase → Drawn → EnterMainPhase1", "event fold")
-Rel_Up(duel, console, "5 Ok DuelState | Error SetupError", "in-process")
-
+console -> duel : Create the game from the rng, first player and both decks (Duel.createGame)
+duel -> shuffle : Shuffle both decks (Shuffle.shuffle)
+duel -> board : Create the starting board at the Standby Phase, turn 1, 8000 life points each (Board.create)
+duel -> board : Fold the draw phase events: enter the Draw Phase, draw the opening hands, enter Main Phase 1 (Board.apply)
 note right of duel
-  Draw-phase fast windows D1 (turn player) and D2 (opponent)
-  auto-skip when empty before EnterMainPhase1.
-  Five-card opening hand per player; fewer yields DeckTooSmall.
-  Turn 1 skips Drawn but still enters Main Phase 1.
-  Every emitted event is appended to DuelState.EventHistory; no-op
-  applies are omitted. MissingCardEffects belongs to createOnGoingGame.
-end note
-note bottom
+  Each player gets a five-card opening hand; a smaller deck yields DeckTooSmall.
+  Turn 1 skips the Drawn event but still enters Main Phase 1.
+  The Draw Phase fast windows for the turn player and the opponent auto-skip
+  when empty before Main Phase 1 is entered.
+  Every emitted event is appended to DuelState.EventHistory; no-op applies are omitted.
   Phase-window detail: ../duel/draw.puml.
+end note
+duel --> console : Ok DuelState | Error SetupError
+
+note right of console
+  The caller (Program.runStandardDuel) prints a SetupError to stderr and exits 1.
+  MissingCardEffects belongs to createOnGoingGame, not to this flow.
 end note
 @enduml

@@ -1,26 +1,28 @@
 @startuml apply-action
-!include <C4/C4_Dynamic>
 title Apply a Main Phase action
+autonumber
 
-Container(console, "YugiohBot.Console", "F#", "one Action from Duel.actions")
-Container(duel, "YugiohBot.Duel", "F#", "Duel.apply → Game.apply")
-Container(board, "YugiohBot.Board", "F#", "Board.apply")
+participant "YugiohBot.Console" as console
+participant "YugiohBot.Duel" as duel
+participant "YugiohBot.Board" as board
 
-Rel(console, duel, "1 action", "in-process")
-Rel(duel, board, "2 fold the action's Events", "event fold")
-Rel(duel, board, "3 fold trigger + continuous effect Events", "event fold")
-Rel_Up(duel, console, "4 Ok DuelState | Error DuelError", "in-process · Main Phase resumes at M2")
+console -> duel : Apply one action chosen from the legal list (Duel.apply, Game.apply)
+duel -> board : Fold the action's events (Board.apply)
+duel -> board : Fold the trigger and continuous effect events (Board.apply)
+duel --> console : Ok DuelState | Error DuelError
 
 note right of duel
-  Validation is per action: phase gate, card-in-hand, zone legality,
+  Validation is per action: phase gate, card in hand, zone legality,
   once-per-turn limits. Failures are DuelError values such as
   ActionNotAvailable, CardNotInHand, ZoneOccupied, NormalSummonAlreadyUsed,
-  MonsterAlreadyAttacked. GameIsOver for any action after GameOver is set.
-  A summon, tribute, or position choice pauses as PendingResolution and
+  MonsterAlreadyAttacked. GameIsOver is returned for any action after GameOver is set.
+  A summon, tribute or position choice pauses as PendingResolution and
   surfaces its choices through Duel.actions until the player answers.
-  Activate and phase changes branch to activate-and-chain.puml.
+  The caller keeps the previous state on Error.
 end note
-note bottom
+note right of console
+  Activating a card and phase changes continue in activate-and-chain.puml.
   Main Phase windows: ../duel/main1.puml and ../duel/main2.puml.
+  The Main Phase resumes at Main Phase 2 once the action is done.
 end note
 @enduml

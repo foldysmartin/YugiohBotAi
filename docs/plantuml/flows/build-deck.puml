@@ -1,23 +1,23 @@
 @startuml build-deck
-!include <C4/C4_Dynamic>
 title Build a random 40-card deck
+autonumber
 
-Container(console, "YugiohBot.Console", "F#", "buildDeck · runStandardDuel")
-Container(cards, "YugiohBot.Cards", "F#", "buildRandom · build")
-Container(shuffle, "YugiohBot.Shuffle", "F#", "Fisher–Yates")
-Container(effects, "YugiohBot.CardEffects", "F#", "key → card behaviour hooks")
+participant "YugiohBot.Console" as console
+participant "YugiohBot.Cards" as cards
+participant "YugiohBot.CardEffects" as effects
+participant "YugiohBot.Shuffle" as shuffle
 
-Rel(console, cards, "1 buildRandom rng Cards.all", "in-process")
-Rel(cards, shuffle, "2 shuffle the 3× expanded pool", "in-process")
-Rel(cards, effects, "3 instantiate the first 40", "in-process · one builder per definition key")
-Rel_Up(cards, console, "4 Ok Card list | Error DeckError", "in-process")
+console -> cards : Build a random deck from the whole catalog (Cards.buildRandom)
+cards -> shuffle : Shuffle the pool expanded to three copies of each card (Shuffle.shuffle)
+cards -> effects : Instantiate the first 40 cards, one effect builder per definition key
+cards --> console : Ok Card list | Error DeckError
 
 note right of cards
-  The returned Card bundles are the Duel project's Card type
-  (CardData + CardEffects); no call into Duel happens here.
-  buildRandom only fails with EmptyCardPool.
-  The fixed-list entry point, Cards.build, adds WrongSize (not 40)
-  and TooManyCopies (more than 3 of one key).
-  A declared key with no builder fails with failwith, not DeckError.
+  The returned Card bundles are the Duel project's Card type (CardData plus
+  CardEffects); no call into Duel happens here.
+  buildRandom only fails with the EmptyCardPool case of DeckError.
+  The fixed-list entry point, Cards.build, adds WrongSize (not 40) and
+  TooManyCopies (more than 3 of one key).
+  A declared key with no builder fails with failwith, not a DeckError.
 end note
 @enduml

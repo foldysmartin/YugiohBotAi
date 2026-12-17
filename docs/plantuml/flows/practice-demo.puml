@@ -1,24 +1,28 @@
 @startuml practice-demo
-!include <C4/C4_Dynamic>
 title Practice demos (--normal-spell-demo and friends)
+autonumber
 
-Container(console, "YugiohBot.Console", "F#", "Program.main · DemoCommon")
-Container(cards, "YugiohBot.Cards", "F#", "catalogCard · all")
-Container(duel, "YugiohBot.Duel", "F#", "createOnGoingGame · apply")
-Container(loop, "YugiohBot.GameLoop", "F#", "runDuel")
-Container(board, "YugiohBot.Board", "F#", "Board.create + Board.apply")
+participant "Program.main" as main
+participant "YugiohBot.GameLoop" as loop
+participant "YugiohBot.Cards" as cards
+participant "YugiohBot.Duel" as duel
+participant "YugiohBot.Board" as board
 
-Rel(console, cards, "1 --normal-spell-demo | --field-spell-demo | --equip-spell-demo | --moth-demo | --trap-demo", "in-process · catalogCard key · fillerDeck")
-Rel(console, board, "2 Board.create: MainPhase1, turn 1", "in-process")
-Rel(console, duel, "3 createOnGoingGame rebinds effect hooks", "in-process · no shuffle, no draw")
-Rel(console, loop, "4 runDuel resolvePlayer", "in-process · Player1 human, Player2 passive")
-Rel(loop, duel, "5 actions / apply", "in-process")
-Rel(duel, board, "6 fold the action's Events", "event fold")
+main -> cards : Look up the demo's cards by key and fill the decks (catalogCard, fillerDeck)
+note right of main
+  Chosen by a demo flag: <U+002D><U+002D>normal-spell-demo, <U+002D><U+002D>field-spell-demo, <U+002D><U+002D>equip-spell-demo,
+  <U+002D><U+002D>moth-demo or <U+002D><U+002D>trap-demo. With no demo flag, Program runs the standard duel instead.
+end note
+main -> board : Create the starting board in Main Phase 1, turn 1 (Board.create)
+main -> duel : Create the ongoing game and rebind the card effect hooks, with no shuffle and no draw (Duel.createOnGoingGame)
+main -> loop : Run the duel with the human as Player1 and a passive opponent as Player2 (GameLoop.runDuel)
+note right of loop
+  The loop itself is drawn in standard-duel.puml.
+end note
 
-note right of console
-  passiveOpponent prefers Pass, then EnterEndPhase / EnterMainPhase2.
-  trap-demo uses trapResponseOpponent, which activates a legal trap first.
-  Demo setup failures failwith; there is no user-facing error path.
-  With no demo flag, Program runs the standard duel instead.
+note right of main
+  The passive opponent prefers Pass, then EnterEndPhase or EnterMainPhase2.
+  The trap demo uses trapResponseOpponent, which activates a legal trap first.
+  Demo setup failures use failwith; there is no user-facing error path.
 end note
 @enduml

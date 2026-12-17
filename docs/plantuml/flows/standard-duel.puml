@@ -1,29 +1,39 @@
 @startuml standard-duel
-!include <C4/C4_Dynamic>
 title Standard duel (Human vs random AI)
+autonumber
 
-Container(console, "YugiohBot.Console", "F#", "runStandardDuel · ConsolePlayer prompt")
-Container(loop, "YugiohBot.GameLoop", "F#", "runDuel · Player type")
-Container(ai, "YugiohBot.RandomPlayer", "F#", "random legal action")
-Container(duel, "YugiohBot.Duel", "F#", "createGame / actions / apply")
-Container(board, "YugiohBot.Board", "F#", "BoardState + Board.apply")
+participant "YugiohBot.Console" as console
+participant "YugiohBot.RandomPlayer" as ai
+participant "YugiohBot.GameLoop" as loop
+participant "YugiohBot.Duel" as duel
 
-Rel(console, loop, "1 runDuel resolvePlayer initialState", "in-process · Player1 human, Player2 random")
-Rel(loop, duel, "2 actions state", "in-process")
-Rel_Up(loop, console, "3a answeringPlayer = Player1", "in-process · ConsolePlayer prints the board and prompts")
-Rel_Up(loop, ai, "3b answeringPlayer = Player2", "in-process · rng.Next legal.Length")
-Rel(loop, duel, "4 apply state action", "in-process")
-Rel(duel, board, "5 fold the action's Events", "event fold")
-Rel(loop, duel, "6 repeat while GameOver is None", "in-process · actions is [] once GameOver is set")
-Rel_Up(loop, console, "7 final DuelState, winner, reason", "in-process")
+console -> loop : Run the duel with the human as Player1 and the random player as Player2 (GameLoop.runDuel)
+loop -> duel : List the legal actions for the current state (Duel.actions)
+
+alt the answering player is Player1
+  loop -> console : Ask the human to choose a legal action (ConsolePlayer prints the board and prompts)
+else the answering player is Player2
+  loop -> ai : Ask the random player to choose a legal action (picks by rng.Next over the legal list)
+end
+
+loop -> duel : Apply the chosen action (Duel.apply)
+note right of duel
+  What Duel.apply does with the action, and how the board changes,
+  is drawn in apply-action.puml.
+end note
+loop -> loop : Repeat until GameOver is set
+note right of duel
+  Once GameOver is set, Duel.actions returns an empty list and the loop stops.
+end note
+loop --> console : Final DuelState with the winner and reason
 
 note right of loop
-  A player that returns an action outside the legal list is re-prompted
-  (pickLegalAction recurses). An apply Error after a legal choice is a
-  failwith, not a retry.
+  A player that returns an action outside the legal list is asked again
+  (pickLegalAction recurses). An Error from Duel.apply after a legal choice
+  is a failwith, not a retry.
 end note
 note right of console
-  Deck build failure or SetupError prints to stderr and exits 1.
-  GameOver present exits 0; otherwise exits 1.
+  A deck build failure (DeckError) or a SetupError prints to stderr and exits 1.
+  A final state with GameOver present exits 0; otherwise exits 1.
 end note
 @enduml
