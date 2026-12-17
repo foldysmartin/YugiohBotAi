@@ -17,8 +17,8 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 | `YugiohBot.CardEffects` | Card construction helpers (`Spell`, `Monster`, `Trap`, `Targeting`, `Filters`) |
 | `YugiohBot.Cards` | Card catalog and deck build (`all`, `build`, `buildRandom`) |
 | `YugiohBot.PlayerView` | Redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`) |
-| `YugiohBot.GameLoop` | Turn loop (`runDuel`) |
-| `YugiohBot.RandomPlayer` | Random legal-action player |
+| `YugiohBot.GameLoop` | Turn loop (`runDuel`) and the `Player` contract (`PlayerState -> Action list -> Action`) |
+| `YugiohBot.RandomPlayer` | Random legal-action player (ignores its observation) |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
 | `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) and FsCheck properties |
 | `YugiohBot.ArchitectureTests` | Structural / boundary architecture checks |
@@ -97,7 +97,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `DeckOut.feature` | Deck-out via auto-draw |
 | `Actions.feature` | `actions` enumeration and error paths |
 | `Cards.feature` | Card pool, deck build, random deck, summon integration |
-| `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
+| `GameLoop.feature` | Duel loop, illegal actions fail the duel, random players, E2E smoke |
 | `PlayerView.feature` | What each player may observe: own cards, redacted opponent cards, deck looks, observed events |
 
 ## Console duel

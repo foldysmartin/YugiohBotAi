@@ -84,9 +84,14 @@ let private runStandardDuel (io: ConsoleIO) =
                 if player = humanSeat then
                     humanPlayer
                 else
-                    RandomPlayer.createWithLogger rng (fun state action ->
-                        let label = Display.formatAction humanSeat state action
-                        io.WriteLine $"Opponent: {label}")
+                    let randomPlayer = RandomPlayer.create rng
+
+                    fun state legal ->
+                        let action = randomPlayer state legal
+                        let labels = ActionLabels.formatActions humanSeat state legal
+                        let label = labels.[List.findIndex ((=) action) legal]
+                        io.WriteLine $"Opponent: {label}"
+                        action
 
             let finalState, winner, reason =
                 GameLoop.runDuel resolvePlayer initialState

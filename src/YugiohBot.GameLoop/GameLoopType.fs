@@ -1,6 +1,7 @@
 namespace YugiohBot.GameLoop
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
-type Player = DuelState -> Action list -> Action
+open YugiohBot.PlayerView
+
+type Player = PlayerState -> Action list -> Action

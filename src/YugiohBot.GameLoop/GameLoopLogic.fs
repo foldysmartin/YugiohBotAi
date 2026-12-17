@@ -1,31 +1,31 @@
 namespace YugiohBot.GameLoop
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
+open YugiohBot.PlayerView
+
 module internal GameLoopLogic =
 
-    let rec pickLegalAction (player: Player) (state: DuelState) (legal: Action list) : Action =
-        let action = player state legal
+    let private chooseLegalAction (player: Player) (viewer: PlayerId) (state: DuelState) : Action =
+        let legal = Duel.actions state
+        let action = player (PlayerView.project viewer state) legal
 
         if List.contains action legal then
             action
         else
-            pickLegalAction player state legal
+            invalidOp $"Player {viewer} returned illegal action {action}; legal: {legal}"
 
     let runDuel (resolvePlayer: PlayerId -> Player) (initialState: DuelState) : DuelState * PlayerId * GameEndReason =
         let rec loop (state: DuelState) : DuelState =
             match state.Board.GameOver with
             | Some _ -> state
             | None ->
-                let legal = Duel.actions state
-                let player = resolvePlayer (Duel.answeringPlayer state)
-                let action = pickLegalAction player state legal
-                let newState =
-                    match Duel.apply state action with
-                    | Ok state -> state
-                    | Error error -> failwith $"apply failed after legal action validation: {error}"
-                loop newState
+                let viewer = Duel.answeringPlayer state
+                let action = chooseLegalAction (resolvePlayer viewer) viewer state
+
+                match Duel.apply state action with
+                | Ok next -> loop next
+                | Error error -> invalidOp $"Applying legal action {action} failed: {error}"
 
         let finalState = loop initialState
 
