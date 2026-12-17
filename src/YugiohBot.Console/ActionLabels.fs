@@ -2,57 +2,106 @@ namespace YugiohBot.Console
 
 open YugiohBot.Board
 open YugiohBot.Duel
+open YugiohBot.PlayerView
 
 module internal ActionLabels =
 
-    let private findFieldMonster (board: Board.BoardState) (cardId: CardId) : (PlayerId * int * Board.FieldMonster) option =
-        BoardQueries.findFieldMonsterByCardId board cardId
+    let opponentOf = function
+        | Player1 -> Player2
+        | Player2 -> Player1
 
-    let private findCard (board: Board.BoardState) (cardId: CardId) : CardData option =
-        let cardsInZones (zones: Board.PlayerZones) =
-            zones.Hand
-            @ zones.Graveyard
-            @ zones.Deck
-            @ (zones.MonsterZones |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card))
-            @ (zones.SpellTrapZones |> ZoneRow.choose (fun spellTrap -> Some spellTrap.Card))
-            @ (zones.FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card) |> Option.toList)
+    let cardDisplayName (card: CardData) : string =
+        match card.info with
+        | CardInfo.Monster (name, _, _, _, _, _) -> name
+        | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
 
-        let fromZones =
-            board.Zones
-            |> PlayerPair.toList
-            |> List.tryPick (fun (_, zones) ->
-                cardsInZones zones |> List.tryFind (fun card -> card.id = cardId))
+    /// Monsters the viewer can identify, with their owner and zone index.
+    let fieldMonsters (state: PlayerState) : (PlayerId * int * CardData) list =
+        let viewerMonsters =
+            ZoneRow.indexed state.ViewerZones.MonsterZones
+            |> List.map (fun (zoneIndex, slot) ->
+                match slot with
+                | ViewerMonster.Set card
+                | ViewerMonster.FaceUp (card, _, _, _, _) -> state.Viewer, zoneIndex, card)
 
-        match fromZones with
-        | Some card -> Some card
-        | None ->
-            board.AdditionalVisibility
-            |> List.tryFind (fun entry -> entry.card.id = cardId)
-            |> Option.map (fun entry -> entry.card)
+        let opponentMonsters =
+            ZoneRow.indexed state.OpponentZones.MonsterZones
+            |> List.choose (fun (zoneIndex, slot) ->
+                match slot with
+                | OpponentMonster.FaceDown -> None
+                | OpponentMonster.Revealed card
+                | OpponentMonster.FaceUp (card, _, _, _, _) -> Some (opponentOf state.Viewer, zoneIndex, card))
 
-    let private cardName (board: Board.BoardState) (cardId: CardId) : string =
-        match findCard board cardId with
-        | Some card ->
-            match card.info with
-            | CardInfo.Monster (name, _, _, _, _, _) -> name
-            | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) -> name
-        | None -> "?"
+        viewerMonsters @ opponentMonsters
+
+    let private visibleCards (state: PlayerState) : CardData list =
+        let viewer = state.ViewerZones
+        let opponent = state.OpponentZones
+
+        let viewerSpellTrapCard = function
+            | ViewerSpellTrap.Set (card, _)
+            | ViewerSpellTrap.FaceUp (card, _) -> card
+
+        let opponentSpellTrapCard = function
+            | OpponentSpellTrap.FaceDown _ -> None
+            | OpponentSpellTrap.Revealed (card, _)
+            | OpponentSpellTrap.FaceUp (card, _) -> Some card
+
+        viewer.Hand
+        @ viewer.Graveyard
+        @ viewer.Deck.Contents
+        @ viewer.Deck.LookingAt
+        @ (ZoneRow.choose (viewerSpellTrapCard >> Some) viewer.SpellTrapZones)
+        @ (viewer.FieldZone |> Option.map viewerSpellTrapCard |> Option.toList)
+        @ opponent.Graveyard
+        @ opponent.Hand.Visible
+        @ (ZoneRow.choose opponentSpellTrapCard opponent.SpellTrapZones)
+        @ (opponent.FieldZone |> Option.bind opponentSpellTrapCard |> Option.toList)
+        @ (fieldMonsters state |> List.map (fun (_, _, card) -> card))
+
+    let findCard (state: PlayerState) (cardId: CardId) : CardData option =
+        visibleCards state |> List.tryFind (fun card -> card.id = cardId)
+
+    let private cardName (state: PlayerState) (cardId: CardId) : string =
+        findCard state cardId |> Option.map cardDisplayName |> Option.defaultValue "?"
 
     let private possessive (humanPlayer: PlayerId) (owner: PlayerId) =
         if owner = humanPlayer then "your" else "opponent's"
 
-    let private formatAttackTarget (humanPlayer: PlayerId) (board: Board.BoardState) (target: AttackTarget) : string =
+    /// Face-down monsters the viewer cannot identify, keyed by the card id the legal attack targets name.
+    /// The engine lists attack targets in zone order, so the first unidentifiable target is the
+    /// lowest face-down zone, the next is the next one, and so on.
+    let private hiddenMonsterZones (state: PlayerState) (legal: Action list) : (CardId * int) list =
+        let faceDownZones =
+            ZoneRow.indexed state.OpponentZones.MonsterZones
+            |> List.choose (function
+                | zoneIndex, OpponentMonster.FaceDown -> Some zoneIndex
+                | _, OpponentMonster.Revealed _
+                | _, OpponentMonster.FaceUp _ -> None)
+
+        let unidentifiedTargets =
+            legal
+            |> List.choose (function
+                | Attack (_, AttackTarget.Monster defenderCardId) when (findCard state defenderCardId).IsNone ->
+                    Some defenderCardId
+                | _ -> None)
+            |> List.distinct
+
+        let pairCount = min faceDownZones.Length unidentifiedTargets.Length
+        List.zip (List.truncate pairCount unidentifiedTargets) (List.truncate pairCount faceDownZones)
+
+    let private formatAttackTarget (humanPlayer: PlayerId) (state: PlayerState) (hidden: (CardId * int) list) (target: AttackTarget) : string =
         match target with
         | Direct -> "direct attack"
         | Monster defenderCardId ->
-            match findFieldMonster board defenderCardId with
-            | Some (owner, zoneIndex, fieldMonster) ->
-                match fieldMonster.Card.info with
-                | CardInfo.Monster (name, _, _, _, _, _) ->
-                    $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
-                | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
-                    $"zone {zoneIndex} → {possessive humanPlayer owner} \"{name}\""
-            | None -> $"unknown monster"
+            match fieldMonsters state |> List.tryFind (fun (_, _, card) -> card.id = defenderCardId) with
+            | Some (owner, zoneIndex, card) ->
+                $"zone {zoneIndex} → {possessive humanPlayer owner} \"{cardDisplayName card}\""
+            | None ->
+                match List.tryFind (fun (cardId, _) -> cardId = defenderCardId) hidden with
+                | Some (_, zoneIndex) ->
+                    $"{possessive humanPlayer (opponentOf state.Viewer)} face-down monster [{zoneIndex}]"
+                | None -> "unknown monster"
 
     let private shortCardId (cardId: CardId) : string =
         cardId.ToString("N").Substring(0, 8)
@@ -67,16 +116,6 @@ module internal ActionLabels =
         | Card cardId -> $"card {shortCardId cardId}"
         | Player Player1 -> "player 1"
         | Player Player2 -> "player 2"
-        | Target.MonsterZone zoneIndex -> $"monster zone {zoneIndex}"
-        | Target.SpellTrapZone zoneIndex -> $"spell/trap zone {zoneIndex}"
-
-    let private formatTarget (humanPlayer: PlayerId) (board: Board.BoardState) (target: Target) : string =
-        match target with
-        | Card cardId ->
-            let name = cardName board cardId
-            $"\"{name}\""
-        | Player player ->
-            if player = humanPlayer then "yourself" else "opponent"
         | Target.MonsterZone zoneIndex -> $"monster zone {zoneIndex}"
         | Target.SpellTrapZone zoneIndex -> $"spell/trap zone {zoneIndex}"
 
@@ -115,32 +154,27 @@ module internal ActionLabels =
         | SelectSummonPosition position ->
             $"Select summon position {position}"
 
-    let formatAction (humanPlayer: PlayerId) (board: Board.BoardState) (action: Action) : string =
+    let private formatLegalAction (humanPlayer: PlayerId) (state: PlayerState) (hidden: (CardId * int) list) (action: Action) : string =
         match action with
         | NormalSummon handCardId ->
-            let name = cardName board handCardId
+            let name = cardName state handCardId
             $"Normal Summon \"{name}\""
 
         | Action.Set handCardId ->
-            let name = cardName board handCardId
+            let name = cardName state handCardId
             $"Set \"{name}\""
 
         | SelectTarget target ->
             match target with
             | Card cardId ->
-                match BoardQueries.findFieldMonsterByCardId board cardId with
-                | Some (owner, zoneIndex, fieldMonster) ->
-                    match fieldMonster.Card.info with
-                    | CardInfo.Monster (name, _, _, _, _, _) ->
-                        $"Select {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
-                    | CardInfo.Spell (name, _) | CardInfo.Trap (name, _) ->
-                        $"Select {possessive humanPlayer owner} \"{name}\" in zone {zoneIndex}"
+                match fieldMonsters state |> List.tryFind (fun (_, _, card) -> card.id = cardId) with
+                | Some (owner, zoneIndex, card) ->
+                    $"Select {possessive humanPlayer owner} \"{cardDisplayName card}\" in zone {zoneIndex}"
                 | None ->
-                    let name = cardName board cardId
-
-                    match target with
-                    | Card _ -> $"Place \"{name}\" on deck top"
-                    | _ -> $"Select {formatTarget humanPlayer board target}"
+                    match List.tryFind (fun (hiddenId, _) -> hiddenId = cardId) hidden with
+                    | Some (_, zoneIndex) ->
+                        $"Select {possessive humanPlayer (opponentOf state.Viewer)} face-down monster [{zoneIndex}]"
+                    | None -> $"Place \"{cardName state cardId}\" on deck top"
 
             | Player player ->
                 if player = humanPlayer then
@@ -155,11 +189,11 @@ module internal ActionLabels =
                 $"Select spell/trap zone {zoneIndex}"
 
         | FlipSummon cardId ->
-            let name = cardName board cardId
+            let name = cardName state cardId
             $"Flip Summon \"{name}\""
 
         | ChangePosition cardId ->
-            let name = cardName board cardId
+            let name = cardName state cardId
             $"Change position of \"{name}\""
 
         | EnterBattlePhase -> "Enter Battle Phase"
@@ -169,15 +203,15 @@ module internal ActionLabels =
         | EnterEndPhase -> "Enter End Phase"
 
         | Attack (attackerCardId, target) ->
-            let name = cardName board attackerCardId
-            $"Attack with \"{name}\" → {formatAttackTarget humanPlayer board target}"
+            let name = cardName state attackerCardId
+            $"Attack with \"{name}\" → {formatAttackTarget humanPlayer state hidden target}"
 
         | Activate cardId ->
-            let name = cardName board cardId
+            let name = cardName state cardId
             $"Activate \"{name}\""
 
         | SpecialSummon handCardId ->
-            let name = cardName board handCardId
+            let name = cardName state handCardId
             $"Special Summon \"{name}\""
 
         | Pass -> "Pass"
@@ -187,3 +221,8 @@ module internal ActionLabels =
         | SelectSummonPosition FaceUpDefense -> "Select summon position Face-Up Defense"
 
         | SelectSummonPosition FaceDownDefense -> "Select summon position Face-Down Defense"
+
+    /// <summary>Labels each legal action for a human reading <paramref name="state"/>; possessives are relative to <paramref name="humanPlayer"/>.</summary>
+    let formatActions (humanPlayer: PlayerId) (state: PlayerState) (legal: Action list) : string list =
+        let hidden = hiddenMonsterZones state legal
+        legal |> List.map (formatLegalAction humanPlayer state hidden)

@@ -1,7 +1,6 @@
 namespace YugiohBot.Console
 
 open YugiohBot.Board
-
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 
@@ -15,16 +14,15 @@ module ConsolePlayer =
 
     let create (io: ConsoleIO) (humanPlayer: PlayerId) : Player =
         fun state legal ->
-            io.WriteLine (Display.formatBoard humanPlayer state)
+            io.WriteLine (Display.formatBoard state)
+            let labels = ActionLabels.formatActions humanPlayer state legal
 
             let rec prompt () : Action =
                 io.WriteLine ""
                 io.WriteLine "Choose an action:"
 
-                legal
-                |> List.iteri (fun index action ->
-                    let label = Display.formatAction humanPlayer state action
-                    io.WriteLine $"[{index + 1}] {label}")
+                labels
+                |> List.iteri (fun index label -> io.WriteLine $"[{index + 1}] {label}")
 
                 io.WriteLine ""
                 io.Write "Enter number: "

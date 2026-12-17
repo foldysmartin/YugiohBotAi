@@ -1285,23 +1285,25 @@ title Standard duel (Human vs random AI)
 
   rectangle "== YugiohBot.Console\n//<size:12>[F#]</size>//\n\nrunStandardDuel · ConsolePlayer prompt" <<container>> as console
   rectangle "== YugiohBot.GameLoop\n//<size:12>[F#]</size>//\n\nrunDuel · Player type" <<container>> as loop
+  rectangle "== YugiohBot.PlayerView\n//<size:12>[F#]</size>//\n\nPlayerView.project" <<container>> as view
   rectangle "== YugiohBot.RandomPlayer\n//<size:12>[F#]</size>//\n\nrandom legal action" <<container>> as ai
   rectangle "== YugiohBot.Duel\n//<size:12>[F#]</size>//\n\ncreateGame / actions / apply" <<container>> as duel
   rectangle "== YugiohBot.Board\n//<size:12>[F#]</size>//\n\nBoardState + Board.apply" <<container>> as board
 
 console -->> loop : **1: 1 runDuel resolvePlayer initialState**\n//<size:12>[in-process · Player1 human, Player2</size>//\n//<size:12>random]</size>//
 loop -->> duel : **2: 2 actions state**\n//<size:12>[in-process]</size>//
-loop -UP->> console : **3: 3a answeringPlayer = Player1**\n//<size:12>[in-process · ConsolePlayer prints</size>//\n//<size:12>the board and prompts]</size>//
-loop -UP->> ai : **4: 3b answeringPlayer = Player2**\n//<size:12>[in-process · rng.Next legal.Length]</size>//
-loop -->> duel : **5: 4 apply state action**\n//<size:12>[in-process]</size>//
-duel -->> board : **6: 5 fold the action's Events**\n//<size:12>[event fold]</size>//
-loop -->> duel : **7: 6 repeat while GameOver is None**\n//<size:12>[in-process · actions is [] once</size>//\n//<size:12>GameOver is set]</size>//
-loop -UP->> console : **8: 7 final DuelState, winner, reason**\n//<size:12>[in-process]</size>//
+loop -->> view : **3: 3 project answeringPlayer state**\n//<size:12>[in-process · PlayerView.project]</size>//
+loop -UP->> console : **4: 4a answeringPlayer = Player1**\n//<size:12>[in-process · ConsolePlayer renders</size>//\n//<size:12>the PlayerState and prompts]</size>//
+loop -UP->> ai : **5: 4b answeringPlayer = Player2**\n//<size:12>[in-process · rng.Next legal.Length]</size>//
+loop -->> duel : **6: 5 apply state action**\n//<size:12>[in-process]</size>//
+duel -->> board : **7: 6 fold the action's Events**\n//<size:12>[event fold]</size>//
+loop -->> duel : **8: 7 repeat while GameOver is None**\n//<size:12>[in-process · actions is [] once</size>//\n//<size:12>GameOver is set]</size>//
+loop -UP->> console : **9: 8 final DuelState, winner, reason**\n//<size:12>[in-process]</size>//
 
 note right of loop
-  A player that returns an action outside the legal list is re-prompted
-  (pickLegalAction recurses). An apply Error after a legal choice is a
-  failwith, not a retry.
+  A player that returns an action outside the legal list fails the duel
+  (InvalidOperationException); there is no retry. An apply Error after a
+  legal choice also fails the duel.
 end note
 note right of console
   Deck build failure or SetupError prints to stderr and exits 1.

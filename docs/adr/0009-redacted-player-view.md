@@ -38,6 +38,11 @@ statement of what is known and what must be sampled.
 4. Card ids of cards that are or were on the field (summons, flips, attacks, modifications) stay in
    events. They are opaque: an id never reveals card data on its own.
 
+5. `GameLoop.Player` is `PlayerState -> Action list -> Action`. `runDuel` projects the answering
+   player's view on every decision and fails the duel with `InvalidOperationException` when a player
+   returns an action outside the legal list; there is no retry. The console renders from
+   `PlayerState`, so it shows an opponent's face-down cards as hidden.
+
 ## Consequences
 
 - A strategy given a `PlayerState` cannot read hidden information by accident; the type has no path
