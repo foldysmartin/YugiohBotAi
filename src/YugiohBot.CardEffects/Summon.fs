@@ -15,7 +15,8 @@ module internal Summon =
         BoardQueries.answeringPlayerZones state.PlayerTurn state
 
     let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
-        BoardQueries.monstersInZone zones
+        zones.MonsterZones
+        |> ZoneRow.indexed
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if List.contains fieldMonster.Card.id tributedCardIds then
                 Some zoneIndex
@@ -24,7 +25,7 @@ module internal Summon =
 
     let private eligibleDestinationZones (state: Board.BoardState) (tributedSoFar: CardId list) : int list =
         let zones = getActiveZones state
-        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
+        let emptyZones = ZoneRow.emptyIndices zones.MonsterZones
         let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
         List.distinct (emptyZones @ freedZones)
 
@@ -43,7 +44,7 @@ module internal Summon =
         | CardInfo.Monster (_, _, _, level, _, _) ->
             let tributeCount = tributeCountForLevel level
             let zones = getActiveZones state
-            let fieldMonsters = BoardQueries.monstersInZone zones
+            let fieldMonsters = ZoneRow.indexed zones.MonsterZones
 
             if fieldMonsters.Length < tributeCount then
                 false

@@ -25,8 +25,11 @@ module internal BattlePipeline =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) defenderCardId with
         | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = playerTurn ->
             Error (CannotAttackOwnMonster defenderCardId)
-        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = defenderPlayer ->
-            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = defenderPlayer ->
+            match
+                (PlayerPair.get player state.Zones).MonsterZones
+                |> ZoneRow.tryFind (fun monster -> monster.Card.id = defenderCardId)
+            with
             | Some defender -> Ok defender
             | None -> Error (DefenderNotFound defenderCardId)
         | Some (BoardQueries.OnField (_, FieldZone.MonsterZone _)) -> Error (DefenderNotFound defenderCardId)

@@ -13,7 +13,7 @@ module internal FiltersImpl =
     let allFieldMonsters (state: Board.BoardState) : Board.FieldMonster list =
         state.Zones
         |> PlayerPair.toList
-        |> List.collect (fun (_, zones) -> zones.MonsterZones |> List.choose id)
+        |> List.collect (fun (_, zones) -> zones.MonsterZones |> ZoneRow.choose Some)
 
     let allFieldSpellTrapsWithController (state: Board.BoardState) : (PlayerId * Board.FieldSpellTrap) list =
         state.Zones
@@ -21,8 +21,7 @@ module internal FiltersImpl =
         |> List.collect (fun (player, zones) ->
             let fromSpellTrapZones =
                 zones.SpellTrapZones
-                |> List.choose id
-                |> List.map (fun spellTrap -> player, spellTrap)
+                |> ZoneRow.choose (fun spellTrap -> Some (player, spellTrap))
 
             let fromFieldZone =
                 match zones.FieldZone with
@@ -76,7 +75,7 @@ module internal FiltersImpl =
         fun state ->
             PlayerPair.get state.PlayerTurn state.Zones
             |> fun zones -> zones.MonsterZones
-            |> List.choose id
+            |> ZoneRow.choose Some
 
     let private fieldControlledByActivePlayer : FieldTargetFilter =
         fun state _source ->
@@ -88,8 +87,7 @@ module internal FiltersImpl =
             PlayerPair.get (opponentOf state.PlayerTurn) state.Zones
             |> fun zones ->
                 zones.MonsterZones
-                |> List.choose id
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+                |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card.id)
 
     let monster : FieldTargetFilter =
         fun state _source ->
@@ -109,7 +107,7 @@ module internal FiltersImpl =
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
         |> PlayerPair.toList
-        |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> List.choose id)
+        |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> ZoneRow.choose Some)
 
     let private fieldTargetIds (spellTraps: Board.FieldSpellTrap list) =
         spellTraps |> List.map (fun spellTrap -> spellTrap.Card.id)
