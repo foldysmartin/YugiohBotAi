@@ -11,6 +11,7 @@ A duel engine constantly deals with phases, battle sub-steps, positions, card ki
 F# discriminated unions and nested types let the type system carry much of that structure. The codebase already uses this style widely, for example:
 
 - `PlayerId`, `Position`, `Phase` (`BattlePhase of BattleStep`), `CardInfo`, `Event` on the Board side
+- `PlayerPair<'T>` for per-player values (zones, life points): both players are always present, so a "missing player" error cannot occur
 - `Action`, `DuelError`, `SetupError` on the Duel side
 
 Feature text and public APIs use the same whole-word vocabulary (`NormalSummon`, `Main Phase 1`), which matches the DU case names rather than abbreviations.

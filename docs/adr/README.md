@@ -11,5 +11,6 @@ Canonical architecture decisions for YugiohBot live here. Day-to-day contributor
 | [0005](0005-layered-project-dependencies.md) | Enforce a one-way layered project dependency graph |
 | [0006](0006-parse-dont-validate.md) | Prefer discriminated unions so invalid states are hard to represent |
 | [0007](0007-architecture-tests-as-enforcement.md) | Encode architectural invariants as ArchitectureTests |
+| [0008](0008-state-parametric-continuations.md) | Paused resolutions resume from the state they are given |
 
 Timing diagrams (not ADRs): [`docs/duel/`](../duel/).
