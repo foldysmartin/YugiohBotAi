@@ -5,7 +5,7 @@ open YugiohBot.Board
 [<NoEquality; NoComparison>]
 type DuelState = {
     Board: Board.BoardState
-    EventHistory: Events
+    RecentEvents: Events
     AnsweringPlayer: PlayerId
     PendingResolution: PendingResolution option
     Chain: Chain

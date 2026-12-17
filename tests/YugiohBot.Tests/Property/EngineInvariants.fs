@@ -74,6 +74,14 @@ module private Helpers =
                 let next = applyListedAction state action
                 walkFirstLegal next (stepsRemaining - 1)
 
+    let rec walkRandomLegal (rng: System.Random) (state: DuelState) (stepsRemaining: int) : DuelState =
+        match Duel.actions state with
+        | [] -> state
+        | _ when stepsRemaining <= 0 || state.Board.GameOver.IsSome -> state
+        | listed ->
+            let action = listed.[rng.Next listed.Length]
+            walkRandomLegal rng (applyListedAction state action) (stepsRemaining - 1)
+
     let assertListedActionsSucceed (state: DuelState) =
         for action in Duel.actions state do
             match Duel.apply state action with
@@ -185,7 +193,7 @@ module private Helpers =
         let skeleton =
             {
                 Board = board
-                EventHistory = state.EventHistory
+                RecentEvents = state.RecentEvents
                 AnsweringPlayer = state.AnsweringPlayer
                 PendingResolution = state.PendingResolution
                 Chain = state.Chain
@@ -311,3 +319,14 @@ let ``monsterStats never returns negative values`` (attack, defense, attackModif
     let effectiveAttack, effectiveDefense = BoardQueries.monsterStats monster
 
     effectiveAttack >= 0 && effectiveDefense >= 0
+
+[<Property(MaxTest = 100)>]
+let ``event history is the newest-first record read oldest first`` (seed: int) =
+    let rng = System.Random(Helpers.positiveSeed seed)
+    let state = Helpers.walkRandomLegal rng (Helpers.createSeededGame seed) 40
+    let history = Duel.eventHistory state
+
+    Assert.Equal<Event list>(List.rev state.RecentEvents, history)
+    Assert.Equal(Some EnterDrawPhase, List.tryHead history)
+
+    true

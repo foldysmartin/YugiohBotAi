@@ -75,15 +75,16 @@ module internal Game =
         | EnterEndOfDamageStep _ -> true
         | _ -> false
 
-    // Call-scoped accumulator for board-changing events. Public history lives only on DuelState.
-    // AsyncLocal keeps concurrent property / TickSpec runs from sharing one list.
-    let private historySession = System.Threading.AsyncLocal<ResizeArray<Event>>()
+    // Call-scoped accumulator for board-changing events, newest first. Public history lives only
+    // on DuelState. AsyncLocal keeps concurrent property / TickSpec runs from sharing one list;
+    // prepending to the ref keeps recording O(new events) with no copy on sync.
+    let private historySession = System.Threading.AsyncLocal<Events ref>()
 
     let private recordBoardChangingEvent (event: Event) =
         let acc = historySession.Value
 
         if not (isNull (box acc)) then
-            acc.Add event
+            acc.Value <- event :: acc.Value
 
     let private syncEventHistory (state: DuelState) : DuelState =
         let acc = historySession.Value
@@ -91,10 +92,10 @@ module internal Game =
         if isNull (box acc) then
             state
         else
-            { state with EventHistory = List.ofSeq (acc.ToArray()) }
+            { state with RecentEvents = acc.Value }
 
     let private withHistorySession (seed: Events) (body: unit -> Result<DuelState, DuelError>) : Result<DuelState, DuelError> =
-        let acc = ResizeArray<Event>(seed)
+        let acc = ref seed
         let previous = historySession.Value
         historySession.Value <- acc
 
@@ -399,7 +400,7 @@ module internal Game =
                 ChainController.enterEp1 (foldGsFor duelState) onEpComplete afterEndPhase)
 
     /// <summary>
-    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so EventHistory records emitted events.
+    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so RecentEvents records emitted events.
     /// </summary>
     let private advanceThroughDrawPhase (state: DuelState) : Result<DuelState, DuelError> =
         if (DuelStateAccess.gameOver state).IsSome then
@@ -781,7 +782,7 @@ module internal Game =
         | _ -> Error (CardNotOnField cardId)
 
     let apply (state: DuelState) (action: Action) : Result<DuelState, DuelError> =
-        withHistorySession state.EventHistory (fun () ->
+        withHistorySession state.RecentEvents (fun () ->
         if (DuelStateAccess.gameOver state).IsSome then
             Error GameIsOver
         else
@@ -1024,4 +1025,4 @@ module internal Game =
         )
 
     let applyEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
-        withHistorySession state.EventHistory (fun () -> foldEvents state events)
+        withHistorySession state.RecentEvents (fun () -> foldEvents state events)

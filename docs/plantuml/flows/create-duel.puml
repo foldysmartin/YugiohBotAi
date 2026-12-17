@@ -16,7 +16,8 @@ note right of duel
   Turn 1 skips the Drawn event but still enters Main Phase 1.
   The Draw Phase fast windows for the turn player and the opponent auto-skip
   when empty before Main Phase 1 is entered.
-  Every emitted event is appended to DuelState.EventHistory; no-op applies are omitted.
+  Every board-changing event is prepended to DuelState.RecentEvents (newest first);
+  no-op applies are omitted. Duel.eventHistory reads it oldest first.
   Phase-window detail: ../duel/draw.puml.
 end note
 duel --> console : Ok DuelState | Error SetupError

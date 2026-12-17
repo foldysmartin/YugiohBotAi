@@ -3720,21 +3720,21 @@ type GameSteps() =
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*)`` (eventName: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         Assert.True(
             history |> List.exists (eventMatchesCase eventName),
-            $"Expected EventHistory to contain {eventName}, got: {history |> List.map eventUnionName}")
+            $"Expected the event history to contain {eventName}, got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``
         (laterEvent: string, earlierEvent: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         let earlierIndices = historyIndicesMatching history (eventMatchesCase earlierEvent)
         let laterIndices = historyIndicesMatching history (eventMatchesCase laterEvent)
 
         match earlierIndices, laterIndices with
-        | [], _ -> failwith $"Expected EventHistory to contain {earlierEvent}, got: {history |> List.map eventUnionName}"
-        | _, [] -> failwith $"Expected EventHistory to contain {laterEvent}, got: {history |> List.map eventUnionName}"
+        | [], _ -> failwith $"Expected the event history to contain {earlierEvent}, got: {history |> List.map eventUnionName}"
+        | _, [] -> failwith $"Expected the event history to contain {laterEvent}, got: {history |> List.map eventUnionName}"
         | earlier, later ->
             let earliestEarlier = List.min earlier
             Assert.True(
@@ -3743,23 +3743,23 @@ type GameSteps() =
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"`` (eventName: string, cardName: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         Assert.True(
             history |> List.exists (eventMatchesCaseForCard eventName cardName),
-            $"Expected EventHistory to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
+            $"Expected the event history to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" following ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
         (laterEvent: string, laterCard: string, earlierEvent: string, earlierCard: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         let earlierIndices = historyIndicesMatching history (eventMatchesCaseForCard earlierEvent earlierCard)
         let laterIndices = historyIndicesMatching history (eventMatchesCaseForCard laterEvent laterCard)
 
         match earlierIndices, laterIndices with
         | [], _ ->
-            failwith $"Expected EventHistory to contain {earlierEvent} for \"{earlierCard}\", got: {history |> List.map eventUnionName}"
+            failwith $"Expected the event history to contain {earlierEvent} for \"{earlierCard}\", got: {history |> List.map eventUnionName}"
         | _, [] ->
-            failwith $"Expected EventHistory to contain {laterEvent} for \"{laterCard}\", got: {history |> List.map eventUnionName}"
+            failwith $"Expected the event history to contain {laterEvent} for \"{laterCard}\", got: {history |> List.map eventUnionName}"
         | earlier, later ->
             let earliestEarlier = List.min earlier
             Assert.True(
