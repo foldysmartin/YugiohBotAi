@@ -10,9 +10,8 @@ module MctsPlayer =
         MctsPlayerInternal.evaluate viewer observation
 
     let private positive (count: int) : Positive<int> =
-        match Positive.tryCreate count with
-        | Ok value -> value
-        | Error error -> invalidOp $"Default search budget {count} is not positive: {error}"
+        Positive.tryCreate count
+        |> Result.defaultWith (fun error -> invalidOp $"Default search budget {count} is not positive: {error}")
 
     let defaultConfig: SimulationConfig =
         { IterationsPerDecision = positive 1000
