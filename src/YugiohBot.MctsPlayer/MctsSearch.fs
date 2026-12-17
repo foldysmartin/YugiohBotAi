@@ -11,8 +11,9 @@ module internal MctsSearch =
     /// Plies (one Duel.apply each) searched from the root before the leaf is scored.
     let private plyCap = 60
 
-    let private leafReward (rootSeat: PlayerId) (leaf: DuelState) : float =
-        MctsPlayerInternal.evaluate rootSeat (PlayerView.project rootSeat leaf) |> Reward.value
+    /// The root seat's score of a leaf, from its own redacted view.
+    let private leafReward (rootSeat: PlayerId) (leaf: DuelState) : Reward =
+        MctsPlayerInternal.evaluate rootSeat (PlayerView.project rootSeat leaf)
 
     /// Uniform random play until the duel ends, no action is listed, or the ply cap is reached.
     let rec private playout (rng: System.Random) (depth: int) (state: DuelState) : Result<DuelState, DuelError> =
@@ -25,39 +26,121 @@ module internal MctsSearch =
                 Duel.apply state (List.item (rng.Next listed.Length) listed)
                 |> Result.bind (playout rng (depth + 1))
 
-    let private meanReward rng rootSeat world playouts action =
-        List.replicate playouts action
-        |> List.fold
-            (fun total action ->
-                total
-                |> Result.bind (fun sum ->
-                    Duel.apply world action
-                    |> Result.bind (playout rng 1)
-                    |> Result.map (fun leaf -> sum + leafReward rootSeat leaf)))
-            (Ok 0.0)
-        |> Result.map (fun sum -> sum / float playouts)
+    /// UCB1 exploration constant.
+    let private exploration = 1.41
 
-    /// Mean playout reward of each root action in one world; None when the world is discarded.
-    let private flatSearchWorld rng rootSeat world (legal: Action list) iterations : float list option =
-        let playouts = max 1 (iterations / legal.Length)
+    /// One position in a world's search tree.
+    type private Node = {
+        State: DuelState
+        /// The player choosing among this node's children.
+        Answering: PlayerId
+        /// Actions not expanded yet, in legal order; they become children one per iteration.
+        Unexpanded: Action list
+        /// Expanded children, in legal order.
+        Children: Node list
+        Visits: int
+        /// Summed reward from the perspective of the player whose move led into this node.
+        TotalReward: float
+    }
 
-        legal
-        |> List.fold
-            (fun means action ->
-                means
-                |> Result.bind (fun means ->
-                    meanReward rng rootSeat world playouts action |> Result.map (fun mean -> mean :: means)))
-            (Ok [])
-        |> Result.map List.rev
+    let private newNode (state: DuelState) (actions: Action list) : Node =
+        { State = state
+          Answering = Duel.answeringPlayer state
+          Unexpanded = actions
+          Children = []
+          Visits = 0
+          TotalReward = 0.0 }
+
+    /// The world's random stream and the player the search is for.
+    type private WorldSearch = { Rng: System.Random; RootSeat: PlayerId }
+
+    /// The root seat's leaf reward seen by the given player (negamax).
+    let private rewardFor (search: WorldSearch) (player: PlayerId) (reward: Reward) : float =
+        if player = search.RootSeat then
+            Reward.value reward
+        else
+            Reward.value (Reward.negate reward)
+
+    /// Backpropagation step: counts one visit and adds the reward as seen by the node's mover.
+    let private record (search: WorldSearch) (mover: PlayerId) (reward: Reward) (node: Node) : Node =
+        { node with
+            Visits = node.Visits + 1
+            TotalReward = node.TotalReward + rewardFor search mover reward }
+
+    let private ucb (parentVisits: int) (child: Node) : float =
+        child.TotalReward / float child.Visits
+        + exploration * sqrt (log (float parentVisits) / float child.Visits)
+
+    /// Selection: the index of the child with the highest UCB1 score; ties go to the earliest.
+    let private selectChild (node: Node) : int =
+        let scores = node.Children |> List.map (ucb node.Visits)
+        let best = List.max scores
+        List.findIndex ((=) best) scores
+
+    let private isLeaf (depth: int) (node: Node) : bool =
+        depth >= plyCap
+        || node.State.Board.GameOver.IsSome
+        || (List.isEmpty node.Unexpanded && List.isEmpty node.Children)
+
+    /// Expansion and playout: applies the next unexpanded action, plays out randomly from the child,
+    /// and returns the child already holding its first visit.
+    let private expand (search: WorldSearch) (depth: int) (node: Node) (action: Action) =
+        Duel.apply node.State action
+        |> Result.bind (fun childState ->
+            playout search.Rng (depth + 1) childState
+            |> Result.map (fun leaf ->
+                let reward = leafReward search.RootSeat leaf
+                let child = newNode childState (Duel.actions childState)
+                record search node.Answering reward child, reward))
+
+    /// One MCTS iteration below the node at the given depth; returns the updated node and the root
+    /// seat's reward. mover is the player whose move led into the node.
+    let rec private visit (search: WorldSearch) (mover: PlayerId) (depth: int) (node: Node) =
+        if isLeaf depth node then
+            let reward = leafReward search.RootSeat node.State
+            Ok(record search mover reward node, reward)
+        else
+            match node.Unexpanded with
+            | action :: remaining ->
+                expand search depth node action
+                |> Result.map (fun (child, reward) ->
+                    let grown = { node with Unexpanded = remaining; Children = node.Children @ [ child ] }
+                    record search mover reward grown, reward)
+            | [] ->
+                let index = selectChild node
+
+                visit search node.Answering (depth + 1) (List.item index node.Children)
+                |> Result.map (fun (child, reward) ->
+                    let updated = { node with Children = List.updateAt index child node.Children }
+                    record search mover reward updated, reward)
+
+    let rec private iterate (search: WorldSearch) (remaining: int) (root: Node) : Result<Node, DuelError> =
+        if remaining = 0 then
+            Ok root
+        else
+            match visit search search.RootSeat 0 root with
+            | Ok(updated, _) -> iterate search (remaining - 1) updated
+            | Error error -> Error error
+
+    /// Root-child visit counts in legal order, unexpanded actions counting zero.
+    let private rootVisits (root: Node) : int list =
+        (root.Children |> List.map (fun child -> child.Visits))
+        @ (root.Unexpanded |> List.map (fun _ -> 0))
+
+    /// Runs the world's MCTS from the given root actions; None when Duel.apply fails in the world.
+    let private searchTree (search: WorldSearch) (world: DuelState) (legal: Action list) (iterations: int) =
+        newNode world legal
+        |> iterate search iterations
+        |> Result.map rootVisits
         |> Result.toOption
 
     let private searchWorld config handle decisionSeed legal worldIndex =
         let rng = System.Random(MctsWorld.worldSeed decisionSeed worldIndex)
         let seat = Handle.seat handle
         let world = MctsWorld.sampleWorld rng seat (Handle.state handle)
-        flatSearchWorld rng seat world legal (Positive.value config.IterationsPerDecision)
+        searchTree { Rng = rng; RootSeat = seat } world legal (Positive.value config.IterationsPerDecision)
 
-    /// The legal action with the best summed mean reward across surviving worlds; ties go to the
+    /// The legal action with the most root visits summed across surviving worlds; ties go to the
     /// earliest legal action, and the first legal action is returned when every world is discarded.
     let decide (config: SimulationConfig) (handle: Handle) (legal: Action list) : Action =
         match legal with
