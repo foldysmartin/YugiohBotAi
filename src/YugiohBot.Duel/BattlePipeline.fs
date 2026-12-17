@@ -119,16 +119,27 @@ module internal BattlePipeline =
     let private restorePlayerTurnAnsweringPlayer (state: GameState) : GameState =
         { state with AnsweringPlayer = state.PlayerTurn }
 
+    /// The monsters marked for battle destruction at damage calculation that are still on the field.
+    /// A battle flip effect resolves between damage calculation and the End of the Damage Step, so it
+    /// may already have sent one of them (for example the flipped monster itself) to the graveyard.
+    let private stillOnField (state: GameState) (destroyed: CardId[]) : CardId[] =
+        let board = DuelStateAccess.boardOfGameState state
+
+        destroyed
+        |> Array.filter (fun cardId -> (BoardQueries.findFieldMonsterByCardId board cardId).IsSome)
+
     let private finishDamageStep
         (hooks: Hooks)
         (state: GameState)
         (ctx: AttackContext)
-        (destroyed: CardId[])
+        (markedForDestruction: CardId[])
         : Result<GameState, DuelError> =
         let clearPending (s: GameState) =
             { s with
                 PendingResolution = None
                 AnsweringPlayer = s.PlayerTurn }
+
+        let destroyed = stillOnField state markedForDestruction
 
         hooks.FoldEvents state [ EnterEndOfDamageStep (ctx, destroyed) ]
         |> Result.bind (fun stateAtEnd ->
