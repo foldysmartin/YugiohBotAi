@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh pr close *)",
+      "Bash(gh pr review *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh secret *)",
+      "Bash(gh workflow *)",
+      "Bash(gh ruleset *)",
+      "Bash(gh auth token *)",
+      "Bash(gh auth login *)",
+      "Bash(gh api -X DELETE *)",
+      "Bash(gh api -X PUT *)",
+      "Bash(gh api --method DELETE *)",
+      "Bash(gh api --method PUT *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --mirror *)",
+      "Bash(git push --all *)",
+      "Bash(git push --delete *)",
+      "Bash(git push origin --delete *)",
+      "Bash(git push origin main *)",
+      "Bash(git push origin HEAD:main *)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)"
+    ]
+  }
+}
