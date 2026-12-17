@@ -122,7 +122,7 @@ container if the command is missing.
 | `activate-and-chain` | `Duel` | `Game.applyActivate`, `ChainController.afterChainLinkDeclared`/`resolveLIFO`/`handlePass`, `EventResolver` |
 | `attack-and-damage` | `Duel` | `Game.resolveAttack`, `ChainController.enterBb2`, `BattlePipeline.runDamageTimingPipeline` |
 | `ai-match` | `MctsPlayer` | `MctsPlayer.runMatch`, `MctsPlayer.createAgent`, `MctsSearch.decide`, `MctsWorld.sampleWorld`, `Duel.createGame`, `Duel.answeringPlayer`, `PlayerView.project` |
-| `practice-demo` | `Console` | `Program.main` demo flags, `DemoCommon.freshMainPhase1State`/`runDemoWithOpponent`, `Duel.createOnGoingGame` |
+| `practice-demo` | `Console` | `Program.main` demo subcommand, `DemoCommon.freshMainPhase1State`/`runDemoWithOpponent`, `Duel.createOnGoingGame` |
 
 The right-hand column names functions for drift-checking. Those names never appear as participants
 in a diagram; they belong to the project in the focus column.

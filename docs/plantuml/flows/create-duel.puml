@@ -23,7 +23,7 @@ end note
 duel --> console : Ok DuelState | Error SetupError
 
 note right of console
-  The caller (Program.runStandardDuel) prints a SetupError to stderr and exits 1.
+  The caller (Program.runStandardDuel) prints a SetupError to stderr and exits 2.
   MissingCardEffects belongs to createOnGoingGame, not to this flow.
 end note
 @enduml
