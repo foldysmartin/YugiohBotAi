@@ -22,7 +22,7 @@ module internal MctsPlayerInternal =
         Scale = 1000.0
     }
 
-    let private opponentOf =
+    let opponentOf =
         function
         | Player1 -> Player2
         | Player2 -> Player1
@@ -61,3 +61,10 @@ module internal MctsPlayerInternal =
         + weights.BoardAttack * float attackLead
         + weights.CardAdvantage * float cardLead
         + weights.NormalSummon * normalSummon
+
+    /// Bounded score of an observation for the viewer; the body of MctsPlayer.evaluate.
+    let evaluate (viewer: PlayerId) (observation: PlayerState) : Reward =
+        match observation.GameOver with
+        | Some(winner, _) when winner = viewer -> Reward.win
+        | Some _ -> Reward.loss
+        | None -> Reward.ofScore defaultWeights.Scale (rawScore defaultWeights viewer observation)

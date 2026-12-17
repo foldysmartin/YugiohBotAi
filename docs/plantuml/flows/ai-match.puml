@@ -1,11 +1,12 @@
 @startuml ai-match
-title Play a seated match between two agents (MctsPlayer.runMatch)
+title Play a seated match between two agents (MctsPlayer.runMatch) and decide with the search agent (MctsPlayer.createAgent)
 autonumber
 
 participant "YugiohBot.Console" as console
 participant "YugiohBot.MctsPlayer" as match
 participant "YugiohBot.PlayerView" as view
 participant "YugiohBot.Duel" as duel
+participant "YugiohBot.Shuffle" as shuffle
 
 console -> match : Play the match from both seats' decks and agents, the seed and the first player (MctsPlayer.runMatch)
 match -> duel : Create the game from Random seed, first player and both decks (Duel.createGame)
@@ -20,6 +21,24 @@ loop until GameOver is set
   match -> match : Create the per-decision Handle holding the true state, the seat and the decision index
   match -> view : Project the answering seat's redacted view (PlayerView.project)
   match -> match : Ask that seat's Agent for an action, passing the Handle, the PlayerState and the legal list
+  opt the seat's Agent is the search agent (MctsPlayer.createAgent) and more than one action is legal
+    match -> match : Derive the decision seed from the config seed and the decision index, and one seed per world from it (SplitMix64 mix)
+    par each of WorldsPerDecision worlds, in parallel, with its own Random and tree
+      match -> view : Find the opponent hand cards the seat can see (PlayerView.project)
+      match -> shuffle : Sample the world: reshuffle the opponent's unseen hand cards with their deck and deal them back, and reshuffle the seat's own deck (Shuffle.shuffle)
+      loop IterationsPerDecision times
+        match -> match : Select children by UCB1 (c = 1.41) until a node has an action not yet expanded
+        match -> duel : Expand that action, then play uniformly random legal actions until game over or 60 plies from the root (Duel.apply, Duel.actions)
+        match -> view : Project the leaf for the seat (PlayerView.project)
+        match -> match : Score the leaf (MctsPlayer.evaluate) and back it up the path, negated at nodes the other player moved into
+      end
+    end
+    match -> match : Sum root visit counts per legal action in world order and pick the most visited, ties to the earliest legal action
+    note right of match
+      An Error from Duel.apply inside a world discards that world. If every world is discarded,
+      the first legal action is returned. A single legal action is returned without search.
+    end note
+  end
   note right of match
     An action outside the legal list raises InvalidOperationException naming the action
     and the legal list.

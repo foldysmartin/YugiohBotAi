@@ -21,6 +21,10 @@ module Handle =
     let create state seat decisionIndex =
         { State = state; Seat = seat; DecisionIndex = decisionIndex }
 
+    let state (handle: Handle) = handle.State
+    let seat (handle: Handle) = handle.Seat
+    let decisionIndex (handle: Handle) = handle.DecisionIndex
+
 type Agent = Handle -> PlayerState -> Action list -> Action
 
 [<Struct>]

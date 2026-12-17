@@ -19,7 +19,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 | `YugiohBot.PlayerView` | Redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`) |
 | `YugiohBot.GameLoop` | Turn loop (`runDuel`) and the `Player` contract (`PlayerState -> Action list -> Action`) |
 | `YugiohBot.RandomPlayer` | Random legal-action player (ignores its observation) |
-| `YugiohBot.MctsPlayer` | Search agent types, the leaf heuristic (`MctsPlayer.evaluate`, `Reward`) and the match harness (`MctsPlayer.runMatch` plays a seated duel between two agents) |
+| `YugiohBot.MctsPlayer` | Search agent (`MctsPlayer.createAgent` samples worlds and searches each), the leaf heuristic (`MctsPlayer.evaluate`, `Reward`) and the match harness (`MctsPlayer.runMatch` plays a seated duel between two agents) |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
 | `YugiohBot.Tests` | TickSpec BDD scenarios (`Features/*.feature`) and FsCheck properties |
 | `YugiohBot.ArchitectureTests` | Structural / boundary architecture checks |
@@ -100,6 +100,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `Cards.feature` | Card pool, deck build, random deck, summon integration |
 | `GameLoop.feature` | Duel loop, illegal actions fail the duel, random players, E2E smoke |
 | `PlayerView.feature` | What each player may observe: own cards, redacted opponent cards, deck looks, observed events |
+| `MctsMatch.feature` | Seated matches (`runMatch`), the search agent's determinism, default budget and all-worlds-discarded fallback |
 
 ## Console duel
 
@@ -110,6 +111,29 @@ dotnet run --project src/YugiohBot.Console
 ```
 
 The console builds two random 40-card decks from the card pool, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. Setup failures print to stderr and exit with code 1; a completed match prints the result and exits 0.
+
+## Search agent
+
+`MctsPlayer.createAgent config` returns an `Agent` to seat in `MctsPlayer.runMatch`. At each decision
+with more than one legal action it:
+
+1. derives a decision seed from `config.Seed` and the decision index, and one seed per world from it
+   (a fixed SplitMix64 mixer, so the same seed gives the same choices on every run and machine);
+2. samples `WorldsPerDecision` worlds from the true state: the opponent's unseen hand cards and deck are
+   reshuffled together and dealt back (hand cards the agent can see stay put), and the agent's own deck
+   is reshuffled;
+3. runs `IterationsPerDecision` MCTS iterations in each world, in parallel: UCB1 selection
+   (c = 1.41) with negamax rewards, one expansion per iteration, a uniform random playout capped at 60
+   plies from the root, and `MctsPlayer.evaluate` of the agent's `PlayerView.project` at the leaf;
+4. sums root visit counts per legal action across worlds and returns the most visited, ties to the
+   earliest legal action. A world in which an action fails to apply is discarded; if every world is
+   discarded the first legal action is returned.
+
+`MctsPlayer.defaultConfig` is 1000 iterations per world, 4 worlds and seed 42. Sampling draws the
+opponent's hidden cards from their real remaining cards, so the agent knows which cards are left even
+if not where; quote its strength with that caveat. The flow is drawn in
+[`ai-match`](docs/plantuml/flows/ai-match.puml); the planned learned evaluator is in
+[`docs/ai/phase-2-learned-evaluator.md`](docs/ai/phase-2-learned-evaluator.md).
 
 ## Solution layout
 
