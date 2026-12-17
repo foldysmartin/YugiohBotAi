@@ -7,7 +7,7 @@ module TrapDemo =
 
     open DemoCommon
 
-    let buildInitialState () : DuelState =
+    let buildInitialState (seed: int) : DuelState =
         let justDesserts1 = catalogCard "JustDesserts"
         let justDesserts2 = catalogCard "JustDesserts"
         let beaverWarrior = catalogCard "BeaverWarrior"
@@ -27,7 +27,7 @@ module TrapDemo =
             // Set on turn 0 so it is legal for P2 from turn 1 onward.
             |> fun zones -> placeFaceDownSpellTrap zones 0 opponentTrap 0
 
-        freshMainPhase1State
+        freshMainPhase1State seed
             player1Zones
             player2Zones
             (player1Deck @ player1Hand)
@@ -57,5 +57,5 @@ module TrapDemo =
         io.WriteLine "Type a number to choose an action. Chain contents appear on the board when non-empty."
         io.WriteLine ""
 
-    let run (io: ConsoleIO) : int =
-        runDemoWithOpponent io printIntro (buildInitialState ()) trapResponseOpponent
+    let run (io: ConsoleIO) (seed: int) : int =
+        runDemoWithOpponent io printIntro (buildInitialState seed) trapResponseOpponent

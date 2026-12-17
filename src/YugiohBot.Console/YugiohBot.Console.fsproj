@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Argu" Version="6.2.5" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\YugiohBot.Cards\YugiohBot.Cards.fsproj" />
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
     <ProjectReference Include="..\YugiohBot.GameLoop\YugiohBot.GameLoop.fsproj" />
