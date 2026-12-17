@@ -1,0 +1,68 @@
+name: Mutation
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.fsproj', '**/Directory.Build.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Check mutation threshold ratchet
+        run: ./scripts/check-mutation-ratchet.sh "origin/${{ github.base_ref }}"
+
+      # Lets Mutato upload its own report artifact (see https://mutato.dev/docs/ci).
+      - name: Enable automated report artifact upload
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
+
+      # Fork pull requests get a read-only token, so Mutato must not try to publish.
+      - name: Disable publishing on fork pull requests
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          echo "MUTATO_NO_PR_ARTIFACTS=1" >> "$GITHUB_ENV"
+          echo "MUTATO_NO_GITHUB_ANNOTATIONS=1" >> "$GITHUB_ENV"
+
+      - name: Mutate changed files
+        run: ./scripts/mutate-changed.sh "origin/${{ github.base_ref }}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: .mutato/reports
+          retention-days: 14
+          if-no-files-found: ignore
