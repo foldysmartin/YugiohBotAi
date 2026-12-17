@@ -16,7 +16,7 @@ The engine already carries orchestration on `DuelState` (`AnsweringPlayer`, `Pen
 
 1. Do **not** use module-level `let mutable` in `src/` libraries for duel or effect orchestration.
 2. Do **not** gate triggers or cross-action coordination with process-global flags.
-3. Keep timing windows, chains, and effect resolution coordinated via fields and continuations on the duel/game state passed through Duel (pending resolution, answering player, etc.).
+3. Keep timing windows, chains, and effect resolution coordinated via fields and continuations on the duel/game state passed through Duel (pending resolution, answering player, etc.). Every `PendingResolution` continuation is a `Resume` (`GameState -> Result<GameState, DuelError>`) that takes the state to resume from as an argument ([ADR 0008](0008-state-parametric-continuations.md)).
 4. Mutate zones, LP, phase, turn, chain ids, and visibility only via `Board.apply` (from Duel internals), not via ambient mutable board copies.
 
 ## Consequences

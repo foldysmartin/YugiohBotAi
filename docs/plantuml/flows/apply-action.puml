@@ -16,8 +16,10 @@ note right of duel
   once-per-turn limits. Failures are DuelError values such as
   ActionNotAvailable, CardNotInHand, ZoneOccupied, NormalSummonAlreadyUsed,
   MonsterAlreadyAttacked. GameIsOver is returned for any action after GameOver is set.
-  A summon, tribute or position choice pauses as PendingResolution and
+  A summon, tribute or position choice pauses as PendingResolution.CardInput and
   surfaces its choices through Duel.actions until the player answers.
+  The answer resumes the pause from the state passed to Duel.apply (onChoice action state),
+  not from a copy saved when the effect paused.
   The caller keeps the previous state on Error.
 end note
 note right of console
