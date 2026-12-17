@@ -1340,7 +1340,7 @@ type GameSteps() =
                 withUpdatedBoard
                     current
                     { current.Board with
-                        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = playerId then int lifePoints else current) current.Board.LifePoints }
+                        LifePoints = PlayerPair.set playerId (int lifePoints) current.Board.LifePoints }
             )
 
     [<Given>]

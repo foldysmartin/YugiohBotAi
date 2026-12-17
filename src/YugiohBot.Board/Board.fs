@@ -62,7 +62,7 @@ module Board =
         | Player2 -> Player1
 
     let private updateZones (state: BoardState) (player: PlayerId) (zones: PlayerZones) =
-        { state with Zones = PlayerPair.mapByPlayer (fun owner current -> if owner = player then zones else current) state.Zones }
+        { state with Zones = PlayerPair.set player zones state.Zones }
 
     let private removeVisibilityForCard (state: BoardState) (cardId: CardId) =
         { state with
@@ -464,7 +464,7 @@ module Board =
             moveFieldCardToGraveyard state cardId
 
         | LifePointsLost (player, amount) ->
-            Ok { state with LifePoints = PlayerPair.mapByPlayer (fun owner lifePoints -> if owner = player then lifePoints - amount else lifePoints) state.LifePoints }
+            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints - amount) state.LifePoints }
 
         | LookedAtDeck (player, cardIds, _sourceCardId) ->
             let zones = PlayerPair.get player state.Zones
@@ -538,7 +538,7 @@ module Board =
                         })
 
         | LifePointsGained (player, amount) ->
-            Ok { state with LifePoints = PlayerPair.mapByPlayer (fun owner lifePoints -> if owner = player then lifePoints + amount else lifePoints) state.LifePoints }
+            Ok { state with LifePoints = PlayerPair.update player (fun lifePoints -> lifePoints + amount) state.LifePoints }
 
         | ModificationApplied (monsterCardId, modification) ->
             updateMonsterModifier state monsterCardId (fun monster ->

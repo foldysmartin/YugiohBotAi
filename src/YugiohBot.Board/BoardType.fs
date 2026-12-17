@@ -22,10 +22,15 @@ module PlayerPair =
     let map (mapping: 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
         { Player1 = mapping pair.Player1; Player2 = mapping pair.Player2 }
 
-    /// <summary>Maps both entries with a function that also receives the player.</summary>
-    let mapByPlayer (mapping: PlayerId -> 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
-        { Player1 = mapping Player1 pair.Player1
-          Player2 = mapping Player2 pair.Player2 }
+    /// <summary>Replaces the value for <paramref name="player"/>; the other entry is unchanged.</summary>
+    let set player (value: 'T) (pair: PlayerPair<'T>) : PlayerPair<'T> =
+        match player with
+        | Player1 -> { pair with Player1 = value }
+        | Player2 -> { pair with Player2 = value }
+
+    /// <summary>Applies <paramref name="mapping"/> to the value for <paramref name="player"/> only.</summary>
+    let update player (mapping: 'T -> 'T) (pair: PlayerPair<'T>) : PlayerPair<'T> =
+        set player (mapping (get player pair)) pair
 
     /// <summary>Lists both entries as (player, value) pairs.</summary>
     let toList (pair: PlayerPair<'T>) : (PlayerId * 'T) list =

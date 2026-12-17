@@ -223,14 +223,14 @@ module private Helpers =
             ActivatedOnTurn = None
         }
 
-        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with FieldZone = Some fieldSpellTrap } else current) state.Board.Zones)
+        rebindZones state (PlayerPair.set player ({ zones with FieldZone = Some fieldSpellTrap }) state.Board.Zones)
 
     let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
         let zones = PlayerPair.get player state.Board.Zones
 
-        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with Hand = spell.Data :: zones.Hand } else current) state.Board.Zones)
+        rebindZones state (PlayerPair.set player ({ zones with Hand = spell.Data :: zones.Hand }) state.Board.Zones)
 
 [<Property(MaxTest = 100)>]
 let ``Destroyed removes exactly one field occupant`` (seed: int) =
