@@ -15,3 +15,5 @@ Canonical architecture decisions for YugiohBot live here. Day-to-day contributor
 | [0009](0009-redacted-player-view.md) | Players observe a redacted view, never the duel state |
 
 Timing diagrams (not ADRs): [`docs/duel/`](../duel/).
+
+Plans (not ADRs): [Phase 2 — learned evaluator](../ai/phase-2-learned-evaluator.md).
