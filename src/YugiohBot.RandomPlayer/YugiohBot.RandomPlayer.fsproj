@@ -5,8 +5,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="RandomPlayerType.fsi" />
-    <Compile Include="RandomPlayerType.fs" />
     <Compile Include="RandomPlayerLogic.fs" />
     <Compile Include="RandomPlayer.fsi" />
     <Compile Include="RandomPlayer.fs" />
