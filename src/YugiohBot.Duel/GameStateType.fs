@@ -32,7 +32,7 @@ and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
         choices: Action list *
-        continueWith: (Action -> Result<GameState, DuelError>)
+        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
     | FastActionWindow of
         kind: WindowKind *
         choices: Action list *
@@ -52,8 +52,8 @@ and [<NoEquality; NoComparison>] GameState = {
     AnsweringPlayer: PlayerId
     TurnNumber: int
     Phase: Phase
-    Zones: Map<PlayerId, Board.PlayerZones>
-    LifePoints: Map<PlayerId, int>
+    Zones: PlayerPair<Board.PlayerZones>
+    LifePoints: PlayerPair<int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
     Chain: Chain

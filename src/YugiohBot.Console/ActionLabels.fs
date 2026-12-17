@@ -19,7 +19,7 @@ module internal ActionLabels =
 
         let fromZones =
             board.Zones
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.tryPick (fun (_, zones) ->
                 cardsInZones zones |> List.tryFind (fun card -> card.id = cardId))
 

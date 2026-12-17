@@ -66,14 +66,14 @@ module internal BuffBehaviourCore =
     let isFaceUpFieldSpellSourceActive (state: Board.BoardState) (sourceCardId: CardId) =
         match BoardQueries.findCardLocation state sourceCardId with
         | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-            match state.Zones.[player].FieldZone with
+            match (PlayerPair.get player state.Zones).FieldZone with
             | Some { Position = FaceUp } -> true
             | _ -> false
         | _ -> false
 
     let isActiveEquipSource (state: Board.BoardState) (sourceCardId: CardId) =
         state.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.exists (fun (_, zones) ->
             zones.SpellTrapZones
             |> List.choose id

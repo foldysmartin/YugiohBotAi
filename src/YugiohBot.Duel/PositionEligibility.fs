@@ -8,7 +8,7 @@ module internal PositionEligibility =
     let private fieldMonsterForCard (state: GameState) (cardId: CardId) : Board.FieldMonster option =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) cardId with
         | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = state.PlayerTurn ->
-            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
             | Some monster when monster.Card.id = cardId -> Some monster
             | _ -> None
         | _ -> None

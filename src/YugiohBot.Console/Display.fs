@@ -196,7 +196,7 @@ module internal Display =
 
     let private findCardById (board: Board.BoardState) (cardId: CardId) : CardData option =
         board.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.tryPick (fun (_, zones) ->
             zones.Hand
             |> List.tryFind (fun card -> card.id = cardId)
@@ -248,10 +248,10 @@ module internal Display =
     let formatBoard (humanPlayer: PlayerId) (state: DuelState) : string =
         let board = state.Board
         let opponentPlayer = opponentOf humanPlayer
-        let humanZones = board.Zones.[humanPlayer]
-        let opponentZones = board.Zones.[opponentPlayer]
-        let humanLp = board.LifePoints.[humanPlayer]
-        let opponentLp = board.LifePoints.[opponentPlayer]
+        let humanZones = PlayerPair.get humanPlayer board.Zones
+        let opponentZones = PlayerPair.get opponentPlayer board.Zones
+        let humanLp = PlayerPair.get humanPlayer board.LifePoints
+        let opponentLp = PlayerPair.get opponentPlayer board.LifePoints
         let turnOwner =
             if Duel.answeringPlayer state = humanPlayer then "Your turn" else "Opponent's turn"
 

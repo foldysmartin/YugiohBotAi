@@ -67,7 +67,7 @@ module internal LookReorder =
                 match controllerOf resolveState sourceCardId with
                 | None -> []
                 | Some player ->
-                    let deck = resolveState.Zones.[player].Deck
+                    let deck = (PlayerPair.get player resolveState.Zones).Deck
                     let count = min lookCount (List.length deck)
 
                     if count = 0 then

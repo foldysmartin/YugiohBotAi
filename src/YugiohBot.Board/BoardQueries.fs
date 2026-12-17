@@ -12,9 +12,9 @@ module BoardQueries =
     let playerTurn (state: BoardState) = state.PlayerTurn
 
     let answeringPlayerZones (answeringPlayer: PlayerId) (state: BoardState) =
-        state.Zones.[answeringPlayer]
+        PlayerPair.get answeringPlayer state.Zones
 
-    let playerTurnZones (state: BoardState) = state.Zones.[state.PlayerTurn]
+    let playerTurnZones (state: BoardState) = PlayerPair.get state.PlayerTurn state.Zones
 
     let private findInPlayerZones (player: PlayerId) (zones: PlayerZones) (cardId: CardId) : BoardCardLocation option =
         if zones.Hand |> List.exists (fun card -> card.id = cardId) then
@@ -51,8 +51,7 @@ module BoardQueries =
                             None
 
     let findCardLocation (state: BoardState) (cardId: CardId) : BoardCardLocation option =
-        state.Zones
-        |> Map.toList
+        PlayerPair.toList state.Zones
         |> List.tryPick (fun (player, zones) -> findInPlayerZones player zones cardId)
 
     let emptyMonsterZoneIndices (zones: PlayerZones) =
@@ -71,9 +70,8 @@ module BoardQueries =
         |> List.choose id
 
     let canNormalSummonOrSet (answeringPlayer: PlayerId) (state: BoardState) =
-        match state.Zones |> Map.tryFind answeringPlayer with
-        | None -> false
-        | Some zones -> zones.NormalSummonOnTurn <> Some state.TurnNumber
+        let zones = PlayerPair.get answeringPlayer state.Zones
+        zones.NormalSummonOnTurn <> Some state.TurnNumber
 
     let isMainPhase (state: BoardState) =
         state.Phase = MainPhase1 || state.Phase = MainPhase2
@@ -134,8 +132,7 @@ module BoardQueries =
         | _ -> 0, 0
 
     let findFieldMonsterByCardId (state: BoardState) (cardId: CardId) : (PlayerId * int * FieldMonster) option =
-        state.Zones
-        |> Map.toList
+        PlayerPair.toList state.Zones
         |> List.tryPick (fun (player, zones) ->
             zones.MonsterZones
             |> List.mapi (fun index monster ->
@@ -144,10 +141,10 @@ module BoardQueries =
                     if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
             |> List.tryPick id)
 
-    let private equippedToInZones (zonesMap: Map<PlayerId, PlayerZones>) (equipCardId: CardId) : CardId option =
+    let private equippedToInZones (zonesMap: PlayerPair<PlayerZones>) (equipCardId: CardId) : CardId option =
         let fromSpellTrapZones =
             zonesMap
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.tryPick (fun (_, zones) ->
                 zones.SpellTrapZones
                 |> List.choose id
@@ -159,7 +156,7 @@ module BoardQueries =
         | Some monsterCardId -> Some monsterCardId
         | None ->
             zonesMap
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.tryPick (fun (_, zones) ->
                 match zones.FieldZone with
                 | Some fieldSpell when fieldSpell.Card.id = equipCardId && fieldSpell.EquippedTo.IsSome ->
@@ -169,10 +166,10 @@ module BoardQueries =
     let equippedTo (state: BoardState) (equipCardId: CardId) : CardId option =
         equippedToInZones state.Zones equipCardId
 
-    let private equipsOnMonsterInZones (zonesMap: Map<PlayerId, PlayerZones>) (monsterCardId: CardId) : CardId list =
+    let private equipsOnMonsterInZones (zonesMap: PlayerPair<PlayerZones>) (monsterCardId: CardId) : CardId list =
         let fromSpellTrapZones =
             zonesMap
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.collect (fun (_, zones) ->
                 zones.SpellTrapZones
                 |> List.choose (fun spellTrap ->
@@ -185,7 +182,7 @@ module BoardQueries =
 
         let fromFieldZone =
             zonesMap
-            |> Map.toList
+            |> PlayerPair.toList
             |> List.choose (fun (_, zones) ->
                 match zones.FieldZone with
                 | Some fieldSpell when fieldSpell.EquippedTo = Some monsterCardId ->

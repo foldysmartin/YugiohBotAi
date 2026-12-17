@@ -26,7 +26,7 @@ module internal BattlePipeline =
         | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = playerTurn ->
             Error (CannotAttackOwnMonster defenderCardId)
         | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = defenderPlayer ->
-            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
             | Some defender -> Ok defender
             | None -> Error (DefenderNotFound defenderCardId)
         | Some (BoardQueries.OnField (_, FieldZone.MonsterZone _)) -> Error (DefenderNotFound defenderCardId)

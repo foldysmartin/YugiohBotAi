@@ -28,7 +28,7 @@ module internal EventResolver =
         | _ -> false
 
     let private collectFieldCardDataForPlayer (state: GameState) (player: PlayerId) : CardData list =
-        let zones = state.Zones.[player]
+        let zones = (PlayerPair.get player state.Zones)
 
         [
             yield! zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card))
@@ -40,7 +40,7 @@ module internal EventResolver =
         ]
 
     let private collectGraveyardCardDataForPlayer (state: GameState) (player: PlayerId) : CardData list =
-        state.Zones.[player].Graveyard
+        (PlayerPair.get player state.Zones).Graveyard
 
     let private asCards (state: GameState) (data: CardData list) : Card list =
         data |> List.map (CardDataProjection.requireCard state.Effects)
@@ -59,15 +59,15 @@ module internal EventResolver =
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) card.Data.id with
         | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
-            match state.Zones.[player].MonsterZones.[zoneIndex] with
+            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
             | Some { Position = FaceUpAttack | FaceUpDefense } -> true
             | _ -> false
         | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
-            match state.Zones.[player].SpellTrapZones.[zoneIndex] with
+            match (PlayerPair.get player state.Zones).SpellTrapZones.[zoneIndex] with
             | Some { Position = FaceUp } -> true
             | _ -> false
         | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-            match state.Zones.[player].FieldZone with
+            match (PlayerPair.get player state.Zones).FieldZone with
             | Some { Position = FaceUp } -> true
             | _ -> false
         | _ -> false
@@ -134,6 +134,8 @@ module internal EventResolver =
             (continueWith: Action -> Result<ActionResolution, DuelError>)
             (declareAsChainLink: bool)
             : GameState =
+            // Owner override applies once, at the pause site. The continuation receives the
+            // caller's state (possibly a determinized world) and must not re-inject a snapshot.
             let stateWithOwner = withEffectOwnerAnsweringPlayer state sourceCardId
 
             { stateWithOwner with
@@ -142,20 +144,20 @@ module internal EventResolver =
                         CardInput (
                             sourceCardId,
                             choices,
-                            fun action ->
+                            fun supplied action ->
                                 match continueWith action with
                                 | Error error -> Error error
                                 | Ok (ActionResolution.AwaitingInput (nestedChoices, nestedContinue)) ->
                                     Ok (
                                         pauseOnAwaitingInput
                                             sourceCardId
-                                            stateWithOwner
+                                            supplied
                                             nestedChoices
                                             nestedContinue
                                             declareAsChainLink
                                     )
                                 | Ok (ActionResolution.Resolvable resolve) ->
-                                    let cleared = { stateWithOwner with PendingResolution = None }
+                                    let cleared = { supplied with PendingResolution = None }
 
                                     if declareAsChainLink then
                                         let registered =

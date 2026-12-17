@@ -71,7 +71,7 @@ module internal ChainController =
     /// Fast-window activates only. Spells/equips activate from main-phase aggregation; traps only here.
     /// </summary>
     let private activateActionsFor (state: GameState) (player: PlayerId) : Action list =
-        let zones = state.Zones.[player]
+        let zones = (PlayerPair.get player state.Zones)
 
         let fromHand =
             zones.Hand |> List.choose (tryTrapActivate state)
@@ -373,7 +373,7 @@ module internal ChainController =
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
         match BoardQueries.findCardLocation (boardOf state) cardId with
         | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone index)) ->
-            match state.Zones.[player].SpellTrapZones.[index] with
+            match (PlayerPair.get player state.Zones).SpellTrapZones.[index] with
             | Some { Position = FaceUp; Card = card } ->
                 match card.info with
                 | CardInfo.Spell _
@@ -381,7 +381,7 @@ module internal ChainController =
                 | CardInfo.Monster _ -> false
             | _ -> false
         | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-            match state.Zones.[player].FieldZone with
+            match (PlayerPair.get player state.Zones).FieldZone with
             | Some { Position = FaceUp; Card = card } ->
                 match card.info with
                 | CardInfo.Spell _

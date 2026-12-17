@@ -107,10 +107,17 @@ and WindowKind =
 /// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.Action"/> choice.</summary>
 and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
+    /// <remarks>
+    /// <paramref name="continueWith"/> resolves the chosen follow-up against the state the caller
+    /// supplies, not a snapshot captured when the effect paused. This lets a determinized world
+    /// (sampled between pause and follow-up) survive resolution. The pause site sets
+    /// <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/> before pausing; the continuation
+    /// must not re-apply an owner override.
+    /// </remarks>
     | CardInput of
         sourceCardId: CardId *
         choices: Action list *
-        continueWith: (Action -> Result<GameState, DuelError>)
+        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
     /// <summary>
     /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.Action.Activate"/> choices for
     /// the answering player plus <see cref="F:YugiohBot.Duel.Action.Pass"/>.
@@ -170,8 +177,8 @@ and [<NoEquality; NoComparison>] GameState = {
     AnsweringPlayer: PlayerId
     TurnNumber: int
     Phase: Phase
-    Zones: Map<PlayerId, Board.PlayerZones>
-    LifePoints: Map<PlayerId, int>
+    Zones: PlayerPair<Board.PlayerZones>
+    LifePoints: PlayerPair<int>
     GameOver: (PlayerId * GameEndReason) option
     PendingResolution: PendingResolution option
     /// <summary>

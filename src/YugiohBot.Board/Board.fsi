@@ -64,8 +64,8 @@ module Board =
         PlayerTurn: PlayerId
         TurnNumber: int
         Phase: Phase
-        Zones: Map<PlayerId, PlayerZones>
-        LifePoints: Map<PlayerId, int>
+        Zones: PlayerPair<PlayerZones>
+        LifePoints: PlayerPair<int>
         GameOver: (PlayerId * GameEndReason) option
         /// <summary>Unresolved activation card ids in link order; index 0 is Chain Link 1.</summary>
         Chain: CardId list
@@ -92,8 +92,6 @@ module Board =
         | InvalidZoneKind of zone: FieldZone
         /// <summary>Placement into a zone that already holds a card.</summary>
         | ZoneOccupied of zone: FieldZone * player: PlayerId
-        /// <summary>No zone map entry for the named player.</summary>
-        | PlayerZonesMissing of player: PlayerId
         /// <summary>A deck look or reorder referenced a card (or count) not available under additional visibility / deck top.</summary>
         | VisibilityCardMissing of cardId: CardId
         /// <summary>Deck look requested more cards than remain in the deck (or a zero count).</summary>
@@ -112,8 +110,8 @@ module Board =
     /// <param name="firstPlayer">Player whose turn it is.</param>
     /// <param name="turnNumber">Current turn number.</param>
     /// <param name="phase">Current phase.</param>
-    /// <param name="zones">Per-player zones already populated with <see cref="T:YugiohBot.Board.CardData"/>.</param>
-    /// <param name="lifePoints">Per-player life points.</param>
+    /// <param name="zones">Total per-player zones already populated with <see cref="T:YugiohBot.Board.CardData"/>.</param>
+    /// <param name="lifePoints">Total per-player life points.</param>
     /// <returns>A board snapshot ready for apply.</returns>
     /// <remarks>Does not shuffle, deal, or run duel orchestration.</remarks>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
@@ -122,8 +120,8 @@ module Board =
         firstPlayer: PlayerId ->
         turnNumber: int ->
         phase: Phase ->
-        zones: Map<PlayerId, PlayerZones> ->
-        lifePoints: Map<PlayerId, int> ->
+        zones: PlayerPair<PlayerZones> ->
+        lifePoints: PlayerPair<int> ->
         BoardState
 
     /// <summary>Applies an ordered list of <see cref="T:YugiohBot.Board.Event"/> values to a board snapshot.</summary>

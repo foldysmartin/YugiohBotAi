@@ -19,7 +19,7 @@ module internal TrapCards =
         (player: PlayerId)
         (cardId: CardId)
         : Board.FieldSpellTrap option =
-        state.Zones.[player].SpellTrapZones
+        (PlayerPair.get player state.Zones).SpellTrapZones
         |> List.tryPick (function
             | Some spellTrap when spellTrap.Card.id = cardId && spellTrap.Position = FaceDown ->
                 Some spellTrap
@@ -88,6 +88,6 @@ module internal TrapCards =
         | None -> None
 
     let opponentMonsterCount (state: Board.BoardState) (controller: PlayerId) : int =
-        state.Zones.[opponentOf controller].MonsterZones
+        (PlayerPair.get (opponentOf controller) state.Zones).MonsterZones
         |> List.choose id
         |> List.length

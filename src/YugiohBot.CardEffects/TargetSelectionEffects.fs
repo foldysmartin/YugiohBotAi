@@ -57,7 +57,7 @@ module internal TargetSelectionEffects =
 
     let private isFaceDownOnField (state: Board.BoardState) (cardId: CardId) : bool option =
         state.Zones
-        |> Map.toList
+        |> PlayerPair.toList
         |> List.tryPick (fun (_, zones) ->
             zones.MonsterZones
             |> List.tryPick (function

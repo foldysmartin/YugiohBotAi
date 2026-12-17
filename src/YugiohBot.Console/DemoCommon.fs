@@ -94,8 +94,8 @@ module DemoCommon =
         (player1Cards: Card list)
         (player2Cards: Card list)
         : DuelState =
-        let zones = Map.ofList [ Player1, player1Zones; Player2, player2Zones ]
-        let lifePoints = Map.ofList [ Player1, 8000; Player2, 8000 ]
+        let zones: PlayerPair<Board.PlayerZones> = { Player1 = player1Zones; Player2 = player2Zones }
+        let lifePoints: PlayerPair<int> = { Player1 = 8000; Player2 = 8000 }
 
         let board =
             Board.create
@@ -137,7 +137,7 @@ module DemoCommon =
 
         io.WriteLine ""
         io.WriteLine $"Duel ended. Winner: {winner}. Reason: {reason}."
-        io.WriteLine $"Your LP: {finalState.Board.LifePoints.[Player1]} | Opponent LP: {finalState.Board.LifePoints.[Player2]}"
+        io.WriteLine $"Your LP: {PlayerPair.get Player1 finalState.Board.LifePoints} | Opponent LP: {PlayerPair.get Player2 finalState.Board.LifePoints}"
 
         match finalState.Board.GameOver with
         | Some _ -> 0

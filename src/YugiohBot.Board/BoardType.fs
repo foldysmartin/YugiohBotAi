@@ -4,6 +4,33 @@ type PlayerId =
     | Player1
     | Player2
 
+/// <summary>Total two-player value: both entries always present.</summary>
+type PlayerPair<'T> = {
+    Player1: 'T
+    Player2: 'T
+}
+
+/// <summary>Helpers for <see cref="T:YugiohBot.Board.PlayerPair`1"/>.</summary>
+module PlayerPair =
+    /// <summary>Returns the value for <paramref name="player"/>.</summary>
+    let get player (pair: PlayerPair<'T>) =
+        match player with
+        | Player1 -> pair.Player1
+        | Player2 -> pair.Player2
+
+    /// <summary>Maps both entries with the same function.</summary>
+    let map (mapping: 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
+        { Player1 = mapping pair.Player1; Player2 = mapping pair.Player2 }
+
+    /// <summary>Maps both entries with a function that also receives the player.</summary>
+    let mapByPlayer (mapping: PlayerId -> 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
+        { Player1 = mapping Player1 pair.Player1
+          Player2 = mapping Player2 pair.Player2 }
+
+    /// <summary>Lists both entries as (player, value) pairs.</summary>
+    let toList (pair: PlayerPair<'T>) : (PlayerId * 'T) list =
+        [ Player1, pair.Player1; Player2, pair.Player2 ]
+
 type Position =
     | FaceUpAttack
     | FaceUpDefense

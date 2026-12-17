@@ -5,6 +5,22 @@ type PlayerId =
     | Player1
     | Player2
 
+/// <summary>Total two-player value: both entries always present.</summary>
+type PlayerPair<'T> = {
+    Player1: 'T
+    Player2: 'T
+}
+
+module PlayerPair =
+    /// <summary>Returns the value for <paramref name="player"/>.</summary>
+    val get: player: PlayerId -> pair: PlayerPair<'T> -> 'T
+    /// <summary>Maps both entries with the same function.</summary>
+    val map: mapping: ('T -> 'U) -> pair: PlayerPair<'T> -> PlayerPair<'U>
+    /// <summary>Maps both entries with a function that also receives the player.</summary>
+    val mapByPlayer: mapping: (PlayerId -> 'T -> 'U) -> pair: PlayerPair<'T> -> PlayerPair<'U>
+    /// <summary>Lists both entries as (player, value) pairs.</summary>
+    val toList: pair: PlayerPair<'T> -> (PlayerId * 'T) list
+
 /// <summary>Battle position of a monster on the field.</summary>
 type Position =
     | FaceUpAttack
