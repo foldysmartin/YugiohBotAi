@@ -14,6 +14,7 @@
     <Compile Include="StepDefinitions\CardsSteps.fs" />
     <Compile Include="StepDefinitions\GameLoopSteps.fs" />
     <Compile Include="Property\PlayerPairInvariants.fs" />
+    <Compile Include="Property\ZoneRowInvariants.fs" />
     <Compile Include="Property\EngineInvariants.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
