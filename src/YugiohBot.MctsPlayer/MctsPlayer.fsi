@@ -13,7 +13,8 @@ module MctsPlayer =
     /// <remarks>Pure and deterministic; the score weighs life points, face-up attack, hand and graveyard size, and normal summon availability.</remarks>
     val evaluate: viewer: PlayerId -> observation: PlayerState -> Reward
 
-    /// <summary>Default budget: 1000 iterations per world, 4 worlds, seed 42.</summary>
+    /// <summary>Default budget: 50 iterations per world, 4 worlds, seed 42.</summary>
+    /// <remarks>Chosen from the Phase 1 pilot so that <c>benchmark full</c> fits in about 7 hours; see the README benchmark section.</remarks>
     val defaultConfig: SimulationConfig
 
     /// <summary>Creates a search agent that samples worlds and runs MCTS in each.</summary>

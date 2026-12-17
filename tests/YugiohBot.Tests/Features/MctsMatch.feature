@@ -35,7 +35,7 @@ Scenario: the same seed produces the same winner and event history
     Then both matches have the same winner and the same event history
 
 Scenario: the default search budget
-    Then the default search config has 1000 iterations per decision, 4 worlds and seed 42
+    Then the default search config has 50 iterations per decision, 4 worlds and seed 42
 
 Scenario: a searching agent falls back to the first listed action when every sampled world fails
     Given two random decks of 12 cards for a match with seed 7

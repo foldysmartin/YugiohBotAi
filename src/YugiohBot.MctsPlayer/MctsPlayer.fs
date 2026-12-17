@@ -14,7 +14,7 @@ module MctsPlayer =
         |> Result.defaultWith (fun error -> invalidOp $"Default search budget {count} is not positive: {error}")
 
     let defaultConfig: SimulationConfig =
-        { IterationsPerDecision = positive 1000
+        { IterationsPerDecision = positive 50
           WorldsPerDecision = positive 4
           Seed = 42 }
 
