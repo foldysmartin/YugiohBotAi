@@ -87,6 +87,7 @@ module DemoCommon =
             |> Option.defaultValue legal.[0]
 
     let freshMainPhase1State
+        (seed: int)
         (player1Zones: Board.PlayerZones)
         (player2Zones: Board.PlayerZones)
         (player1Cards: Card list)
@@ -112,7 +113,7 @@ module DemoCommon =
             Effects = Map.empty
         }
 
-        match Duel.createOnGoingGame (System.Random 0) player1Cards player2Cards skeleton with
+        match Duel.createOnGoingGame (System.Random seed) player1Cards player2Cards skeleton with
         | Ok state -> state
         | Error error -> failwith $"Demo setup failed: {error}"
 

@@ -1,5 +1,5 @@
 @startuml practice-demo
-title Practice demos (--normal-spell-demo and friends)
+title Practice demos (the demo subcommand)
 autonumber
 
 participant "Program.main" as main
@@ -10,8 +10,9 @@ participant "YugiohBot.Board" as board
 
 main -> cards : Look up the demo's cards by key and fill the decks (catalogCard, fillerDeck)
 note right of main
-  Chosen by a demo flag: <U+002D><U+002D>normal-spell-demo, <U+002D><U+002D>field-spell-demo, <U+002D><U+002D>equip-spell-demo,
-  <U+002D><U+002D>moth-demo or <U+002D><U+002D>trap-demo. With no demo flag, Program runs the standard duel instead.
+  Chosen by the Argu subcommand: demo normal-spell, field-spell, equip-spell, moth or trap,
+  with an optional <U+002D><U+002D>seed N (default 42) that seeds the createOnGoingGame rng.
+  Without the demo subcommand, Program runs the standard duel instead.
 end note
 main -> board : Create the starting board in Main Phase 1, turn 1 (Positive.one, Board.create)
 main -> duel : Create the ongoing game and rebind the card effect hooks, with no shuffle and no draw (Duel.createOnGoingGame)

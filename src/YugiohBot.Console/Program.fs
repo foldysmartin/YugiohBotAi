@@ -1,10 +1,52 @@
 open System
+open Argu
 open YugiohBot.Cards
 open YugiohBot.Console
 open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 open YugiohBot.RandomPlayer
+
+/// Process exit codes of the console shell.
+module ExitCode =
+    let [<Literal>] Success = 0
+    let [<Literal>] UsageError = 1
+    let [<Literal>] SetupFailure = 2
+
+/// Seed used by `demo` when `--seed` is not given.
+let [<Literal>] defaultDemoSeed = 42
+
+/// Practice scenarios selectable with the `demo` subcommand.
+type DemoArgs =
+    | [<CliPrefix(CliPrefix.None)>] Normal_Spell
+    | [<CliPrefix(CliPrefix.None)>] Field_Spell
+    | [<CliPrefix(CliPrefix.None)>] Equip_Spell
+    | [<CliPrefix(CliPrefix.None)>] Moth
+    | [<CliPrefix(CliPrefix.None)>] Trap
+    | Seed of int
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Normal_Spell -> "Normal Spell practice scenario."
+            | Field_Spell -> "Field Spell practice scenario."
+            | Equip_Spell -> "Equip Spell practice scenario."
+            | Moth -> "Moth evolution practice scenario."
+            | Trap -> "Trap practice scenario."
+            | Seed _ -> $"RNG seed for the scenario (default {defaultDemoSeed})."
+
+/// Top-level subcommands; with none given the shell runs `duel`.
+type CliArgs =
+    | [<CliPrefix(CliPrefix.None)>] Duel
+    | [<CliPrefix(CliPrefix.None)>] Demo of ParseResults<DemoArgs>
+    | [<CliPrefix(CliPrefix.None)>] Help
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Duel -> "Play a duel against a random opponent (default)."
+            | Demo _ -> "Run a practice scenario: demo <normal-spell|field-spell|equip-spell|moth|trap> [--seed N]."
+            | Help -> "Show this help; exits with code 1."
 
 /// Human is always Player 1; Player 2 is the random AI opponent.
 let humanSeat = Player1
@@ -69,14 +111,14 @@ let private runStandardDuel (io: ConsoleIO) =
     match p1DeckResult, p2DeckResult with
     | Error error, _ | _, Error error ->
         eprintfn "%s" (formatDeckError error)
-        1
+        ExitCode.SetupFailure
     | Ok p1Deck, Ok p2Deck ->
         let firstPlayer = randomFirstPlayer rng
 
         match Duel.createGame rng firstPlayer p1Deck p2Deck with
         | Error error ->
             eprintfn "%s" (formatSetupError error)
-            1
+            ExitCode.SetupFailure
         | Ok initialState ->
             let humanPlayer = ConsolePlayer.create io humanSeat
 
@@ -101,29 +143,42 @@ let private runStandardDuel (io: ConsoleIO) =
             io.WriteLine (formatWinner winner reason)
 
             match finalState.Board.GameOver with
-            | Some _ -> 0
-            | None -> 1
+            | Some _ -> ExitCode.Success
+            | None -> ExitCode.UsageError
 
-let private hasFlag (argv: string array) (flag: string) =
-    let withDashes = "--" + flag
-    argv
-    |> Array.exists (fun argument ->
-        let normalized = argument.Trim().ToLowerInvariant()
-        normalized = flag || normalized = withDashes)
+let private demoRunners : (Quotations.Expr<DemoArgs> * (ConsoleIO -> int -> int)) list =
+    [ <@ Normal_Spell @>, NormalSpellDemo.run
+      <@ Field_Spell @>, FieldSpellDemo.run
+      <@ Equip_Spell @>, EquipSpellDemo.run
+      <@ Moth @>, MothEvolutionDemo.run
+      <@ Trap @>, TrapDemo.run ]
+
+let private runDemo (io: ConsoleIO) (demo: ParseResults<DemoArgs>) : int =
+    let seed = demo.GetResult (Seed, defaultValue = defaultDemoSeed)
+
+    match demoRunners |> List.filter (fun (kind, _) -> demo.Contains kind) with
+    | [ _, run ] -> run io seed
+    | _ ->
+        eprintfn "demo needs exactly one of: normal-spell, field-spell, equip-spell, moth, trap."
+        ExitCode.UsageError
+
+let private parser =
+    ArgumentParser.Create<CliArgs> (programName = "yugiohbot")
+
+let private runHelp () : int =
+    printfn "%s" (parser.PrintUsage ())
+    ExitCode.UsageError
+
+let private dispatch (io: ConsoleIO) (args: ParseResults<CliArgs>) : int =
+    match args.TryGetResult Demo with
+    | Some demo -> runDemo io demo
+    | None when args.Contains Help -> runHelp ()
+    | None -> runStandardDuel io
 
 [<EntryPoint>]
 let main argv =
-    let io = productionIo
-
-    if hasFlag argv "normal-spell-demo" then
-        NormalSpellDemo.run io
-    elif hasFlag argv "field-spell-demo" then
-        FieldSpellDemo.run io
-    elif hasFlag argv "equip-spell-demo" then
-        EquipSpellDemo.run io
-    elif hasFlag argv "moth-demo" then
-        MothEvolutionDemo.run io
-    elif hasFlag argv "trap-demo" then
-        TrapDemo.run io
-    else
-        runStandardDuel io
+    try
+        dispatch productionIo (parser.ParseCommandLine (argv, raiseOnUsage = true))
+    with :? ArguParseException as error ->
+        eprintfn "%s" error.Message
+        ExitCode.UsageError

@@ -104,13 +104,18 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 
 ## Console duel
 
-Play a full duel against a random AI opponent (you are always Player 1):
+The console is an [Argu](https://github.com/fsprojects/Argu) 6.2.5 shell. With no subcommand it plays `duel`:
 
 ```bash
-dotnet run --project src/YugiohBot.Console
+dotnet run --project src/YugiohBot.Console                    # same as `duel`
+dotnet run --project src/YugiohBot.Console -- duel
+dotnet run --project src/YugiohBot.Console -- demo <normal-spell|field-spell|equip-spell|moth|trap> [--seed N]
+dotnet run --project src/YugiohBot.Console -- help
 ```
 
-The console builds two random 40-card decks from the card pool, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. Setup failures print to stderr and exit with code 1; a completed match prints the result and exits 0.
+`duel` plays a full duel against a random AI opponent (you are always Player 1): it builds two random 40-card decks from the card pool, picks a random first player, and runs the duel. Choose actions by entering the numbered menu index. `demo` starts a practice scenario against a passive opponent; `--seed` (default 42) seeds the scenario's RNG.
+
+Exit codes: `0` success (a completed duel or demo), `1` help or a parse/usage error (unknown subcommand, bad `--seed`, `demo` without exactly one scenario) or an unfinished duel, `2` setup failure (`DeckError` or `SetupError`, printed to stderr).
 
 ## Search agent
 
