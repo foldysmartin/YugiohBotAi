@@ -107,7 +107,7 @@ module DemoCommon =
 
         let skeleton: DuelState = {
             Board = board
-            EventHistory = []
+            RecentEvents = []
             AnsweringPlayer = Player1
             PendingResolution = None
             Chain = Chain.Empty

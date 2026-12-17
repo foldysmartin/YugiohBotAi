@@ -28,16 +28,18 @@ and WindowKind =
     | TurnPlayerFast
     | OpponentFast
 
+and Resume = GameState -> Result<GameState, DuelError>
+
 and [<NoEquality; NoComparison>] PendingResolution =
     | CardInput of
         sourceCardId: CardId *
         choices: Action list *
-        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
+        onChoice: (Action -> Resume)
     | FastActionWindow of
         kind: WindowKind *
         choices: Action list *
-        afterChain: (GameState -> Result<GameState, DuelError>) *
-        onPassClose: (GameState -> Result<GameState, DuelError>)
+        afterChain: Resume *
+        onPassClose: Resume
 
 and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (Board.BoardState -> Events)) list) =
     member _.IsEmpty = List.isEmpty links

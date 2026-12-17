@@ -32,7 +32,7 @@ module internal DuelStateAccess =
 
     let additionalVisibility (state: DuelState) = state.Board.AdditionalVisibility
 
-    let eventHistory (state: DuelState) = state.EventHistory
+    let eventHistory (state: DuelState) = List.rev state.RecentEvents
 
     let zones (state: DuelState) = state.Board.Zones
 
@@ -40,11 +40,11 @@ module internal DuelStateAccess =
         (board: Board.BoardState)
         (effects: Map<CardId, CardEffects>)
         (answeringPlayer: PlayerId)
-        (eventHistory: Events)
+        (recentEvents: Events)
         : DuelState =
         {
             Board = board
-            EventHistory = eventHistory
+            RecentEvents = recentEvents
             AnsweringPlayer = answeringPlayer
             PendingResolution = None
             Chain = Chain.Empty
@@ -68,7 +68,7 @@ module internal DuelStateAccess =
 
     let fromGameStateFields
         (board: Board.BoardState)
-        (eventHistory: Events)
+        (recentEvents: Events)
         (answeringPlayer: PlayerId)
         (pendingResolution: PendingResolution option)
         (chain: Chain)
@@ -76,7 +76,7 @@ module internal DuelStateAccess =
         : DuelState =
         {
             Board = board
-            EventHistory = eventHistory
+            RecentEvents = recentEvents
             AnsweringPlayer = answeringPlayer
             PendingResolution = pendingResolution
             Chain = chain
@@ -89,30 +89,11 @@ module internal DuelStateAccess =
 
         fromGameStateFields
             board
-            state.EventHistory
+            state.RecentEvents
             updated.AnsweringPlayer
             updated.PendingResolution
             updated.Chain
             updated.Effects
-
-    let appendEventHistory (state: DuelState) (events: Events) : DuelState =
-        if List.isEmpty events then
-            state
-        else
-            { state with EventHistory = state.EventHistory @ events }
-
-    let applyBoardEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
-        let before = state.Board
-
-        CardDataProjection.applyBoardEvents (toGameState state) events
-        |> Result.mapError BoardApply
-        |> Result.map (fun afterBoard ->
-            let after = withGameState state (fun _ -> afterBoard)
-
-            if after.Board = before then
-                after
-            else
-                appendEventHistory after events)
 
     let tryGetCard (state: DuelState) (data: CardData) : Card option =
         CardDataProjection.tryGetCard state.Effects data

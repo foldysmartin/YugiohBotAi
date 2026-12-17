@@ -104,32 +104,41 @@ and WindowKind =
     /// <summary>Non-turn player may Activate or Pass.</summary>
     | OpponentFast
 
+/// <summary>Continues a paused resolution from the state the caller supplies.</summary>
+/// <seealso cref="T:YugiohBot.Duel.PendingResolution"/>
+and Resume = GameState -> Result<GameState, DuelError>
+
 /// <summary>Paused resolution waiting for a follow-up <see cref="T:YugiohBot.Duel.Action"/> choice.</summary>
+/// <remarks>
+/// Every continuation takes the state to resume from as an argument; none reads a state captured
+/// when the pause was created. The pause site sets
+/// <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/>; continuations leave it unchanged.
+/// </remarks>
+/// <seealso cref="T:YugiohBot.Duel.Resume"/>
 and [<NoEquality; NoComparison>] PendingResolution =
-    /// <summary>Targeting or zone selection for an effect or summon owned by <paramref name="sourceCardId"/>.</summary>
+    /// <summary>Targeting or zone selection for an effect or summon.</summary>
     /// <remarks>
-    /// <paramref name="continueWith"/> resolves the chosen follow-up against the state the caller
-    /// supplies, not a snapshot captured when the effect paused. This lets a determinized world
-    /// (sampled between pause and follow-up) survive resolution. The pause site sets
-    /// <see cref="P:YugiohBot.Duel.GameState.AnsweringPlayer"/> before pausing; the continuation
-    /// must not re-apply an owner override.
+    /// <paramref name="sourceCardId"/> is the card that owns the pause. <paramref name="onChoice"/>
+    /// resolves the action chosen from <paramref name="choices"/>.
     /// </remarks>
     | CardInput of
         sourceCardId: CardId *
         choices: Action list *
-        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
-    /// <summary>
-    /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.Action.Activate"/> choices for
-    /// the answering player plus <see cref="F:YugiohBot.Duel.Action.Pass"/>.
-    /// One Pass yields priority (<see cref="F:YugiohBot.Duel.WindowKind.TurnPlayerFast"/> →
-    /// <see cref="F:YugiohBot.Duel.WindowKind.OpponentFast"/> → <paramref name="onPassClose"/>).
-    /// Empty windows (no Activates) are auto-skipped. After a chain fully resolves, <paramref name="afterChain"/> runs.
-    /// </summary>
+        onChoice: (Action -> Resume)
+    /// <summary>Fast-effect response window for the answering player.</summary>
+    /// <remarks>
+    /// <paramref name="choices"/> are the legal <see cref="M:YugiohBot.Duel.Action.Activate"/> actions
+    /// plus <see cref="F:YugiohBot.Duel.Action.Pass"/>. A Pass yields priority
+    /// (<see cref="F:YugiohBot.Duel.WindowKind.TurnPlayerFast"/> →
+    /// <see cref="F:YugiohBot.Duel.WindowKind.OpponentFast"/>); the second Pass runs
+    /// <paramref name="onPassClose"/>. Windows with no Activate are skipped.
+    /// <paramref name="afterChain"/> runs once a chain started in the window has fully resolved.
+    /// </remarks>
     | FastActionWindow of
         kind: WindowKind *
         choices: Action list *
-        afterChain: (GameState -> Result<GameState, DuelError>) *
-        onPassClose: (GameState -> Result<GameState, DuelError>)
+        afterChain: Resume *
+        onPassClose: Resume
 
 /// <summary>
 /// Opaque stack of unresolved activations. Resolve bodies stay private to the duel engine;
