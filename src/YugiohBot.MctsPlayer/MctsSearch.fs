@@ -71,11 +71,13 @@ module internal MctsSearch =
         child.TotalReward / float child.Visits
         + exploration * sqrt (log (float parentVisits) / float child.Visits)
 
-    /// Selection: the index of the child with the highest UCB1 score; ties go to the earliest.
+    /// The index of the largest value; ties go to the earliest, which is the earliest legal action.
+    let private firstIndexOfMax (values: 'T list) : int =
+        List.findIndex ((=) (List.max values)) values
+
+    /// Selection: the index of the child with the highest UCB1 score.
     let private selectChild (node: Node) : int =
-        let scores = node.Children |> List.map (ucb node.Visits)
-        let best = List.max scores
-        List.findIndex ((=) best) scores
+        node.Children |> List.map (ucb node.Visits) |> firstIndexOfMax
 
     let private isLeaf (depth: int) (node: Node) : bool =
         depth >= plyCap
@@ -134,11 +136,20 @@ module internal MctsSearch =
         |> Result.map rootVisits
         |> Result.toOption
 
-    let private searchWorld config handle decisionSeed legal worldIndex =
+    /// Samples one world with its own random stream and searches it; the world owns its RNG and tree,
+    /// so worlds can run in parallel.
+    let private searchWorld (config: SimulationConfig) (handle: Handle) (decisionSeed: int) (legal: Action list) (worldIndex: int) =
         let rng = System.Random(MctsWorld.worldSeed decisionSeed worldIndex)
         let seat = Handle.seat handle
         let world = MctsWorld.sampleWorld rng seat (Handle.state handle)
         searchTree { Rng = rng; RootSeat = seat } world legal (Positive.value config.IterationsPerDecision)
+
+    /// Sums the surviving worlds' visit counts per legal index, in world-index order, so the total
+    /// does not depend on which world finished first. None when every world was discarded.
+    let private mergeVisits (worlds: int list option array) : int list option =
+        match worlds |> Array.choose id |> Array.toList with
+        | [] -> None
+        | first :: rest -> Some(List.fold (List.map2 (+)) first rest)
 
     /// The legal action with the most root visits summed across surviving worlds; ties go to the
     /// earliest legal action, and the first legal action is returned when every world is discarded.
@@ -148,13 +159,8 @@ module internal MctsSearch =
         | _ ->
             let decisionSeed = MctsWorld.decisionSeed config handle
 
-            let surviving =
-                [ 0 .. Positive.value config.WorldsPerDecision - 1 ]
-                |> List.choose (searchWorld config handle decisionSeed legal)
-
-            match surviving with
-            | [] -> List.head legal
-            | first :: rest ->
-                let totals = rest |> List.fold (List.map2 (+)) first
-                let best = List.max totals
-                List.item (List.findIndex ((=) best) totals) legal
+            [| 0 .. Positive.value config.WorldsPerDecision - 1 |]
+            |> Array.Parallel.map (searchWorld config handle decisionSeed legal)
+            |> mergeVisits
+            |> Option.map (fun totals -> List.item (firstIndexOfMax totals) legal)
+            |> Option.defaultWith (fun () -> List.head legal)

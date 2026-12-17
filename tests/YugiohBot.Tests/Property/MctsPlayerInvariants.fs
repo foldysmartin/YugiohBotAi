@@ -121,3 +121,7 @@ let ``a searching agent only ever returns legal actions`` (seed: int) =
 [<Property(MaxTest = 3)>]
 let ``a single-world search picks the same legal actions when replayed`` (seed: int) =
     SearchMatch.replaysIdentically 10 1 seed
+
+[<Property(MaxTest = 3)>]
+let ``a search over parallel worlds picks the same legal actions when replayed`` (seed: int) =
+    SearchMatch.replaysIdentically 8 3 seed

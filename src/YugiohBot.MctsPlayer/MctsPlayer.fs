@@ -3,10 +3,21 @@ namespace YugiohBot.MctsPlayer
 open YugiohBot.Board
 open YugiohBot.Duel
 open YugiohBot.PlayerView
+open YugiohBot.ValueObjects
 
 module MctsPlayer =
     let evaluate (viewer: PlayerId) (observation: PlayerState) : Reward =
         MctsPlayerInternal.evaluate viewer observation
+
+    let private positive (count: int) : Positive<int> =
+        match Positive.tryCreate count with
+        | Ok value -> value
+        | Error error -> invalidOp $"Default search budget {count} is not positive: {error}"
+
+    let defaultConfig: SimulationConfig =
+        { IterationsPerDecision = positive 1000
+          WorldsPerDecision = positive 4
+          Seed = 42 }
 
     let createAgent (config: SimulationConfig) : Agent =
         fun handle _ legal -> MctsSearch.decide config handle legal
