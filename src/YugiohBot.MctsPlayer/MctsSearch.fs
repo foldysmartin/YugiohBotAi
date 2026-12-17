@@ -9,25 +9,29 @@ open YugiohBot.ValueObjects
 module internal MctsSearch =
 
     /// Plies (one Duel.apply each) searched from the root before the leaf is scored.
-    let private plyCap = 60
+    [<Literal>]
+    let private PlyCap = 60
 
     /// The root seat's score of a leaf, from its own redacted view.
     let private leafReward (rootSeat: PlayerId) (leaf: DuelState) : float =
         MctsPlayerInternal.evaluate rootSeat (PlayerView.project rootSeat leaf)
 
-    /// Uniform random play until the duel ends, no action is listed, or the ply cap is reached.
+    let private isPastSearchHorizon (depth: int) (state: DuelState) : bool =
+        depth >= PlyCap || state.Board.GameOver.IsSome
+
+    /// Uniform random play until the duel ends, the ply cap is reached, or no action is listed.
     let rec private playout (rng: System.Random) (depth: int) (state: DuelState) : Result<DuelState, DuelError> =
-        if depth >= plyCap || state.Board.GameOver.IsSome then
-            Ok state
-        else
-            match Duel.actions state with
-            | [] -> Ok state
-            | listed ->
-                Duel.apply state (List.item (rng.Next listed.Length) listed)
-                |> Result.bind (playout rng (depth + 1))
+        let listed = if isPastSearchHorizon depth state then [] else Duel.actions state
+
+        match listed with
+        | [] -> Ok state
+        | _ ->
+            Duel.apply state (List.item (rng.Next listed.Length) listed)
+            |> Result.bind (playout rng (depth + 1))
 
     /// UCB1 exploration constant.
-    let private exploration = 1.41
+    [<Literal>]
+    let private Exploration = 1.41
 
     /// One position in a world's search tree.
     type private Node = {
@@ -67,7 +71,7 @@ module internal MctsSearch =
 
     let private ucb (parentVisits: int) (child: Node) : float =
         child.TotalReward / float child.Visits
-        + exploration * sqrt (log (float parentVisits) / float child.Visits)
+        + Exploration * sqrt (log (float parentVisits) / float child.Visits)
 
     /// The index of the largest value; ties go to the earliest, which is the earliest legal action.
     let private firstIndexOfMax (values: 'T list) : int =
@@ -78,8 +82,7 @@ module internal MctsSearch =
         node.Children |> List.map (ucb node.Visits) |> firstIndexOfMax
 
     let private isLeaf (depth: int) (node: Node) : bool =
-        depth >= plyCap
-        || node.State.Board.GameOver.IsSome
+        isPastSearchHorizon depth node.State
         || (List.isEmpty node.Unexpanded && List.isEmpty node.Children)
 
     /// Expansion and playout: applies the next unexpanded action, plays out randomly from the child,
@@ -93,26 +96,29 @@ module internal MctsSearch =
                 let child = newNode childState (Duel.actions childState)
                 record search node.Answering reward child, reward))
 
-    /// One MCTS iteration below the node at the given depth; returns the updated node and the root
-    /// seat's reward. mover is the player whose move led into the node.
+    /// One MCTS iteration below the node at the given depth: grows or descends the tree, then backs
+    /// the reward up into this node. Returns the updated node and the root seat's reward; mover is the
+    /// player whose move led into the node.
     let rec private visit (search: WorldSearch) (mover: PlayerId) (depth: int) (node: Node) =
-        if isLeaf depth node then
-            let reward = leafReward search.RootSeat node.State
-            Ok(record search mover reward node, reward)
-        else
-            match node.Unexpanded with
-            | action :: remaining ->
-                expand search depth node action
-                |> Result.map (fun (child, reward) ->
-                    let grown = { node with Unexpanded = remaining; Children = node.Children @ [ child ] }
-                    record search mover reward grown, reward)
-            | [] ->
-                let index = selectChild node
+        let grown =
+            if isLeaf depth node then
+                Ok(node, leafReward search.RootSeat node.State)
+            else
+                match node.Unexpanded with
+                | action :: remaining ->
+                    expand search depth node action
+                    |> Result.map (fun (child, reward) ->
+                        { node with Unexpanded = remaining; Children = node.Children @ [ child ] }, reward)
+                | [] -> visitBestChild search depth node
 
-                visit search node.Answering (depth + 1) (List.item index node.Children)
-                |> Result.map (fun (child, reward) ->
-                    let updated = { node with Children = List.updateAt index child node.Children }
-                    record search mover reward updated, reward)
+        grown |> Result.map (fun (updated, reward) -> record search mover reward updated, reward)
+
+    /// Selection step: continues the iteration in the child UCB1 prefers.
+    and private visitBestChild (search: WorldSearch) (depth: int) (node: Node) =
+        let index = selectChild node
+
+        visit search node.Answering (depth + 1) (List.item index node.Children)
+        |> Result.map (fun (child, reward) -> { node with Children = List.updateAt index child node.Children }, reward)
 
     let rec private iterate (search: WorldSearch) (remaining: int) (root: Node) : Result<Node, DuelError> =
         if remaining = 0 then

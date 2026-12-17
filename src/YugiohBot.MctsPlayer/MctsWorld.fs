@@ -10,20 +10,25 @@ module internal MctsWorld =
 
     // SplitMix64 (Steele, Lea and Flood 2014): the golden-ratio increment and the two finaliser
     // multipliers. Fixed so that derived seeds agree across runs, processes and machines.
-    let private goldenGamma = 0x9E3779B97F4A7C15UL
-    let private firstMultiplier = 0xBF58476D1CE4E5B9UL
-    let private secondMultiplier = 0x94D049BB133111EBUL
+    [<Literal>]
+    let private GoldenGamma = 0x9E3779B97F4A7C15UL
+
+    [<Literal>]
+    let private FirstMultiplier = 0xBF58476D1CE4E5B9UL
+
+    [<Literal>]
+    let private SecondMultiplier = 0x94D049BB133111EBUL
 
     let private finalize (z: uint64) : uint64 =
-        let z = (z ^^^ (z >>> 30)) * firstMultiplier
-        let z = (z ^^^ (z >>> 27)) * secondMultiplier
+        let z = (z ^^^ (z >>> 30)) * FirstMultiplier
+        let z = (z ^^^ (z >>> 27)) * SecondMultiplier
         z ^^^ (z >>> 31)
 
     /// Derives a child seed from a parent seed and an index with 64-bit wrapping arithmetic.
     /// Never HashCode or GetHashCode: those are randomised per process.
     let mix (seed: int) (index: int) : int =
         let packed = (uint64 (uint32 seed) <<< 32) ||| uint64 (uint32 index)
-        int (uint32 (finalize (packed + goldenGamma)))
+        int (uint32 (finalize (packed + GoldenGamma)))
 
     /// The seed of one decision: decisionSeed = mix(Seed, decisionIndex).
     let decisionSeed (config: SimulationConfig) (decisionIndex: int) : int = mix config.Seed decisionIndex
