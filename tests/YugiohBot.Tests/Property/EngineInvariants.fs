@@ -44,8 +44,8 @@ module private Helpers =
         zones.Hand.Length
         + zones.Deck.Length
         + zones.Graveyard.Length
-        + (zones.MonsterZones |> List.choose id |> List.length)
-        + (zones.SpellTrapZones |> List.choose id |> List.length)
+        + (zones.MonsterZones |> ZoneRow.indexed |> List.length)
+        + (zones.SpellTrapZones |> ZoneRow.indexed |> List.length)
         + (if zones.FieldZone.IsSome then 1 else 0)
 
     let cardCounts (state: DuelState) : PlayerPair<int> =
@@ -149,12 +149,12 @@ module private Helpers =
 
                     let map =
                         playerZones.MonsterZones
-                        |> List.choose id
+                        |> ZoneRow.choose Some
                         |> List.fold (fun m monster -> addData m monster.Card) map
 
                     let map =
                         playerZones.SpellTrapZones
-                        |> List.choose id
+                        |> ZoneRow.choose Some
                         |> List.fold (fun m spellTrap -> addData m spellTrap.Card) map
 
                     match playerZones.FieldZone with
@@ -223,14 +223,14 @@ module private Helpers =
             ActivatedOnTurn = None
         }
 
-        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with FieldZone = Some fieldSpellTrap } else current) state.Board.Zones)
+        rebindZones state (PlayerPair.set player ({ zones with FieldZone = Some fieldSpellTrap }) state.Board.Zones)
 
     let addForestToHand (state: DuelState) (displayName: string) : DuelState =
         let spell = instantiateForest displayName
         let player = Duel.answeringPlayer state
         let zones = PlayerPair.get player state.Board.Zones
 
-        rebindZones state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then { zones with Hand = spell.Data :: zones.Hand } else current) state.Board.Zones)
+        rebindZones state (PlayerPair.set player ({ zones with Hand = spell.Data :: zones.Hand }) state.Board.Zones)
 
 [<Property(MaxTest = 100)>]
 let ``Destroyed removes exactly one field occupant`` (seed: int) =

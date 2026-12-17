@@ -43,8 +43,8 @@ module Board =
     type PlayerZones = {
         Deck: CardData list
         Hand: CardData list
-        MonsterZones: FieldMonster option list
-        SpellTrapZones: FieldSpellTrap option list
+        MonsterZones: ZoneRow<FieldMonster>
+        SpellTrapZones: ZoneRow<FieldSpellTrap>
         FieldZone: FieldSpellTrap option
         Graveyard: CardData list
         NormalSummonOnTurn: int option
@@ -59,7 +59,7 @@ module Board =
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Board.Board.PlayerZones"/>
     /// <seealso cref="T:YugiohBot.Board.Event"/>
-    /// <seealso cref="T:YugiohBot.Board.Board.BoardError"/>
+    /// <seealso cref="T:YugiohBot.Board.BoardError"/>
     type BoardState = {
         PlayerTurn: PlayerId
         TurnNumber: int
@@ -72,37 +72,6 @@ module Board =
         /// <summary>Extra visibility entries (private looks and public reveals). Empty when none.</summary>
         AdditionalVisibility: AdditionalVisibility list
     }
-
-    /// <summary>
-    /// Mechanical failure applying an <see cref="T:YugiohBot.Board.Event"/> to a
-    /// <see cref="T:YugiohBot.Board.Board.BoardState"/>.
-    /// </summary>
-    /// <remarks>
-    /// Returned by <see cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
-    /// instead of silently leaving the board unchanged. Surfaced to duel consumers as
-    /// <c>DuelError.BoardApply</c>.
-    /// </remarks>
-    /// <seealso cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
-    type BoardError =
-        /// <summary>The named card is not in the given player's hand.</summary>
-        | CardNotInHand of cardId: CardId * player: PlayerId
-        /// <summary>The named card is not on the field where the event requires it.</summary>
-        | CardNotOnField of cardId: CardId
-        /// <summary>The event targeted a field zone kind that does not apply (for example summon into a spell/trap zone).</summary>
-        | InvalidZoneKind of zone: FieldZone
-        /// <summary>Placement into a zone that already holds a card.</summary>
-        | ZoneOccupied of zone: FieldZone * player: PlayerId
-        /// <summary>A deck look or reorder referenced a card (or count) not available under additional visibility / deck top.</summary>
-        | VisibilityCardMissing of cardId: CardId
-        /// <summary>Deck look requested more cards than remain in the deck (or a zero count).</summary>
-        | DeckLookInvalid of player: PlayerId * requested: int * available: int
-        /// <summary>Placing a looked card on deck top is only valid for a private visibility entry.</summary>
-        | VisibilityScopeInvalid of cardId: CardId
-        /// <summary>Chain resolve referenced a card id that is not on the board chain.</summary>
-        /// <remarks>Reserved for when missing <c>Resolved</c> becomes an error; apply currently treats missing links as idempotent.</remarks>
-        | ChainLinkMissing of cardId: CardId
-        /// <summary>Reveal/unreveal could not find the card (or had no visibility entry to clear).</summary>
-        | VisibilityUpdateFailed of cardId: CardId
 
     /// <summary>
     /// Builds a <see cref="T:YugiohBot.Board.Board.BoardState"/> with empty chain, no game-over, and no additional visibility.
@@ -129,7 +98,7 @@ module Board =
     /// <param name="events">Events to apply in order.</param>
     /// <returns>
     /// <c>Ok</c> with the updated board, or <c>Error</c> with
-    /// <see cref="T:YugiohBot.Board.Board.BoardError"/> when an event is mechanically illegal.
+    /// <see cref="T:YugiohBot.Board.BoardError"/> when an event is mechanically illegal.
     /// </returns>
     /// <remarks>
     /// Pure mechanical mutation only: zones, life points, phase, turn, chain ids, visibility, and game over.
@@ -142,5 +111,5 @@ module Board =
     /// </remarks>
     /// <seealso cref="T:YugiohBot.Board.Event"/>
     /// <seealso cref="T:YugiohBot.Board.Board.BoardState"/>
-    /// <seealso cref="T:YugiohBot.Board.Board.BoardError"/>
+    /// <seealso cref="T:YugiohBot.Board.BoardError"/>
     val apply: BoardState -> Events -> Result<BoardState, BoardError>

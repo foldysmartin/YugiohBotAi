@@ -13,13 +13,14 @@ module internal MonsterDraftSummonImpl =
                     canSet = fun _ -> false } }
 
     let private zoneIndicesFreedByTribute (zones: Board.PlayerZones) (tributedCardId: CardId) : int list =
-        BoardQueries.monstersInZone zones
+        zones.MonsterZones
+        |> ZoneRow.indexed
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if fieldMonster.Card.id = tributedCardId then Some zoneIndex else None)
 
     let private eligibleDestinationZonesAfterTribute (state: Board.BoardState) (tributeCardId: CardId) : int list =
         let zones = BoardQueries.answeringPlayerZones state.PlayerTurn state
-        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
+        let emptyZones = ZoneRow.emptyIndices zones.MonsterZones
         let freedZones = zoneIndicesFreedByTribute zones tributeCardId
         List.distinct (emptyZones @ freedZones)
 

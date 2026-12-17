@@ -21,13 +21,24 @@ let ``map applies the same function to both sides`` (left: int) (right: int) (of
         { Player1 = left + offset; Player2 = right + offset }
 
 [<Property(MaxTest = 100)>]
-let ``mapByPlayer receives the player that owns each side`` (left: int) (right: int) =
+let ``set replaces only the named side`` (left: int) (right: int) (replacement: int) (player: bool) =
+    let target = if player then Player1 else Player2
+    let other = if player then Player2 else Player1
     let pair = { Player1 = left; Player2 = right }
+    let updated = PlayerPair.set target replacement pair
 
-    let labelled =
-        PlayerPair.mapByPlayer (fun player value -> player, value) pair
+    PlayerPair.get target updated = replacement
+    && PlayerPair.get other updated = PlayerPair.get other pair
 
-    labelled = { Player1 = (Player1, left); Player2 = (Player2, right) }
+[<Property(MaxTest = 100)>]
+let ``update applies the function to the named side only`` (left: int) (right: int) (offset: int) (player: bool) =
+    let target = if player then Player1 else Player2
+    let other = if player then Player2 else Player1
+    let pair = { Player1 = left; Player2 = right }
+    let updated = PlayerPair.update target (fun value -> value + offset) pair
+
+    PlayerPair.get target updated = PlayerPair.get target pair + offset
+    && PlayerPair.get other updated = PlayerPair.get other pair
 
 [<Property(MaxTest = 100)>]
 let ``toList lists player 1 then player 2`` (left: int) (right: int) =

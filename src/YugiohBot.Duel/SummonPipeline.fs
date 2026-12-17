@@ -19,12 +19,12 @@ module internal SummonPipeline =
         BoardQueries.answeringPlayerZones state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)
 
     let private eligibleTributeTargets (state: GameState) : CardId list =
-        getActiveZones state
-        |> BoardQueries.monstersInZone
-        |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
+        (getActiveZones state).MonsterZones
+        |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card.id)
 
     let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
-        BoardQueries.monstersInZone zones
+        zones.MonsterZones
+        |> ZoneRow.indexed
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if List.contains fieldMonster.Card.id tributedCardIds then
                 Some zoneIndex
@@ -33,7 +33,7 @@ module internal SummonPipeline =
 
     let private eligibleDestinationZones (state: GameState) (tributedSoFar: CardId list) : int list =
         let zones = getActiveZones state
-        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
+        let emptyZones = ZoneRow.emptyIndices zones.MonsterZones
         let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
         List.distinct (emptyZones @ freedZones)
 
@@ -52,7 +52,7 @@ module internal SummonPipeline =
         | CardInfo.Monster (_, _, _, level, _, _) ->
             let tributeCount = tributeCountForLevel level
             let zones = getActiveZones state
-            let fieldMonsters = BoardQueries.monstersInZone zones
+            let fieldMonsters = ZoneRow.indexed zones.MonsterZones
 
             if fieldMonsters.Length < tributeCount then
                 false

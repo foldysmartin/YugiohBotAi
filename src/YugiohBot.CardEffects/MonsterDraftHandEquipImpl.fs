@@ -6,7 +6,8 @@ module internal MonsterDraftHandEquipImpl =
 
     open YugiohBot.Duel
     let private hasEmptySpellTrapZone (state: Board.BoardState) =
-        BoardQueries.emptySpellTrapZoneIndices (BoardQueries.playerTurnZones state)
+        (BoardQueries.playerTurnZones state).SpellTrapZones
+        |> ZoneRow.emptyIndices
         |> List.isEmpty
         |> not
 

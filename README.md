@@ -11,7 +11,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 | Project | Role |
 |---------|------|
 | `YugiohBot.Shuffle` | Deck shuffle utility |
-| `YugiohBot.Board` | Mechanical board state (`BoardState`, `Board.apply`, `BoardQueries`) |
+| `YugiohBot.Board` | Mechanical board state (`BoardState`, `ZoneRow`, `Board.apply`, `BoardQueries`) |
 | `YugiohBot.Duel` | Duel orchestration and public API (`createGame`, `actions`, `apply`) |
 | `YugiohBot.CardEffects` | Card construction helpers (`Spell`, `Monster`, `Trap`, `Targeting`, `Filters`) |
 | `YugiohBot.Cards` | Card catalog and deck build (`all`, `build`, `buildRandom`) |

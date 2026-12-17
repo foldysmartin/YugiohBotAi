@@ -499,7 +499,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -527,7 +527,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -555,7 +555,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -583,7 +583,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -611,7 +611,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -1340,7 +1340,7 @@ type GameSteps() =
                 withUpdatedBoard
                     current
                     { current.Board with
-                        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = playerId then int lifePoints else current) current.Board.LifePoints }
+                        LifePoints = PlayerPair.set playerId (int lifePoints) current.Board.LifePoints }
             )
 
     [<Given>]
@@ -1860,7 +1860,7 @@ type GameSteps() =
         let current = requireState ()
 
         let assertEmptyZones (player: PlayerId) =
-            Assert.Equal<List<Board.FieldMonster option>>(List.init 5 (fun _ -> None), (PlayerPair.get player current.Board.Zones).MonsterZones)
+            Assert.Equal<ZoneRow<Board.FieldMonster>>(ZoneRow.empty, (PlayerPair.get player current.Board.Zones).MonsterZones)
 
         assertEmptyZones Player1
         assertEmptyZones Player2
@@ -1871,8 +1871,7 @@ type GameSteps() =
         let player = parsePlayer playerName
         let zones = PlayerPair.get player current.Board.Zones
 
-        Assert.Equal(BoardQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
-        Assert.True(BoardQueries.allSpellTrapZonesEmpty zones)
+        Assert.Equal<ZoneRow<Board.FieldSpellTrap>>(ZoneRow.empty, zones.SpellTrapZones)
 
     [<Then>]
     member _.``player (.*) field zone is empty`` (playerName) =
@@ -2314,7 +2313,7 @@ type GameSteps() =
     member _.``player (.*) has an empty spell trap zone (.*)`` (playerName, zoneIndex) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(BoardQueries.isSpellTrapZoneEmpty (PlayerPair.get player current.Board.Zones) (int zoneIndex))
+        Assert.Equal(None, zoneSlot (int zoneIndex) (PlayerPair.get player current.Board.Zones).SpellTrapZones)
 
     [<Given>]
     [<When>]

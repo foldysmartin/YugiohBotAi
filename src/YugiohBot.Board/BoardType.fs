@@ -22,10 +22,15 @@ module PlayerPair =
     let map (mapping: 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
         { Player1 = mapping pair.Player1; Player2 = mapping pair.Player2 }
 
-    /// <summary>Maps both entries with a function that also receives the player.</summary>
-    let mapByPlayer (mapping: PlayerId -> 'T -> 'U) (pair: PlayerPair<'T>) : PlayerPair<'U> =
-        { Player1 = mapping Player1 pair.Player1
-          Player2 = mapping Player2 pair.Player2 }
+    /// <summary>Replaces the value for <paramref name="player"/>; the other entry is unchanged.</summary>
+    let set player (value: 'T) (pair: PlayerPair<'T>) : PlayerPair<'T> =
+        match player with
+        | Player1 -> { pair with Player1 = value }
+        | Player2 -> { pair with Player2 = value }
+
+    /// <summary>Applies <paramref name="mapping"/> to the value for <paramref name="player"/> only.</summary>
+    let update player (mapping: 'T -> 'T) (pair: PlayerPair<'T>) : PlayerPair<'T> =
+        set player (mapping (get player pair)) pair
 
     /// <summary>Lists both entries as (player, value) pairs.</summary>
     let toList (pair: PlayerPair<'T>) : (PlayerId * 'T) list =
@@ -79,6 +84,66 @@ type FieldZone =
     | FieldSpellZone
 
 type CardId = System.Guid
+
+type BoardError =
+    | CardNotInHand of cardId: CardId * player: PlayerId
+    | CardNotOnField of cardId: CardId
+    | InvalidZoneKind of zone: FieldZone
+    | ZoneOccupied of zone: FieldZone * player: PlayerId
+    | InvalidZoneIndex of zoneIndex: int
+    | InvalidZoneRowLength of actual: int
+    | VisibilityCardMissing of cardId: CardId
+    | DeckLookInvalid of player: PlayerId * requested: int * available: int
+    | VisibilityScopeInvalid of cardId: CardId
+    | VisibilityUpdateFailed of cardId: CardId
+
+type ZoneRow<'T> = private ZoneRow of 'T option list
+
+module ZoneRow =
+    [<Literal>]
+    let private width = 5
+
+    let empty<'T> : ZoneRow<'T> = ZoneRow(List.replicate width None)
+
+    let ofList (slots: 'T option list) : Result<ZoneRow<'T>, BoardError> =
+        match List.length slots with
+        | length when length = width -> Ok(ZoneRow slots)
+        | length -> Error(InvalidZoneRowLength length)
+
+    let toList (ZoneRow slots: ZoneRow<'T>) : 'T option list = slots
+
+    let item (index: int) (ZoneRow slots: ZoneRow<'T>) : Result<'T option, BoardError> =
+        if index >= 0 && index < width then
+            Ok(List.item index slots)
+        else
+            Error(InvalidZoneIndex index)
+
+    let updateAt (index: int) (slot: 'T option) (ZoneRow slots: ZoneRow<'T>) : Result<ZoneRow<'T>, BoardError> =
+        if index >= 0 && index < width then
+            Ok(ZoneRow(List.updateAt index slot slots))
+        else
+            Error(InvalidZoneIndex index)
+
+    let private occupants (ZoneRow slots: ZoneRow<'T>) : 'T list = List.choose id slots
+
+    let map (mapping: 'T -> 'U) (ZoneRow slots: ZoneRow<'T>) : ZoneRow<'U> =
+        ZoneRow(List.map (Option.map mapping) slots)
+
+    let indexed (ZoneRow slots: ZoneRow<'T>) : (int * 'T) list =
+        slots |> List.indexed |> List.choose (fun (index, slot) -> slot |> Option.map (fun occupant -> index, occupant))
+
+    let emptyIndices (ZoneRow slots: ZoneRow<'T>) : int list =
+        slots |> List.indexed |> List.filter (snd >> Option.isNone) |> List.map fst
+
+    let choose (chooser: 'T -> 'U option) (row: ZoneRow<'T>) : 'U list = occupants row |> List.choose chooser
+
+    let tryPick (chooser: 'T -> 'U option) (row: ZoneRow<'T>) : 'U option = occupants row |> List.tryPick chooser
+
+    let tryFind (predicate: 'T -> bool) (row: ZoneRow<'T>) : 'T option = occupants row |> List.tryFind predicate
+
+    let exists (predicate: 'T -> bool) (row: ZoneRow<'T>) : bool = occupants row |> List.exists predicate
+
+    let forall (predicate: 'T -> bool) (row: ZoneRow<'T>) : bool = occupants row |> List.forall predicate
 
 type Modification =
     | AttackIncrease of amount: int * sourceCard: CardId

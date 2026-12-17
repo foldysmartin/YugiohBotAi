@@ -10,7 +10,8 @@ module internal EquipBaseImpl =
             BuffBehaviourCore.faceUpMonstersOnField state
 
         let hasEmptySpellTrapZone (state: Board.BoardState) =
-            BoardQueries.emptySpellTrapZoneIndices (BoardQueries.playerTurnZones state)
+            (BoardQueries.playerTurnZones state).SpellTrapZones
+            |> ZoneRow.emptyIndices
             |> List.isEmpty
             |> not
 
