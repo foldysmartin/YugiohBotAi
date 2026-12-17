@@ -44,7 +44,7 @@ type DuelError =
     | CardNotFaceDown of cardId: CardId
     | CardAlreadyFaceUp of cardId: CardId
     | InvalidSelectTarget of target: Target
-    | BoardApply of error: Board.BoardError
+    | BoardApply of error: BoardError
     | IllegalTurnEndedTrigger of cardId: CardId
 
 type SetupError =

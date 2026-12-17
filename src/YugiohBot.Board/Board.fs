@@ -44,17 +44,6 @@ module Board =
         AdditionalVisibility: AdditionalVisibility list
     }
 
-    type BoardError =
-        | CardNotInHand of cardId: CardId * player: PlayerId
-        | CardNotOnField of cardId: CardId
-        | InvalidZoneKind of zone: FieldZone
-        | ZoneOccupied of zone: FieldZone * player: PlayerId
-        | VisibilityCardMissing of cardId: CardId
-        | DeckLookInvalid of player: PlayerId * requested: int * available: int
-        | VisibilityScopeInvalid of cardId: CardId
-        | ChainLinkMissing of cardId: CardId
-        | VisibilityUpdateFailed of cardId: CardId
-
     let create firstPlayer turnNumber phase (zones: PlayerPair<PlayerZones>) (lifePoints: PlayerPair<int>) : BoardState =
         {
             PlayerTurn = firstPlayer

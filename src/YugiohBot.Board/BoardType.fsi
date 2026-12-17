@@ -79,6 +79,84 @@ type FieldZone =
 /// <summary>Unique identifier for a card instance in a duel.</summary>
 type CardId = System.Guid
 
+/// <summary>
+/// Mechanical failure applying an <see cref="T:YugiohBot.Board.Event"/> to a
+/// <see cref="T:YugiohBot.Board.Board.BoardState"/>, or addressing a <see cref="T:YugiohBot.Board.ZoneRow`1"/>.
+/// </summary>
+/// <remarks>
+/// Returned by <see cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
+/// instead of silently leaving the board unchanged. Surfaced to duel consumers as
+/// <c>DuelError.BoardApply</c>.
+/// </remarks>
+/// <seealso cref="M:YugiohBot.Board.Board.apply(YugiohBot.Board.Board.BoardState,YugiohBot.Board.Events)"/>
+type BoardError =
+    /// <summary>The named card is not in the given player's hand.</summary>
+    | CardNotInHand of cardId: CardId * player: PlayerId
+    /// <summary>The named card is not on the field where the event requires it.</summary>
+    | CardNotOnField of cardId: CardId
+    /// <summary>The event targeted a field zone kind that does not apply (for example summon into a spell/trap zone).</summary>
+    | InvalidZoneKind of zone: FieldZone
+    /// <summary>Placement into a zone that already holds a card.</summary>
+    | ZoneOccupied of zone: FieldZone * player: PlayerId
+    /// <summary>A zone index outside 0-4.</summary>
+    | InvalidZoneIndex of zoneIndex: int
+    /// <summary>A zone row was built from a list that did not have exactly five slots.</summary>
+    | InvalidZoneRowLength of actual: int
+    /// <summary>A deck look or reorder referenced a card (or count) not available under additional visibility / deck top.</summary>
+    | VisibilityCardMissing of cardId: CardId
+    /// <summary>Deck look requested more cards than remain in the deck (or a zero count).</summary>
+    | DeckLookInvalid of player: PlayerId * requested: int * available: int
+    /// <summary>Placing a looked card on deck top is only valid for a private visibility entry.</summary>
+    | VisibilityScopeInvalid of cardId: CardId
+    /// <summary>Reveal/unreveal could not find the card (or had no visibility entry to clear).</summary>
+    | VisibilityUpdateFailed of cardId: CardId
+
+/// <summary>Fixed-width row of five zone slots, each empty or holding one occupant.</summary>
+/// <remarks>Functions that walk the row visit occupants only; empty slots are skipped.</remarks>
+type ZoneRow<'T> = private ZoneRow of 'T option list
+
+/// <summary>Operations on <see cref="T:YugiohBot.Board.ZoneRow`1"/>; names follow the FSharp.Core <c>List</c> module.</summary>
+/// <remarks>
+/// Deliberate differences from <c>List</c>: there is no <c>length</c> (always five), and
+/// <c>item</c>/<c>updateAt</c> return <c>Result</c> instead of throwing.
+/// </remarks>
+module ZoneRow =
+    /// <summary>A row with all five slots empty.</summary>
+    val empty<'T> : ZoneRow<'T>
+    /// <summary>Builds a row from exactly five slots.</summary>
+    /// <param name="slots">The slots in index order; <c>None</c> is an empty slot.</param>
+    /// <returns>The row, or <see cref="T:YugiohBot.Board.BoardError"/> <c>InvalidZoneRowLength</c> when the list is not length five.</returns>
+    val ofList: slots: 'T option list -> Result<ZoneRow<'T>, BoardError>
+    /// <summary>Lists the five slots in index order.</summary>
+    val toList: row: ZoneRow<'T> -> 'T option list
+    /// <summary>Reads one slot.</summary>
+    /// <param name="index">Slot index, 0-4.</param>
+    /// <param name="row">The row to read.</param>
+    /// <returns>The slot, or <c>InvalidZoneIndex</c> for an index outside 0-4.</returns>
+    val item: index: int -> row: ZoneRow<'T> -> Result<'T option, BoardError>
+    /// <summary>Replaces one slot.</summary>
+    /// <param name="index">Slot index, 0-4.</param>
+    /// <param name="slot">The new slot contents; <c>None</c> empties the slot.</param>
+    /// <param name="row">The row to update.</param>
+    /// <returns>The updated row, or <c>InvalidZoneIndex</c> for an index outside 0-4.</returns>
+    val updateAt: index: int -> slot: 'T option -> row: ZoneRow<'T> -> Result<ZoneRow<'T>, BoardError>
+    /// <summary>Maps every occupant; empty slots stay empty.</summary>
+    val map: mapping: ('T -> 'U) -> row: ZoneRow<'T> -> ZoneRow<'U>
+    /// <summary>Lists the occupants with their slot indices, in index order.</summary>
+    val indexed: row: ZoneRow<'T> -> (int * 'T) list
+    /// <summary>Lists the indices of the empty slots, in index order.</summary>
+    val emptyIndices: row: ZoneRow<'T> -> int list
+    /// <summary>Applies <paramref name="chooser"/> to each occupant and keeps the <c>Some</c> results.</summary>
+    val choose: chooser: ('T -> 'U option) -> row: ZoneRow<'T> -> 'U list
+    /// <summary>Returns the first <c>Some</c> that <paramref name="chooser"/> yields over the occupants.</summary>
+    val tryPick: chooser: ('T -> 'U option) -> row: ZoneRow<'T> -> 'U option
+    /// <summary>Returns the first occupant satisfying <paramref name="predicate"/>.</summary>
+    val tryFind: predicate: ('T -> bool) -> row: ZoneRow<'T> -> 'T option
+    /// <summary>True when some occupant satisfies <paramref name="predicate"/>.</summary>
+    val exists: predicate: ('T -> bool) -> row: ZoneRow<'T> -> bool
+    /// <summary>True when every occupant satisfies <paramref name="predicate"/> (vacuously true for an empty row).</summary>
+    val forall: predicate: ('T -> bool) -> row: ZoneRow<'T> -> bool
+
 /// <summary>Stat modification applied to a field monster, tagged with its source card.</summary>
 type Modification =
     | AttackIncrease of amount: int * sourceCard: CardId
@@ -182,14 +260,14 @@ type Event =
     /// <param name="cardId">The card instance leaving the hand.</param>
     /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
     /// <param name="player">Controller receiving the summon.</param>
-    /// <remarks>Consumes the normal summon for the turn. Non-monster zones yield <c>BoardError.InvalidZoneKind</c>.</remarks>
+    /// <remarks>Consumes the normal summon for the turn. Non-monster zones yield <c>InvalidZoneKind</c>.</remarks>
     | Summoned of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>Monster special summoned from hand into a monster zone in the chosen face-up position.</summary>
     /// <param name="cardId">The card instance leaving the hand.</param>
     /// <param name="zone">Destination zone; must be a <see cref="F:YugiohBot.Board.FieldZone.MonsterZone"/>.</param>
     /// <param name="player">Controller receiving the summon.</param>
     /// <param name="position">Face-up attack or face-up defense.</param>
-    /// <remarks>Does not consume the normal summon for the turn. Non-monster zones yield <c>BoardError.InvalidZoneKind</c>.</remarks>
+    /// <remarks>Does not consume the normal summon for the turn. Non-monster zones yield <c>InvalidZoneKind</c>.</remarks>
     | SpecialSummoned of cardId: CardId * zone: FieldZone * player: PlayerId * position: Position
     /// <summary>Card set face-down from hand into the named field zone.</summary>
     /// <param name="cardId">The card instance leaving the hand.</param>
@@ -229,13 +307,13 @@ type Event =
     /// Snapshot a field card into board additional visibility
     /// with <see cref="F:YugiohBot.Board.VisibilityScope.Public"/> scope.
     /// </summary>
-    /// <param name="cardId">Field card to reveal. Missing card yields <c>BoardError.VisibilityUpdateFailed</c>.</param>
+    /// <param name="cardId">Field card to reveal. Missing card yields <c>VisibilityUpdateFailed</c>.</param>
     | Revealed of cardId: CardId
     /// <summary>
     /// Remove additional-visibility entries for a card id.
     /// Does not change the card's field position.
     /// </summary>
-    /// <param name="cardId">Card whose visibility entries are cleared. Absent entries yield <c>BoardError.VisibilityUpdateFailed</c>.</param>
+    /// <param name="cardId">Card whose visibility entries are cleared. Absent entries yield <c>VisibilityUpdateFailed</c>.</param>
     | Unrevealed of cardId: CardId
     /// <summary>
     /// Spell or trap activated: place face-up from hand into <paramref name="zone"/> when needed,
@@ -245,7 +323,7 @@ type Event =
     /// <param name="cardId">Activating card id.</param>
     /// <param name="zone">Spell/trap or field-spell destination (or current location).</param>
     /// <param name="player">Controller of the activation.</param>
-    /// <remarks>Monster zones and missing cards yield <see cref="T:YugiohBot.Board.Board.BoardError"/>.</remarks>
+    /// <remarks>Monster zones and missing cards yield <see cref="T:YugiohBot.Board.BoardError"/>.</remarks>
     | Activated of cardId: CardId * zone: FieldZone * player: PlayerId
     /// <summary>
     /// Chain link finished resolving; remove the matching <paramref name="cardId"/> from
