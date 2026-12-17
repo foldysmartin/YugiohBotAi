@@ -15,6 +15,7 @@
     <Compile Include="StepDefinitions\GameLoopSteps.fs" />
     <Compile Include="Property\PlayerPairInvariants.fs" />
     <Compile Include="Property\ZoneRowInvariants.fs" />
+    <Compile Include="Property\PositiveInvariants.fs" />
     <Compile Include="Property\EngineInvariants.fs" />
     <Compile Include="TickSpecDiscovery.fs" />
   </ItemGroup>
@@ -86,6 +87,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\YugiohBot.ValueObjects\YugiohBot.ValueObjects.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.CardEffects\YugiohBot.CardEffects.fsproj" />
     <ProjectReference Include="..\..\src\YugiohBot.Cards\YugiohBot.Cards.fsproj" />

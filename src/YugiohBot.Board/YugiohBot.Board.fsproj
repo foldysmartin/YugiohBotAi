@@ -13,4 +13,8 @@
     <Compile Include="BoardQueries.fs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\YugiohBot.ValueObjects\YugiohBot.ValueObjects.fsproj" />
+  </ItemGroup>
+
 </Project>
