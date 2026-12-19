@@ -18,6 +18,9 @@ note right of duel
   MonsterAlreadyAttacked. GameIsOver is returned for any action after GameOver is set.
   A summon, tribute or position choice pauses as PendingResolution and
   surfaces its choices through Duel.actions until the player answers.
+  Both pending kinds (CardInput and FastActionWindow) are answered the same way:
+  the action must be one of the choices, then the pending continuation resolves it
+  against the current state.
   The caller keeps the previous state on Error.
 end note
 note right of console

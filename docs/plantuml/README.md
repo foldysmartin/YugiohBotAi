@@ -116,8 +116,8 @@ container if the command is missing.
 | `standard-duel` | `GameLoop` | `Program.runStandardDuel`, `GameLoop.runDuel`, `ConsolePlayer.create`, `RandomPlayer.createWithLogger` |
 | `build-deck` | `Cards` | `Program.buildDeck`, `Cards.buildRandom`, `CardsLogic.validateEntries`, `Shuffle.shuffle` |
 | `create-duel` | `Duel` | `Duel.createGame`, `Game.createGame`, `Game.advanceThroughDrawPhase`, `ChainController.enterD1` |
-| `apply-action` | `Duel` | `Duel.apply`, `Game.apply`, `SummonPipeline.declareNormalSummon`/`declareSpecialSummon`, `ZoneSelection` |
-| `activate-and-chain` | `Duel` | `Game.applyActivate`, `ChainController.afterChainLinkDeclared`/`resolveLIFO`/`handlePass`, `EventResolver` |
+| `apply-action` | `Duel` | `Duel.apply`, `Game.apply`, `CardActivation.handleCardApplyResult`, `SummonPipeline.declareNormalSummon`/`declareSpecialSummon`, `ZoneSelection` |
+| `activate-and-chain` | `Duel` | `CardActivation.activate`, `ChainController.afterChainLinkDeclared`/`resolveLIFO`/`openWindow`, `EventResolver` |
 | `attack-and-damage` | `Duel` | `Game.resolveAttack`, `ChainController.enterBb2`, `BattlePipeline.runDamageTimingPipeline` |
 | `practice-demo` | `Console` | `Program.main` demo flags, `DemoCommon.freshMainPhase1State`/`runDemoWithOpponent`, `Duel.createOnGoingGame` |
 

@@ -8,6 +8,15 @@ open YugiohBot.Board
 /// </summary>
 module internal ChainController =
 
+    /// <summary>
+    /// What chain and window control needs from the rest of the engine: the event fold, and the
+    /// activation a fast window's continuation runs when the answering player picks an Activate.
+    /// </summary>
+    type ChainHooks = {
+        FoldEvents: GameState -> Events -> Result<GameState, DuelError>
+        Activate: CardId -> GameState -> Result<GameState, DuelError>
+    }
+
     let private opponentOf = DuelStateAccess.opponent
 
     let private boardOf (state: GameState) =
@@ -98,9 +107,6 @@ module internal ChainController =
         | TurnPlayerFast -> state.PlayerTurn
         | OpponentFast -> opponentOf state.PlayerTurn
 
-    let private windowChoices (state: GameState) (answering: PlayerId) : Action list =
-        Pass :: activateActionsFor state answering
-
     let private kindForPlayer (state: GameState) (player: PlayerId) : WindowKind =
         if player = state.PlayerTurn then
             TurnPlayerFast
@@ -108,10 +114,27 @@ module internal ChainController =
             OpponentFast
 
     /// <summary>
+    /// The window's choice continuation, mirroring <c>CardInput</c>: Pass yields priority
+    /// (<paramref name="onPassClose"/> from the idle supplied state); Activate runs the activation
+    /// against the supplied state, which still holds this window so the new link finds its afterChain.
+    /// </summary>
+    let private windowContinuation
+        (hooks: ChainHooks)
+        (onPassClose: GameState -> Result<GameState, DuelError>)
+        (supplied: GameState)
+        (action: Action)
+        : Result<GameState, DuelError> =
+        match action with
+        | Pass -> onPassClose (idle supplied)
+        | Activate cardId -> hooks.Activate cardId supplied
+        | _ -> Error (ActionNotAvailable action)
+
+    /// <summary>
     /// Open a fast window for <paramref name="kind"/>. If that player has no Activates, immediately take Pass
     /// (<paramref name="onPassClose"/>).
     /// </summary>
-    let rec private openWindow
+    let private openWindow
+        (hooks: ChainHooks)
         (state: GameState)
         (kind: WindowKind)
         (afterChain: GameState -> Result<GameState, DuelError>)
@@ -123,21 +146,22 @@ module internal ChainController =
         if List.isEmpty activates then
             onPassClose (idle state)
         else
-            let stateForChoices =
-                { state with
-                    AnsweringPlayer = answering
-                    PendingResolution = Some (FastActionWindow (kind, [], afterChain, onPassClose)) }
-
-            let choices = windowChoices stateForChoices answering
-
             Ok
                 { state with
                     AnsweringPlayer = answering
-                    PendingResolution = Some (FastActionWindow (kind, choices, afterChain, onPassClose)) }
+                    PendingResolution =
+                        Some (
+                            FastActionWindow (
+                                kind,
+                                Pass :: activates,
+                                afterChain,
+                                windowContinuation hooks onPassClose
+                            )
+                        ) }
 
     /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
     let resolveLIFO
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (afterChain: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -156,7 +180,7 @@ module internal ChainController =
 
                 let resolveEvents = resolve (boardOf stateForResolve)
 
-                match foldEvents stateForResolve resolveEvents with
+                match hooks.FoldEvents stateForResolve resolveEvents with
                 | Error e -> Error e
                 | Ok afterEvents ->
                     // Re-attach a placeholder link so Resolved changes Board.Chain (and history),
@@ -165,7 +189,7 @@ module internal ChainController =
                         { afterEvents with
                             Chain = Chain.FromLinks (afterEvents.Chain.Links @ [ cardId, fun _ -> [] ]) }
 
-                    match foldEvents stateForResolved [ Resolved cardId ] with
+                    match hooks.FoldEvents stateForResolved [ Resolved cardId ] with
                     | Error e -> Error e
                     | Ok afterResolved ->
                         if afterResolved.GameOver.IsSome then
@@ -188,7 +212,7 @@ module internal ChainController =
     /// After a new chain link: opponent-of-activator window, then activator, then LIFO resolve.
     /// </summary>
     let afterChainLinkDeclaredWith
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (afterChain: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -201,26 +225,27 @@ module internal ChainController =
                 let opponent = opponentOf activator
 
                 let resolveThenAfter (s: GameState) =
-                    resolveLIFO foldEvents afterChain s
+                    resolveLIFO hooks afterChain s
 
                 let openActivatorWindow (s: GameState) =
-                    openWindow s (kindForPlayer s activator) afterChain resolveThenAfter
+                    openWindow hooks s (kindForPlayer s activator) afterChain resolveThenAfter
 
-                openWindow state (kindForPlayer state opponent) afterChain openActivatorWindow
+                openWindow hooks state (kindForPlayer state opponent) afterChain openActivatorWindow
 
     /// <summary>
     /// Opportunity pair: turn-player window, then non-turn-player window, then <paramref name="onPassClose"/>.
     /// Activate uses <paramref name="afterChain"/> (typically the Main Phase M2 checkpoint).
     /// </summary>
     let openOpportunityWindow
+        (hooks: ChainHooks)
         (state: GameState)
         (afterChain: GameState -> Result<GameState, DuelError>)
         (onPassClose: GameState -> Result<GameState, DuelError>)
         : Result<GameState, DuelError> =
         let openOpponentWindow (s: GameState) =
-            openWindow s OpponentFast afterChain onPassClose
+            openWindow hooks s OpponentFast afterChain onPassClose
 
-        openWindow state TurnPlayerFast afterChain openOpponentWindow
+        openWindow hooks state TurnPlayerFast afterChain openOpponentWindow
 
     /// <summary>
     /// Main Phase machine M2→M3→M4→M1 (also used when leave-phase Activate cancels the commit).
@@ -228,7 +253,7 @@ module internal ChainController =
     /// M3/M4: TP then NTP fast windows (auto-skip empties). Pass on M4 → idle M1.
     /// </summary>
     let rec enterM2
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then
@@ -239,16 +264,16 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterM2 foldEvents) state
+                    afterChainLinkDeclaredWith hooks (enterM2 hooks) state
                 else
-                    openOpportunityWindow state (enterM2 foldEvents) (fun s -> Ok (idle s))
+                    openOpportunityWindow hooks state (enterM2 hooks) (fun s -> Ok (idle s))
 
     /// <summary>
     /// End Phase Ep1→Ep2→Ep3: drain chain / triggers at Ep1, then TP/NTP fast windows.
     /// Activate returns to Ep1; both Pass → <paramref name="onEpComplete"/> (TurnEnded + draw path).
     /// </summary>
     let rec enterEp1
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (onEpComplete: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -260,15 +285,15 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterEp1 foldEvents onEpComplete) state
+                    afterChainLinkDeclaredWith hooks (enterEp1 hooks onEpComplete) state
                 else
-                    openOpportunityWindow state (enterEp1 foldEvents onEpComplete) onEpComplete
+                    openOpportunityWindow hooks state (enterEp1 hooks onEpComplete) onEpComplete
 
     /// <summary>
     /// Draw Phase D1→D2: TP then NTP fast windows. Activate returns to D1; both Pass → <paramref name="onDComplete"/>.
     /// </summary>
     let rec enterD1
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (onDComplete: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -280,15 +305,15 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterD1 foldEvents onDComplete) state
+                    afterChainLinkDeclaredWith hooks (enterD1 hooks onDComplete) state
                 else
-                    openOpportunityWindow state (enterD1 foldEvents onDComplete) onDComplete
+                    openOpportunityWindow hooks state (enterD1 hooks onDComplete) onDComplete
 
     /// <summary>
     /// Battle Start BS1→BS2: TP then NTP fast windows. Both Pass → <paramref name="onBsComplete"/> (idle Battle Step).
     /// </summary>
     let rec enterBs1
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (onBsComplete: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -300,15 +325,15 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterBs1 foldEvents onBsComplete) state
+                    afterChainLinkDeclaredWith hooks (enterBs1 hooks onBsComplete) state
                 else
-                    openOpportunityWindow state (enterBs1 foldEvents onBsComplete) onBsComplete
+                    openOpportunityWindow hooks state (enterBs1 hooks onBsComplete) onBsComplete
 
     /// <summary>
     /// Battle Step BB2→BB3 after attack declaration. Both Pass → <paramref name="onBbComplete"/> (damage pipeline).
     /// </summary>
     let rec enterBb2
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (onBbComplete: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -320,15 +345,15 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterBb2 foldEvents onBbComplete) state
+                    afterChainLinkDeclaredWith hooks (enterBb2 hooks onBbComplete) state
                 else
-                    openOpportunityWindow state (enterBb2 foldEvents onBbComplete) onBbComplete
+                    openOpportunityWindow hooks state (enterBb2 hooks onBbComplete) onBbComplete
 
     /// <summary>
     /// Battle End BES1→BES2. Both Pass → <paramref name="onBesComplete"/> (Main Phase 2 or End Phase flow).
     /// </summary>
     let rec enterBes1
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (onBesComplete: GameState -> Result<GameState, DuelError>)
         (state: GameState)
         : Result<GameState, DuelError> =
@@ -340,16 +365,16 @@ module internal ChainController =
             | Some (FastActionWindow _) -> Ok state
             | None ->
                 if not state.Chain.IsEmpty then
-                    afterChainLinkDeclaredWith foldEvents (enterBes1 foldEvents onBesComplete) state
+                    afterChainLinkDeclaredWith hooks (enterBes1 hooks onBesComplete) state
                 else
-                    openOpportunityWindow state (enterBes1 foldEvents onBesComplete) onBesComplete
+                    openOpportunityWindow hooks state (enterBes1 hooks onBesComplete) onBesComplete
 
     /// <summary>
     /// After a new chain link. Uses the surrounding window's afterChain when present;
     /// otherwise Main Phase resumes at M2, and other phases idle.
     /// </summary>
     let afterChainLinkDeclared
-        (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
+        (hooks: ChainHooks)
         (state: GameState)
         : Result<GameState, DuelError> =
         let afterChain =
@@ -358,17 +383,11 @@ module internal ChainController =
             | Some (CardInput _)
             | None ->
                 if isMainPhase state then
-                    enterM2 foldEvents
+                    enterM2 hooks
                 else
                     fun s -> Ok (idle s)
 
-        afterChainLinkDeclaredWith foldEvents afterChain state
-
-    /// <summary>One Pass yields: run this window's <c>onPassClose</c> (next window, resolve, or commit).</summary>
-    let handlePass (_foldEvents: GameState -> Events -> Result<GameState, DuelError>) (state: GameState) : Result<GameState, DuelError> =
-        match state.PendingResolution with
-        | Some (FastActionWindow (_, _, _, onPassClose)) -> onPassClose (idle state)
-        | _ -> Ok state
+        afterChainLinkDeclaredWith hooks afterChain state
 
     let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
         match BoardQueries.findCardLocation (boardOf state) cardId with

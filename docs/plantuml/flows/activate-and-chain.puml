@@ -6,7 +6,7 @@ participant "YugiohBot.Console" as console
 participant "YugiohBot.Duel" as duel
 participant "YugiohBot.Board" as board
 
-console -> duel : Activate a card chosen from the legal list (Game.applyActivate)
+console -> duel : Activate a card chosen from the legal list (CardActivation.activate)
 duel -> board : Fold the Activated event: turn the card face up and append it to the chain (Board.apply)
 duel --> console : Offer the opponent of the activator a fast window: Activate or Pass
 console -> duel : Answer with a chain response or Pass
@@ -17,7 +17,9 @@ duel --> console : Ok DuelState | Error DuelError
 
 note right of duel
   Windows open for the opponent first, then the activator. One Pass yields priority;
-  a window with no legal Activate auto-skips.
+  a window with no legal Activate auto-skips. Each answer runs the window's continuation:
+  Pass opens the next window or resolves the chain; Activate runs the same activation
+  as a Main Phase Activate against the current state.
   An Activate in either window adds a link and reopens both windows.
   GameOver aborts the remaining links.
   Activated appends the card id to BoardState.Chain; Resolved removes it.

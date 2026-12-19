@@ -37,7 +37,7 @@ and [<NoEquality; NoComparison>] PendingResolution =
         kind: WindowKind *
         choices: Action list *
         afterChain: (GameState -> Result<GameState, DuelError>) *
-        onPassClose: (GameState -> Result<GameState, DuelError>)
+        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
 
 and [<Sealed; NoEquality; NoComparison>] Chain private (links: (CardId * (Board.BoardState -> Events)) list) =
     member _.IsEmpty = List.isEmpty links

@@ -121,15 +121,22 @@ and [<NoEquality; NoComparison>] PendingResolution =
     /// <summary>
     /// Fast-effect response window: legal <see cref="M:YugiohBot.Duel.Action.Activate"/> choices for
     /// the answering player plus <see cref="F:YugiohBot.Duel.Action.Pass"/>.
-    /// One Pass yields priority (<see cref="F:YugiohBot.Duel.WindowKind.TurnPlayerFast"/> →
-    /// <see cref="F:YugiohBot.Duel.WindowKind.OpponentFast"/> → <paramref name="onPassClose"/>).
     /// Empty windows (no Activates) are auto-skipped. After a chain fully resolves, <paramref name="afterChain"/> runs.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="continueWith"/> resolves the chosen <paramref name="choices"/> entry against the
+    /// state the caller supplies, the same way as the <c>CardInput</c> continuation. Pass yields priority
+    /// (<see cref="F:YugiohBot.Duel.WindowKind.TurnPlayerFast"/> →
+    /// <see cref="F:YugiohBot.Duel.WindowKind.OpponentFast"/> → the next step of the timing window);
+    /// Activate adds a chain link. <paramref name="afterChain"/> stays a separate field because the
+    /// activation reads it from the still-pending window when the new link is declared, including when
+    /// a trigger declares the link while the activation's events are folded.
+    /// </remarks>
     | FastActionWindow of
         kind: WindowKind *
         choices: Action list *
         afterChain: (GameState -> Result<GameState, DuelError>) *
-        onPassClose: (GameState -> Result<GameState, DuelError>)
+        continueWith: (GameState -> Action -> Result<GameState, DuelError>)
 
 /// <summary>
 /// Opaque stack of unresolved activations. Resolve bodies stay private to the duel engine;

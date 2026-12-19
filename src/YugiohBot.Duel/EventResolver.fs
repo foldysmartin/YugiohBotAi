@@ -4,7 +4,9 @@ open YugiohBot.Board
 
 /// <summary>
 /// Trigger, continuous, and event-fold resolution. Depends on apply hooks from
-/// <c>Game</c> to avoid a circular module dependency.
+/// <c>Game</c> to avoid a circular module dependency, and ties the knot between the event fold and
+/// card activation: fast windows opened here run <c>CardActivation.activate</c>, which folds events
+/// through this resolver.
 /// </summary>
 module internal EventResolver =
 
@@ -163,7 +165,7 @@ module internal EventResolver =
                                         let registered =
                                             ChainController.registerActivation cleared sourceCardId resolve
 
-                                        ChainController.afterChainLinkDeclared foldChainEvents registered
+                                        ChainController.afterChainLinkDeclared (chainHooks ()) registered
                                     else
                                         match resolve (boardOf cleared) with
                                         | [] -> Ok cleared
@@ -288,7 +290,7 @@ module internal EventResolver =
                 match state.PendingResolution with
                 | None
                 | Some (FastActionWindow _) ->
-                    ChainController.afterChainLinkDeclared foldChainEvents state
+                    ChainController.afterChainLinkDeclared (chainHooks ()) state
                 | Some (CardInput _) -> Ok state
 
         and runTriggerEffects (state: GameState) (event: Event) : TriggerPassResult =
@@ -316,13 +318,7 @@ module internal EventResolver =
                         | events -> foldResolvedEvents currentState events
                     | ActionResolution.AwaitingInput _ -> Ok currentState)) (Ok state)
 
-        let foldEvents (state: GameState) (events: Events) : Result<GameState, DuelError> =
-            events
-            |> List.fold (fun stateResult event ->
-                stateResult |> Result.bind (fun currentState -> resolveEvent currentState event)) (Ok state)
-            |> Result.bind hooks.CheckLifePointGameOver
-
-        let replayDeferredBattleFlip (state: GameState) (cardId: CardId) : Result<GameState * bool, DuelError> =
+        and replayDeferredBattleFlip (state: GameState) (cardId: CardId) : Result<GameState * bool, DuelError> =
             match BoardQueries.findFieldMonsterByCardId (DuelStateAccess.boardOfGameState state) cardId with
             | None -> Ok (state, false)
             | Some (_, _, monster) ->
@@ -336,19 +332,37 @@ module internal EventResolver =
                 | Some (TriggerComplete stateAfterEvents) -> Ok (stateAfterEvents, false)
                 | Some (TriggerError error) -> Error error
 
-        resolveEvent, foldEvents, replayDeferredBattleFlip
+        // Hooks are rebuilt per call (functions, not recursive values) so the knot needs no
+        // recursive value bindings (warning 40) and no module-level mutable.
+        and chainHooks () : ChainController.ChainHooks =
+            { FoldEvents = foldChainEvents; Activate = activate }
+
+        and activationHooks () : CardActivation.Hooks =
+            {
+                Chain = chainHooks ()
+                Battle =
+                    {
+                        FoldEvents = foldChainEvents
+                        ReplayDeferredBattleFlip = replayDeferredBattleFlip
+                        CheckLifePointGameOver = hooks.CheckLifePointGameOver
+                    }
+            }
+
+        and activate (cardId: CardId) (state: GameState) : Result<GameState, DuelError> =
+            CardActivation.activate (activationHooks ()) cardId state
+
+        resolveEvent, activationHooks ()
 
     type Resolver = {
         ResolveEvent: GameState -> Event -> Result<GameState, DuelError>
-        FoldEvents: GameState -> Events -> Result<GameState, DuelError>
-        ReplayDeferredBattleFlip: GameState -> CardId -> Result<GameState * bool, DuelError>
+        /// <summary>Event fold, window control, activation, and battle hooks bound to this resolver.</summary>
+        Activation: CardActivation.Hooks
     }
 
     let create (hooks: ApplyHooks) : Resolver =
-        let resolveEvent, foldEvents, replayDeferredBattleFlip = withResolver hooks
+        let resolveEvent, activation = withResolver hooks
 
         {
             ResolveEvent = resolveEvent
-            FoldEvents = foldEvents
-            ReplayDeferredBattleFlip = replayDeferredBattleFlip
+            Activation = activation
         }
