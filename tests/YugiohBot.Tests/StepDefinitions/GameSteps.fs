@@ -97,6 +97,8 @@ type GameSteps() =
         | Resolved id when caseName = "Resolved" -> id = cardId
         | Destroyed id when caseName = "Destroyed" -> id = cardId
         | Flipped id when caseName = "Flipped" -> id = cardId
+        | Revealed id when caseName = "Revealed" -> id = cardId
+        | Unrevealed id when caseName = "Unrevealed" -> id = cardId
         | _ -> false
 
     let historyIndicesMatching (history: Events) (predicate: Event -> bool) =
@@ -2617,6 +2619,12 @@ type GameSteps() =
         Assert.False(hasSetMonsterStarter current card.Data.id)
 
     [<Then>]
+    member _.``normal summon of "(.*)" is available`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
+        Assert.True(hasNormalSummonStarter current card.Data.id)
+
+    [<Then>]
     member _.``select zone (.*) is not available`` (zoneIndex) =
         Assert.False(hasSelectZoneChoice (requireState ()) (int zoneIndex))
 
@@ -3725,6 +3733,14 @@ type GameSteps() =
             $"Expected the event history to contain {eventName}, got: {history |> List.map eventUnionName}")
 
     [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) (\d+) times`` (eventName: string, count: int) =
+        let history = Duel.eventHistory (requireState ())
+        let actual = history |> List.filter (eventMatchesCase eventName) |> List.length
+        Assert.True(
+            (actual = count),
+            $"Expected {count} {eventName} events, got {actual}: {history |> List.map eventUnionName}")
+
+    [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``
         (laterEvent: string, earlierEvent: string) =
         let history = Duel.eventHistory (requireState ())
@@ -3746,6 +3762,13 @@ type GameSteps() =
         Assert.True(
             history |> List.exists (eventMatchesCaseForCard eventName cardName),
             $"Expected the event history to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the event history does not contain ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"`` (eventName: string, cardName: string) =
+        let history = Duel.eventHistory (requireState ())
+        Assert.False(
+            history |> List.exists (eventMatchesCaseForCard eventName cardName),
+            $"Expected the event history not to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" following ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``

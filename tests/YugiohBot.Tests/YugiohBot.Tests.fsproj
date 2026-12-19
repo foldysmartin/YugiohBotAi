@@ -51,6 +51,7 @@
     <EmbeddedResource Include="Features\DreamClown.feature" />
     <EmbeddedResource Include="Features\ManEaterBug.feature" />
     <EmbeddedResource Include="Features\ReaperOfTheCards.feature" />
+    <EmbeddedResource Include="Features\ZoneRowLookups.feature" />
     <EmbeddedResource Include="Features\Skelengel.feature" />
     <EmbeddedResource Include="Features\SelfReturner.feature" />
     <EmbeddedResource Include="Features\WickedWormBeast.feature" />
