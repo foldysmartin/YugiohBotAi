@@ -1,0 +1,15 @@
+{
+  "$schema": "https://mutato.dev/schema/v1/config.json",
+  "projects": [
+    "src/YugiohBot.Duel/YugiohBot.Duel.fsproj",
+    "src/YugiohBot.CardEffects/YugiohBot.CardEffects.fsproj",
+    "src/YugiohBot.Cards/YugiohBot.Cards.fsproj",
+    "src/YugiohBot.GameLoop/YugiohBot.GameLoop.fsproj",
+    "src/YugiohBot.RandomPlayer/YugiohBot.RandomPlayer.fsproj"
+  ],
+  "test-projects": [
+    "tests/YugiohBot.Tests/YugiohBot.Tests.fsproj"
+  ],
+  "configuration": "Release",
+  "thresholds": { "break": 65 }
+}
