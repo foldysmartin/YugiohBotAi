@@ -13,7 +13,7 @@ All behavior tests live in `tests/YugiohBot.Tests/Features/*.feature` and run th
 - Implement steps in `StepDefinitions/` that call the **public Duel API** for mutation: `createGame`, `createOnGoingGame`, `actions`, `apply`
 - Read board state via `BoardQueries` (or `DuelState.Board` fields) when asserting — queries are fine; **`Board.apply` is not**
 - Build Given-state with `StepHelpers.fs` skeletons and **`createOnGoingGame`** to rebind effects
-- Let a new step class reuse the scenario state by taking `GameSteps` in its constructor (TickSpec shares one instance per scenario) and reading or replacing `GameSteps.CurrentState`
+- When a new step class needs the duel that `GameSteps` has built (as `PlayerViewSteps` does), take `GameSteps` as a constructor parameter, which TickSpec supplies as the same instance for the whole scenario. Read the duel through `GameSteps.CurrentState` and assign to it if your step advances the duel; do not keep a second copy of the `DuelState`.
 - Assert player-visible outcomes (zones, LP, phase, turn, chain membership, listed actions)
 - Detect fast windows by **`Pass` in `Duel.actions`**, not by reading pending resolution
 - Register new feature files in `TickSpecDiscovery.fs` and `YugiohBot.Tests.fsproj`
