@@ -97,6 +97,25 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `Cards.feature` | Card pool, deck build, random deck, summon integration |
 | `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
 
+## GitHub Actions workflows
+
+Two workflows run on pull requests to `main`:
+
+- `PR` (`.github/workflows/pr.yml`, job `build-test-coverage`): Release build with warnings as errors, whole-solution tests, then `scripts/coverage.sh`. The coverage report is uploaded as the `coverage-report` artifact and the summary is added to the job summary.
+- `Mutation` (`.github/workflows/mutation.yml`, job `mutation`): mutation testing with [Mutato](https://mutato.dev), uploaded as the `mutation-report` artifact.
+
+Mutato mutates the changed F# files in the five mutable libraries (Duel, CardEffects, Cards, GameLoop, RandomPlayer), scores each changed file, and fails the PR when a score is below `thresholds.break` in `.mutato/config.json`. The job is skipped when no such file changed. Mutato's own `--since` is not used because it only detects C# changes; `scripts/mutate-changed.sh` passes the changed files with `--files` instead.
+
+Run it locally against `main`:
+
+```bash
+dotnet tool restore
+scripts/mutate-changed.sh origin/main
+scripts/check-mutation-ratchet.sh origin/main
+```
+
+Ratchet rule: `thresholds.break` may only be raised, never lowered. The `Mutation` workflow runs `scripts/check-mutation-ratchet.sh` against the PR's base branch and fails if the value dropped.
+
 ## Console duel
 
 Play a full duel against a random AI opponent (you are always Player 1):
