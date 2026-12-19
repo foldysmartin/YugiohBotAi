@@ -14,7 +14,6 @@ module Filters =
     let opponentMonster = FiltersImpl.opponentMonster
     let monster = FiltersImpl.monster
     let self = FiltersImpl.self
-    let destroyedByBattle = FiltersImpl.destroyedByBattle
 
     module Field =
         let faceUp = FiltersImpl.Field.faceUp
@@ -24,7 +23,6 @@ module Filters =
         let controlledByActivePlayer = FiltersImpl.Field.controlledByActivePlayer
         let allOf filters = FiltersImpl.Field.allOf filters
         let anyOf filters = FiltersImpl.Field.anyOf filters
-        let excluding excluded filter = FiltersImpl.Field.excluding excluded filter
 
     let hasEquip equipFilter = FiltersImpl.hasEquip equipFilter
     let hasNoEquip equipFilter = FiltersImpl.hasNoEquip equipFilter

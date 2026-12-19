@@ -43,12 +43,9 @@ module internal MonsterDefinitions =
         |> withChangeToDefense (destroyOneMatching None opponentMonster)
         |> build
 
-    /// A battle-flipped Man-Eater Bug that loses the battle cannot target itself (house rule).
-    let private selfDestroyedByBattle = Field.allOf [ self; destroyedByBattle ]
-
     let manEaterBug () =
         create "Man-Eater Bug" 2 450 600 Insect Earth
-        |> withFlip (destroyOneMatching None (monster |> Field.excluding selfDestroyedByBattle))
+        |> withFlip (destroyOneMatching None monster)
         |> build
 
     let reaperOfTheCards () =

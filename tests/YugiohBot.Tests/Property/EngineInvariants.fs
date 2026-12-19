@@ -336,3 +336,24 @@ let ``turn number is at least one and rises by exactly one per TurnEnded`` (seed
 
     Positive.value state.Board.TurnNumber >= 1
     && Positive.value state.Board.TurnNumber = 1 + turnsEnded
+
+[<Property(MaxTest = 300)>]
+let ``no listed target is a monster marked for destruction by battle`` (seed: int) =
+    let rng, start = RandomPlay.createSeededRandomDuel seed
+
+    let markedForBattleDestruction (state: DuelState) : CardId list =
+        match state.Board.Phase with
+        | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation (_, destroyed))) -> List.ofArray destroyed
+        | _ -> []
+
+    let targetsAMarkedMonster (state: DuelState) : bool =
+        let marked = markedForBattleDestruction state
+
+        Duel.actions state
+        |> List.exists (function
+            | SelectTarget (Target.Card cardId) -> List.contains cardId marked
+            | _ -> false)
+
+    RandomPlay.randomLegalWalk rng start 150
+    |> List.exists targetsAMarkedMonster
+    |> not
