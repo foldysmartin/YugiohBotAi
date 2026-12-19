@@ -9,7 +9,7 @@ participant "YugiohBot.Shuffle" as shuffle
 
 console -> duel : Create the game from the rng, first player and both decks (Duel.createGame)
 duel -> shuffle : Shuffle both decks (Shuffle.shuffle)
-duel -> board : Create the starting board at the Standby Phase, turn 1 (Positive.one), 8000 life points each (Board.create)
+duel -> board : Create the starting board at the Standby Phase, turn 1, 8000 life points each (Board.create)
 duel -> board : Fold the draw phase events: enter the Draw Phase, draw the opening hands, enter Main Phase 1 (Board.apply)
 note right of duel
   Each player gets a five-card opening hand; a smaller deck yields DeckTooSmall.

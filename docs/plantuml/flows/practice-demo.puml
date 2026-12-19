@@ -13,7 +13,7 @@ note right of main
   Chosen by a demo flag: <U+002D><U+002D>normal-spell-demo, <U+002D><U+002D>field-spell-demo, <U+002D><U+002D>equip-spell-demo,
   <U+002D><U+002D>moth-demo or <U+002D><U+002D>trap-demo. With no demo flag, Program runs the standard duel instead.
 end note
-main -> board : Create the starting board in Main Phase 1, turn 1 (Positive.one, Board.create)
+main -> board : Create the starting board in Main Phase 1, turn 1 (Board.create)
 main -> duel : Create the ongoing game and rebind the card effect hooks, with no shuffle and no draw (Duel.createOnGoingGame)
 main -> loop : Run the duel with the human as Player1 and a passive opponent as Player2 (GameLoop.runDuel)
 note right of loop
