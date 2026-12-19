@@ -34,7 +34,7 @@ BDS1 --> BDS2
 
 state BDS2 as "BDS2 — flip / trigger checkpoint" {
   BDS2 : triggerEffect → chains as needed
-  BDS2 : EnterEndOfDamageStep (marked monsters still on the field)
+  BDS2 : EnterEndOfDamageStep
   BDS2 : Destroyed… via Board.apply
 }
 
@@ -50,9 +50,9 @@ end note
 
 note right of BDS2
   The flip effect resolves before the End of
-  the Damage Step. A monster it already sent
-  away (e.g. a Man-Eater Bug that destroyed
-  itself) is not destroyed again by battle.
+  the Damage Step. A flipped monster marked
+  for battle destruction cannot target itself
+  (Man-Eater Bug), so it is not destroyed twice.
 end note
 
 CA -[hidden]-> TE

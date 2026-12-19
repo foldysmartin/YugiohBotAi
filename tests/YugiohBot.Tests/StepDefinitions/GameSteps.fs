@@ -3717,6 +3717,12 @@ type GameSteps() =
         Assert.False(Duel.actions current |> List.contains (SelectTarget (Target.Card targetCardId)))
 
     [<Then>]
+    member _.``the only available actions are select target "(.*)"`` (targetName) =
+        let current = requireState ()
+        let targetCardId = lookupCardId targetName
+        Assert.Equal<Action list>([ SelectTarget (Target.Card targetCardId) ], Duel.actions current)
+
+    [<Then>]
     member _.``select target "(.*)" is available`` (targetName) =
         let current = requireState ()
         let targetCardId = lookupCardId targetName

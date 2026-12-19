@@ -17,21 +17,6 @@ Scenario: Flip Summon destroys opponent monster
     And resolving card is none
     And the chain is empty
 
-Scenario: Flip Summon destroys self
-    Given player 1 has a deck of 10 cards
-    And player 2 has a deck of 10 cards
-    When a game is created with player 1 going first
-    And the active player ends their turn
-    And the active player ends their turn
-    And zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug"
-    When the active player flips monster in zone 0
-    Then resolving card is "Man-Eater Bug"
-    When the active player selects target "Man-Eater Bug"
-    Then zone 0 is empty
-    And player 1 graveyard top is "Man-Eater Bug"
-    And resolving card is none
-    And the chain is empty
-
 Scenario: Battle flip destroys without a chain
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
@@ -51,7 +36,23 @@ Scenario: Battle flip destroys without a chain
     And the chain is empty
     And no pending resolution is open
 
-Scenario: Battle flip that destroys itself is not destroyed again by battle
+Scenario: Flipped alone on the field it must target itself
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug"
+    When the active player flips monster in zone 0
+    Then resolving card is "Man-Eater Bug"
+    And the only available actions are select target "Man-Eater Bug"
+    When the active player selects target "Man-Eater Bug"
+    Then zone 0 is empty
+    And player 1 graveyard top is "Man-Eater Bug"
+    And resolving card is none
+    And the chain is empty
+
+Scenario: Battle flip that is destroyed by battle cannot target itself
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
@@ -61,11 +62,12 @@ Scenario: Battle flip that destroys itself is not destroyed again by battle
     And opponent zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug" with 450 atk and 600 def
     When player 1 attacks with "Scout" targeting opponent "Man-Eater Bug"
     Then resolving card is "Man-Eater Bug"
-    And every available action succeeds when applied
-    When the active player selects target "Man-Eater Bug"
-    Then player 2 zone 0 is empty
+    And the only available actions are select target "Scout"
+    When the active player selects target "Scout"
+    Then player 1 zone 0 is empty
+    And player 1 graveyard top is "Scout"
+    And player 2 zone 0 is empty
     And player 2 graveyard top is "Man-Eater Bug"
-    And zone 0 has a face-up attack monster "Scout"
     And the chain is empty
     And no pending resolution is open
 

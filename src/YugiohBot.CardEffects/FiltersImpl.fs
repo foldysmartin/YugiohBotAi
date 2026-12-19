@@ -105,6 +105,13 @@ module internal FiltersImpl =
 
             if onField then [ source ] else []
 
+    let destroyedByBattle : FieldTargetFilter =
+        fun state _source ->
+            match state.Phase with
+            | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation (_, destroyed))) ->
+                List.ofArray destroyed
+            | _ -> []
+
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
         |> PlayerPair.toList
@@ -197,6 +204,11 @@ module internal FiltersImpl =
             |> List.collect (fun filter -> filter state source)
             |> List.distinct
 
+    let private fieldExcluding (excluded: FieldTargetFilter) (filter: FieldTargetFilter) : FieldTargetFilter =
+        fun state source ->
+            let excludedIds = Set.ofList (excluded state source)
+            filter state source |> List.filter (fun cardId -> not (Set.contains cardId excludedIds))
+
     module Field =
         let faceUp = fieldFaceUp
         let faceDown = fieldFaceDown
@@ -205,6 +217,7 @@ module internal FiltersImpl =
         let controlledByActivePlayer = fieldControlledByActivePlayer
         let allOf = fieldAllOf
         let anyOf = fieldAnyOf
+        let excluding = fieldExcluding
 
     let allOf (filters: Filter list) : Filter =
         fun state ->
