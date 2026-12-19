@@ -97,7 +97,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `Cards.feature` | Card pool, deck build, random deck, summon integration |
 | `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
 
-## Continuous integration
+## GitHub Actions workflows
 
 Two workflows run on pull requests to `main`:
 
@@ -114,7 +114,7 @@ scripts/mutate-changed.sh origin/main
 scripts/check-mutation-ratchet.sh origin/main
 ```
 
-Ratchet rule: `thresholds.break` may only be raised, never lowered. CI runs `scripts/check-mutation-ratchet.sh` against the PR's base branch and fails if the value dropped.
+Ratchet rule: `thresholds.break` may only be raised, never lowered. The `Mutation` workflow runs `scripts/check-mutation-ratchet.sh` against the PR's base branch and fails if the value dropped.
 
 ## Console duel
 
