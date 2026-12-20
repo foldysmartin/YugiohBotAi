@@ -1965,3 +1965,14 @@ let buildGameOverState (winner: PlayerId) : DuelState =
 
     let initial = DuelStateAccess.createInitial board Map.empty loser []
     rebindFixtureState initial zones
+
+let private positiveCount (count: int) : Positive<int> =
+    match Positive.tryCreate count with
+    | Ok positive -> positive
+    | Error error -> failwith $"Search budget must be positive: {error}"
+
+/// A search budget small enough to keep a whole match fast in tests.
+let searchConfig (iterations: int) (worlds: int) (seed: int) : YugiohBot.MctsPlayer.SimulationConfig =
+    { IterationsPerDecision = positiveCount iterations
+      WorldsPerDecision = positiveCount worlds
+      Seed = seed }

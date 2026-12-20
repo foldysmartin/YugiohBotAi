@@ -66,3 +66,62 @@ let ``a life point lead scores strictly higher than the same board without it`` 
         let ahead = { level with LifePoints = PlayerPair.update viewer ((+) 100) level.LifePoints }
 
         Reward.value (MctsPlayer.evaluate viewer ahead) > Reward.value (MctsPlayer.evaluate viewer level))
+
+/// Matches between a searching agent and a random agent on seeded random decks.
+module private SearchMatch =
+    /// Short decks end a match by deck-out within a few turns, which keeps searched matches fast.
+    let private deckSize = 12
+
+    let private randomAgent (seed: int) : Agent =
+        let rng = System.Random seed
+        fun _ observation legal -> YugiohBot.RandomPlayer.RandomPlayer.create rng observation legal
+
+    /// Builds the decks once (card ids are fresh on every build) and returns a function that plays
+    /// the match with new agents each time. The searcher takes the seat the seed picks.
+    let prepare (iterations: int) (worlds: int) (seed: int) : unit -> MatchResult =
+        let rng, deck1, deck2 = StepHelpers.buildSeededRandomDecks (abs seed)
+        let firstPlayer = StepHelpers.randomFirstPlayer rng
+        let searcher = StepHelpers.randomFirstPlayer rng
+
+        let seat (player: PlayerId) (deck: Card list) : Seat =
+            { Deck = List.truncate deckSize deck
+              Agent =
+                if player = searcher then
+                    MctsPlayer.createAgent (StepHelpers.searchConfig iterations worlds seed)
+                else
+                    randomAgent seed }
+
+        fun () ->
+            let setup =
+                { Seed = seed
+                  FirstPlayer = firstPlayer
+                  Seats = { Player1 = seat Player1 deck1; Player2 = seat Player2 deck2 } }
+
+            match MctsPlayer.runMatch setup with
+            | Ok result -> result
+            | Error error -> failwith $"Match setup failed: {error}"
+
+    let play (iterations: int) (worlds: int) (seed: int) : MatchResult = prepare iterations worlds seed ()
+
+    /// Plays the same match twice and compares winners and full event histories.
+    let replaysIdentically (iterations: int) (worlds: int) (seed: int) : bool =
+        let playMatch = prepare iterations worlds seed
+        let first = playMatch ()
+        let second = playMatch ()
+
+        first.Winner = second.Winner
+        && Duel.eventHistory first.FinalState = Duel.eventHistory second.FinalState
+
+[<Property(MaxTest = 5)>]
+let ``a searching agent only ever returns legal actions`` (seed: int) =
+    // runMatch raises InvalidOperationException on an illegal action, which fails the property.
+    let result = SearchMatch.play 10 2 seed
+    result.FinalState.Board.GameOver = Some(result.Winner, result.Reason)
+
+[<Property(MaxTest = 3)>]
+let ``a single-world search picks the same legal actions when replayed`` (seed: int) =
+    SearchMatch.replaysIdentically 10 1 seed
+
+[<Property(MaxTest = 3)>]
+let ``a search over parallel worlds picks the same legal actions when replayed`` (seed: int) =
+    SearchMatch.replaysIdentically 8 3 seed
