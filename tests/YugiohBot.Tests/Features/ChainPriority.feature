@@ -54,3 +54,31 @@ Scenario: Pass when no window is not available
     When a game is created with player 1 going first
     When the active player attempts to pass
     Then the action fails with ActionNotAvailable Pass
+
+Scenario: The opponent of the activating player answers first even when both players can respond
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zone 0 has face-down trap "Own Desserts" set on turn 0
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    And the active player has spell "BlueMedicine" in hand
+    When the active player activates "BlueMedicine" from hand allowing for fastActions
+    Then a fast-action window is open
+    And the active player is player 2
+    And available actions include Activate for "Just Desserts"
+    And Activate is not available for "Own Desserts"
+
+Scenario: After the opponent chains, the player who started the chain answers next
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zone 0 has face-down trap "Own Desserts" set on turn 0
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    And player 2 spell trap zone 1 has face-down trap "Second Desserts" set on turn 0
+    And the active player has spell "BlueMedicine" in hand
+    When the active player activates "BlueMedicine" from hand allowing for fastActions
+    And the active player activates "Just Desserts" from set zone allowing for fastActions
+    Then a fast-action window is open
+    And the active player is player 1
+    And available actions include Activate for "Own Desserts"
+    And Activate is not available for "Second Desserts"

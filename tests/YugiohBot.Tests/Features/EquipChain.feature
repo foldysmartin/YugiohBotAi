@@ -25,6 +25,7 @@ Scenario: Just Desserts as CL2 resolves before Equip and SS1 cannot chain
     When the active player activates "Sword of Dark Destruction" from hand
     And the active player equips to "Skull Servant" allowing for fastActions
     Then a fast-action window is open
+    And the chain is not empty
     And the active player is player 2
     And available actions include Activate for "Just Desserts"
     And Activate is not available for "BlueMedicine"

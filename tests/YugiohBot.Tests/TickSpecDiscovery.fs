@@ -207,3 +207,7 @@ let ``Mid-chain Game Over`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.MidChainCardInput.feature")>]
 let ``Mid-chain Card Input`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ContinuousEffects.feature")>]
+let ``Continuous Effects`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

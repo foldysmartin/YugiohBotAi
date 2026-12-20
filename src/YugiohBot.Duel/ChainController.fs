@@ -69,6 +69,7 @@ module internal ChainController =
 
     /// <summary>
     /// Fast-window activates only. Spells/equips activate from main-phase aggregation; traps only here.
+    /// The field zone holds only field spells, so it never offers a trap.
     /// </summary>
     let private activateActionsFor (state: GameState) (player: PlayerId) : Action list =
         let zones = (PlayerPair.get player state.Zones)
@@ -85,21 +86,12 @@ module internal ChainController =
                 else
                     None)
 
-        let fromField =
-            match zones.FieldZone with
-            | Some fieldSpell when fieldSpell.Position = FaceDown ->
-                tryTrapActivate state fieldSpell.Card |> Option.toList
-            | _ -> []
-
-        fromHand @ fromSpellTrap @ fromField
+        fromHand @ fromSpellTrap
 
     let private answeringForKind (state: GameState) (kind: WindowKind) : PlayerId =
         match kind with
         | TurnPlayerFast -> state.PlayerTurn
         | OpponentFast -> opponentOf state.PlayerTurn
-
-    let private windowChoices (state: GameState) (answering: PlayerId) : Action list =
-        Pass :: activateActionsFor state answering
 
     let private kindForPlayer (state: GameState) (player: PlayerId) : WindowKind =
         if player = state.PlayerTurn then
@@ -114,8 +106,8 @@ module internal ChainController =
     let rec private openWindow
         (state: GameState)
         (kind: WindowKind)
-        (afterChain: GameState -> Result<GameState, DuelError>)
-        (onPassClose: GameState -> Result<GameState, DuelError>)
+        (afterChain: Resume)
+        (onPassClose: Resume)
         : Result<GameState, DuelError> =
         let answering = answeringForKind state kind
         let activates = activateActionsFor state answering
@@ -123,22 +115,15 @@ module internal ChainController =
         if List.isEmpty activates then
             onPassClose (idle state)
         else
-            let stateForChoices =
-                { state with
-                    AnsweringPlayer = answering
-                    PendingResolution = Some (FastActionWindow (kind, [], afterChain, onPassClose)) }
-
-            let choices = windowChoices stateForChoices answering
-
             Ok
                 { state with
                     AnsweringPlayer = answering
-                    PendingResolution = Some (FastActionWindow (kind, choices, afterChain, onPassClose)) }
+                    PendingResolution = Some (FastActionWindow (kind, Pass :: activates, afterChain, onPassClose)) }
 
     /// <summary>Resolve chain links last-in-first-out. Aborts remaining links when GameOver is set.</summary>
     let resolveLIFO
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (afterChain: GameState -> Result<GameState, DuelError>)
+        (afterChain: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         let rec loop (current: GameState) : Result<GameState, DuelError> =
@@ -189,7 +174,7 @@ module internal ChainController =
     /// </summary>
     let afterChainLinkDeclaredWith
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (afterChain: GameState -> Result<GameState, DuelError>)
+        (afterChain: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         match List.tryLast state.Chain.Links with
@@ -214,8 +199,8 @@ module internal ChainController =
     /// </summary>
     let openOpportunityWindow
         (state: GameState)
-        (afterChain: GameState -> Result<GameState, DuelError>)
-        (onPassClose: GameState -> Result<GameState, DuelError>)
+        (afterChain: Resume)
+        (onPassClose: Resume)
         : Result<GameState, DuelError> =
         let openOpponentWindow (s: GameState) =
             openWindow s OpponentFast afterChain onPassClose
@@ -249,7 +234,7 @@ module internal ChainController =
     /// </summary>
     let rec enterEp1
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (onEpComplete: GameState -> Result<GameState, DuelError>)
+        (onEpComplete: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then
@@ -269,7 +254,7 @@ module internal ChainController =
     /// </summary>
     let rec enterD1
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (onDComplete: GameState -> Result<GameState, DuelError>)
+        (onDComplete: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then
@@ -289,7 +274,7 @@ module internal ChainController =
     /// </summary>
     let rec enterBs1
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (onBsComplete: GameState -> Result<GameState, DuelError>)
+        (onBsComplete: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then
@@ -309,7 +294,7 @@ module internal ChainController =
     /// </summary>
     let rec enterBb2
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (onBbComplete: GameState -> Result<GameState, DuelError>)
+        (onBbComplete: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then
@@ -329,7 +314,7 @@ module internal ChainController =
     /// </summary>
     let rec enterBes1
         (foldEvents: GameState -> Events -> Result<GameState, DuelError>)
-        (onBesComplete: GameState -> Result<GameState, DuelError>)
+        (onBesComplete: Resume)
         (state: GameState)
         : Result<GameState, DuelError> =
         if state.GameOver.IsSome then

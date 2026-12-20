@@ -13,7 +13,7 @@ Those concerns change at different rates and for different reasons. Mixing them 
 The codebase already splits this:
 
 - `YugiohBot.Board` owns `BoardState` and mutates it only through `Board.apply` with `Event` lists.
-- `YugiohBot.Duel` owns `DuelState` (`Board` + `EventHistory` + orchestration fields) and the player-facing loop `createGame` / `actions` / `apply`.
+- `YugiohBot.Duel` owns `DuelState` (`Board` + `RecentEvents`, read oldest first through `Duel.eventHistory`, + orchestration fields) and the player-facing loop `createGame` / `actions` / `apply`.
 - Timing flows are documented in `docs/duel/*.puml` (e.g. Main Phase 1 treats `Board.apply` as a mechanical black box).
 
 ## Decision

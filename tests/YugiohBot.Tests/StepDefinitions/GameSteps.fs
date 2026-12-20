@@ -3720,21 +3720,21 @@ type GameSteps() =
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*)`` (eventName: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         Assert.True(
             history |> List.exists (eventMatchesCase eventName),
-            $"Expected EventHistory to contain {eventName}, got: {history |> List.map eventUnionName}")
+            $"Expected the event history to contain {eventName}, got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``
         (laterEvent: string, earlierEvent: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         let earlierIndices = historyIndicesMatching history (eventMatchesCase earlierEvent)
         let laterIndices = historyIndicesMatching history (eventMatchesCase laterEvent)
 
         match earlierIndices, laterIndices with
-        | [], _ -> failwith $"Expected EventHistory to contain {earlierEvent}, got: {history |> List.map eventUnionName}"
-        | _, [] -> failwith $"Expected EventHistory to contain {laterEvent}, got: {history |> List.map eventUnionName}"
+        | [], _ -> failwith $"Expected the event history to contain {earlierEvent}, got: {history |> List.map eventUnionName}"
+        | _, [] -> failwith $"Expected the event history to contain {laterEvent}, got: {history |> List.map eventUnionName}"
         | earlier, later ->
             let earliestEarlier = List.min earlier
             Assert.True(
@@ -3743,25 +3743,98 @@ type GameSteps() =
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"`` (eventName: string, cardName: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         Assert.True(
             history |> List.exists (eventMatchesCaseForCard eventName cardName),
-            $"Expected EventHistory to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
+            $"Expected the event history to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
 
     [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" following ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
         (laterEvent: string, laterCard: string, earlierEvent: string, earlierCard: string) =
-        let history = (requireState ()).EventHistory
+        let history = Duel.eventHistory (requireState ())
         let earlierIndices = historyIndicesMatching history (eventMatchesCaseForCard earlierEvent earlierCard)
         let laterIndices = historyIndicesMatching history (eventMatchesCaseForCard laterEvent laterCard)
 
         match earlierIndices, laterIndices with
         | [], _ ->
-            failwith $"Expected EventHistory to contain {earlierEvent} for \"{earlierCard}\", got: {history |> List.map eventUnionName}"
+            failwith $"Expected the event history to contain {earlierEvent} for \"{earlierCard}\", got: {history |> List.map eventUnionName}"
         | _, [] ->
-            failwith $"Expected EventHistory to contain {laterEvent} for \"{laterCard}\", got: {history |> List.map eventUnionName}"
+            failwith $"Expected the event history to contain {laterEvent} for \"{laterCard}\", got: {history |> List.map eventUnionName}"
         | earlier, later ->
             let earliestEarlier = List.min earlier
             Assert.True(
                 later |> List.exists (fun index -> index > earliestEarlier),
                 $"Expected {laterEvent} for \"{laterCard}\" after {earlierEvent} for \"{earlierCard}\" in {history |> List.map eventUnionName}")
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when another card is flipped`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnAnyFlipMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when the Battle Phase starts`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnBattlePhaseStartMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that flips "(.*)" face-up at turn end``
+        (playerName, zoneIndex, name, targetMonsterName)
+        =
+        let current = requireState ()
+        let card = testFlipsMonsterAtTurnEndMonster name targetMonsterName
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack card)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnContinuousEffectMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense monster "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense (testSelfDestructsOnContinuousEffectMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-down trap "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let setOnTurn = current.Board.TurnNumber - 1
+        state <- Some (placeFaceDownCardInSpellTrapZone current (parsePlayer playerName) (int zoneIndex) setOnTurn (testSelfDestructsOnContinuousEffectTrap name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-down field spell "(.*)" that destroys itself when its continuous effect is applied`` (playerName, name) =
+        let current = requireState ()
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testSelfDestructsOnContinuousEffectFieldSpell name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-down field spell "(.*)" that can never be activated`` (playerName, name) =
+        let current = requireState ()
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testNeverActivatableFieldSpell name))
+
+    [<When>]
+    member _.``the active player attempts to activate "(.*)" from player (.*)'s hand`` (name, playerName) =
+        let current = requireState ()
+        let card = findHandCardByName current (parsePlayer playerName) name
+        applyActionExpectError (Activate card.Data.id)
+
+    [<Then>]
+    member _.``the action fails with CardNotOnField`` () =
+        match applyError with
+        | Some (CardNotOnField _) -> ()
+        | _ -> failwith $"Expected CardNotOnField, got {applyError}"
+
+    [<Then>]
+    member _.``card "(.*)" is face-up in player (.*) field zone`` (name, playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match fieldZoneAt current player with
+        | Some { Position = FaceUp; Card = card } when card.id = lookupCardId name -> ()
+        | other -> failwith $"Expected {name} face-up in player {player} field zone, got {other}"

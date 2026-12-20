@@ -70,3 +70,11 @@ Scenario: Same-turn set and activate succeeds
     When the active player activates "BlueMedicine" from set zone
     Then player 1 has 8400 life points
     And player 1 graveyard top is "BlueMedicine"
+
+Scenario: A spell in the opponent's hand cannot be activated
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 2 has spell "BlueMedicine" in hand
+    When the active player attempts to activate "BlueMedicine" from player 2's hand
+    Then the action fails with CardNotOnField

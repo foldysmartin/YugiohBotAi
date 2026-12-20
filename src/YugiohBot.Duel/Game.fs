@@ -75,15 +75,16 @@ module internal Game =
         | EnterEndOfDamageStep _ -> true
         | _ -> false
 
-    // Call-scoped accumulator for board-changing events. Public history lives only on DuelState.
-    // AsyncLocal keeps concurrent property / TickSpec runs from sharing one list.
-    let private historySession = System.Threading.AsyncLocal<ResizeArray<Event>>()
+    // Call-scoped accumulator for board-changing events, newest first. Public history lives only
+    // on DuelState. AsyncLocal keeps concurrent property / TickSpec runs from sharing one list;
+    // prepending to the ref keeps recording O(new events) with no copy on sync.
+    let private historySession = System.Threading.AsyncLocal<Events ref>()
 
     let private recordBoardChangingEvent (event: Event) =
         let acc = historySession.Value
 
         if not (isNull (box acc)) then
-            acc.Add event
+            acc.Value <- event :: acc.Value
 
     let private syncEventHistory (state: DuelState) : DuelState =
         let acc = historySession.Value
@@ -91,10 +92,10 @@ module internal Game =
         if isNull (box acc) then
             state
         else
-            { state with EventHistory = List.ofSeq (acc.ToArray()) }
+            { state with RecentEvents = acc.Value }
 
     let private withHistorySession (seed: Events) (body: unit -> Result<DuelState, DuelError>) : Result<DuelState, DuelError> =
-        let acc = ResizeArray<Event>(seed)
+        let acc = ref seed
         let previous = historySession.Value
         historySession.Value <- acc
 
@@ -242,6 +243,9 @@ module internal Game =
 
                     Ok (destroyEvents @ [ Activated (card.Data.id, FieldSpellZone, player) ])
             | FieldZone.MonsterZone _ -> Error (CardNotOnField card.Data.id)
+
+    let private tryFindHandCard (zones: PlayerZones) (cardId: CardId) : CardData option =
+        zones.Hand |> List.tryFind (fun card -> card.id = cardId)
 
     let private tryEffects (state: DuelState) (data: CardData) : CardEffects option =
         Map.tryFind data.id (DuelStateAccess.effects state)
@@ -399,7 +403,7 @@ module internal Game =
                 ChainController.enterEp1 (foldGsFor duelState) onEpComplete afterEndPhase)
 
     /// <summary>
-    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so EventHistory records emitted events.
+    /// createGame / turn-1 draw path on <see cref="T:YugiohBot.Duel.DuelState"/> so RecentEvents records emitted events.
     /// </summary>
     let private advanceThroughDrawPhase (state: DuelState) : Result<DuelState, DuelError> =
         if (DuelStateAccess.gameOver state).IsSome then
@@ -426,15 +430,7 @@ module internal Game =
                                 |> Result.map idleAfterPhase
 
                             ChainController.enterD1 (foldGsFor afterDrawn) onDComplete (DuelStateAccess.toGameState afterDrawn)
-                            |> Result.map (fun gs -> fromGameState afterDrawn gs)
-                            |> Result.bind (fun afterWindows ->
-                                match DuelStateAccess.pendingResolution afterWindows with
-                                | Some (FastActionWindow _)
-                                | Some (CardInput _) -> Ok afterWindows
-                                | None when DuelStateAccess.phase afterWindows = MainPhase1 ->
-                                    // EnterMainPhase1 already applied (and recorded) via ResolveEvent.
-                                    Ok afterWindows
-                                | None -> foldEvents afterWindows [ EnterMainPhase1 ])))
+                            |> Result.map (fun gs -> fromGameState afterDrawn gs)))
 
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : Result<GameState, DuelError> =
         ChainController.enterM2 (foldGsFor duelState) gs
@@ -470,11 +466,11 @@ module internal Game =
                                     CardInput (
                                         sourceCardId,
                                         choices,
-                                        fun supplied action ->
+                                        fun action supplied ->
                                             continueWith action
                                             |> Result.bind (fun resolution ->
-                                                // Recurse on the caller's state so a determinized
-                                                // world sampled during the pause survives.
+                                                // Recurse on the supplied state, not the one
+                                                // captured when the effect paused.
                                                 handleCardApplyResult
                                                     sourceCardId
                                                     (DuelStateAccess.withGameState state (fun _ -> supplied))
@@ -616,7 +612,7 @@ module internal Game =
             DuelStateAccess.additionalVisibility state
             |> List.map (fun visibility -> visibility.card.id)
 
-        fromZones @ fromVisibility |> List.distinct
+        fromZones @ fromVisibility
 
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<DuelState, SetupError> =
         let validateDeck playerId deck =
@@ -747,7 +743,7 @@ module internal Game =
         | Some (BoardQueries.InHand player) when player = DuelStateAccess.playerTurn state ->
             let zones = PlayerPair.get player zonesMap
 
-            match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
+            match tryFindHandCard zones cardId with
             | None -> Error (CardNotInHand cardId)
             | Some handCardData ->
                 let handCard = DuelStateAccess.requireCard state handCardData
@@ -781,18 +777,18 @@ module internal Game =
         | _ -> Error (CardNotOnField cardId)
 
     let apply (state: DuelState) (action: Action) : Result<DuelState, DuelError> =
-        withHistorySession state.EventHistory (fun () ->
+        withHistorySession state.RecentEvents (fun () ->
         if (DuelStateAccess.gameOver state).IsSome then
             Error GameIsOver
         else
             match DuelStateAccess.pendingResolution state with
-            | Some (CardInput (_sourceCardId, choices, continueWith)) ->
+            | Some (CardInput (_sourceCardId, choices, onChoice)) ->
                 if not (List.contains action choices) then
                     match action with
                     | SelectTarget target -> Error (InvalidSelectTarget target)
                     | _ -> Error (ActionNotAvailable action)
                 else
-                    continueWith (DuelStateAccess.toGameState state) action
+                    onChoice action (DuelStateAccess.toGameState state)
                     |> Result.bind (fun stateAfterInputGs ->
                         let stateAfterInput =
                             DuelStateAccess.withGameState state (fun _ -> stateAfterInputGs)
@@ -843,7 +839,7 @@ module internal Game =
                     else
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
@@ -859,7 +855,7 @@ module internal Game =
                         let player = DuelStateAccess.playerTurn state
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
@@ -1007,7 +1003,7 @@ module internal Game =
                     else
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
@@ -1022,6 +1018,3 @@ module internal Game =
                 | Pass ->
                     Error (ActionNotAvailable Pass)
         )
-
-    let applyEvents (state: DuelState) (events: Events) : Result<DuelState, DuelError> =
-        withHistorySession state.EventHistory (fun () -> foldEvents state events)

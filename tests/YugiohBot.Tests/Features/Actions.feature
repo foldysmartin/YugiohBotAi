@@ -104,3 +104,17 @@ Scenario: PlaceDeckCard unavailable outside pending resolution
     And the active player has monster "DeckCard" in hand
     And the active player attempts to place deck card "DeckCard"
     Then the action fails with ActionNotAvailable PlaceDeckCard
+
+Scenario: A face-up spell on the field is not offered for activation
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zone 0 has face-up spell "BlueMedicine"
+    Then Activate is not available for "BlueMedicine"
+
+Scenario: A set field spell whose activation condition is unmet is not offered for activation
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 field zone has face-down field spell "Unactivatable Field" that can never be activated
+    Then Activate is not available for "Unactivatable Field"

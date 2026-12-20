@@ -39,7 +39,7 @@ Ownership the diagrams double as a map of:
 |---|---|
 | `YugiohBot.Board` | `BoardState` and the `Event` fold (`Board.apply`, `BoardQueries`) |
 | `YugiohBot.Shuffle` | Fisher–Yates deck order |
-| `YugiohBot.Duel` | `DuelState` (`Board`, `EventHistory`, `PendingResolution`, `Chain`, `Effects`) |
+| `YugiohBot.Duel` | `DuelState` (`Board`, `RecentEvents` read oldest first via `Duel.eventHistory`, `PendingResolution` and its `Resume` continuations, `Chain`, `Effects`) |
 | `YugiohBot.CardEffects` | card behaviour hooks (`canActivate`, `triggerEffect`, `continuousEffect`, …) |
 | `YugiohBot.Cards` | card catalog and deck build |
 | `YugiohBot.GameLoop` | the `Player` type and the turn loop (`runDuel`) |
