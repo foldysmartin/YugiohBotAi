@@ -88,3 +88,19 @@ Scenario: Flip Summon allowing for fastActions opens a response window
     And the active player is player 2
     And available actions include Activate for "Just Desserts"
     And available actions include Pass
+
+Scenario: A trap that flips Man-Eater Bug face-up outside battle runs its flip effect
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug"
+    And opponent zone 1 already has a face-up attack monster "Target" with 1800 atk and 1500 def
+    And player 1 spell trap zone 0 has face-down test trap "Test Reveal" for monster "Man-Eater Bug" set on turn 0
+    When the active player activates "Test Reveal" from set zone allowing for fastActions
+    Then zone 0 has a face-up defense monster "Man-Eater Bug"
+    And resolving card is "Man-Eater Bug"
+    When the active player selects target "Target"
+    Then opponent zone 1 is empty
+    And player 2 graveyard top is "Target"

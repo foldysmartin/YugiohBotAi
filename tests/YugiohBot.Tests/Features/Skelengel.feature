@@ -36,6 +36,7 @@ Scenario: Battle flip draws one card without a chain
     And player 2 has 3 cards in deck
     And the chain is empty
     And no pending resolution is open
+    And the phase is Battle Phase Battle
 
 Scenario: Flip Summon allowing for fastActions opens a response window
     Given player 1 has a deck of 10 cards

@@ -652,6 +652,78 @@ let testRevealTrapCard (name: string) (targetMonsterName: string) : Card =
     rememberCard card
     card
 
+let private registerTestCard (name: string) (card: Card) : Card =
+    registerCard name card.Data.id
+    rememberCard card
+    card
+
+let private withTestEffects (name: string) (withEffects: CardId -> CardEffects -> CardEffects) (baseCard: Card) : Card =
+    registerTestCard name { baseCard with Effects = withEffects baseCard.Data.id baseCard.Effects }
+
+let private destroySelfWhen (reactsTo: CardId -> Event -> bool) (cardId: CardId) (effects: CardEffects) : CardEffects =
+    { effects with
+        triggerEffect =
+            fun _state event ->
+                if reactsTo cardId event then
+                    ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ])
+                else
+                    ActionResolution.Resolvable (fun _ -> []) }
+
+let private destroySelfFromContinuousEffect (cardId: CardId) (effects: CardEffects) : CardEffects =
+    { effects with continuousEffect = fun _state -> ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ]) }
+
+/// <summary>Test-only monster that destroys itself when another card is flipped face-up (Flipped or FlipSummoned).</summary>
+let testFlipWatcherMonster (name: string) : Card =
+    let isAnotherCardFlipped (selfId: CardId) (event: Event) =
+        match event with
+        | Flipped flippedId
+        | FlipSummoned flippedId -> flippedId <> selfId
+        | _ -> false
+
+    create name 1 100 100 Warrior Earth
+    |> build
+    |> withTestEffects name (destroySelfWhen isAnotherCardFlipped)
+
+/// <summary>Test-only monster that destroys itself if a trigger ever sees <c>EnterBattlePhaseStart</c>.</summary>
+let testBattlePhaseWatcherMonster (name: string) : Card =
+    let isBattlePhaseStart (_selfId: CardId) (event: Event) = event = EnterBattlePhaseStart
+
+    create name 1 100 100 Warrior Earth
+    |> build
+    |> withTestEffects name (destroySelfWhen isBattlePhaseStart)
+
+/// <summary>Test-only monster whose <c>TurnEnded</c> trigger flips the named monster face-up.</summary>
+let testTurnEndedFlipperMonster (name: string) (targetMonsterName: string) : Card =
+    create name 2 500 500 Warrior Earth
+    |> withTrigger TurnEnd (fun _cardId _state ->
+        Ok (ActionResolution.Resolvable (fun _ -> [ Flipped (lookupCardId targetMonsterName) ])))
+    |> build
+    |> registerTestCard name
+
+/// <summary>Test-only monster whose continuous effect destroys itself whenever it is applied.</summary>
+let testAuraMonster (name: string) : Card =
+    create name 1 100 100 Warrior Earth
+    |> build
+    |> withTestEffects name destroySelfFromContinuousEffect
+
+/// <summary>Test-only Normal Trap whose continuous effect destroys itself whenever it is applied.</summary>
+let testAuraTrap (name: string) : Card =
+    Trap.Normal.create name
+    |> Trap.Normal.build
+    |> withTestEffects name destroySelfFromContinuousEffect
+
+/// <summary>Test-only Field Spell whose continuous effect destroys itself whenever it is applied.</summary>
+let testAuraFieldSpell (name: string) : Card =
+    Spell.Field.create name
+    |> Spell.Field.build
+    |> withTestEffects name destroySelfFromContinuousEffect
+
+/// <summary>Test-only Field Spell whose activation condition is never met.</summary>
+let testDormantFieldSpell (name: string) : Card =
+    Spell.Field.create name
+    |> Spell.Field.build
+    |> withTestEffects name (fun _ effects -> { effects with canActivate = fun _ -> false })
+
 let private findSpellCatalogKey (name: string) : string option =
     Cards.all
     |> List.tryPick (function
@@ -1220,20 +1292,13 @@ let placeFaceUpTrapInZone
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
-let placeFaceDownTestTrapInZone
+let placeFaceDownCardInSpellTrapZone
     (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
-    (trapName: string)
-    (targetMonsterName: string)
     (setOnTurn: int)
+    (card: Card)
     : DuelState =
-    let card =
-        match trapName with
-        | "Test Destroy" -> testDestroyTrapCard trapName targetMonsterName
-        | "Test Reveal" -> testRevealTrapCard trapName targetMonsterName
-        | _ -> failwith $"Unknown test trap: {trapName}"
-
     let fieldSpellTrap: FieldSpellTrap = {
         Card = card.Data
         Position = FaceDown
@@ -1250,14 +1315,28 @@ let placeFaceDownTestTrapInZone
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
-let placeFieldSpell
+let placeFaceDownTestTrapInZone
     (state: DuelState)
     (player: PlayerId)
-    (name: string)
-    (position: SpellTrapPosition)
+    (zoneIndex: int)
+    (trapName: string)
+    (targetMonsterName: string)
+    (setOnTurn: int)
     : DuelState =
-    let card = fieldSpellCard name
+    let card =
+        match trapName with
+        | "Test Destroy" -> testDestroyTrapCard trapName targetMonsterName
+        | "Test Reveal" -> testRevealTrapCard trapName targetMonsterName
+        | _ -> failwith $"Unknown test trap: {trapName}"
 
+    placeFaceDownCardInSpellTrapZone state player zoneIndex setOnTurn card
+
+let placeCardInFieldZone
+    (state: DuelState)
+    (player: PlayerId)
+    (position: SpellTrapPosition)
+    (card: Card)
+    : DuelState =
     let fieldSpellTrap: FieldSpellTrap = {
         Card = card.Data
         Position = position
@@ -1269,6 +1348,14 @@ let placeFieldSpell
     let zones = (playerZones state player)
 
     withUpdatedZones state { zones with FieldZone = Some fieldSpellTrap } player
+
+let placeFieldSpell
+    (state: DuelState)
+    (player: PlayerId)
+    (name: string)
+    (position: SpellTrapPosition)
+    : DuelState =
+    placeCardInFieldZone state player position (fieldSpellCard name)
 
 let occupySpellTrapZones (state: DuelState) (player: PlayerId) (zoneIndices: int list) : DuelState =
     zoneIndices
@@ -1637,6 +1724,15 @@ let placeTestIllegalTurnEndedMonsterInZone
         position
         summonedOnTurn
         (testIllegalTurnEndedMonster name)
+
+let placeTestMonsterInZone
+    (state: DuelState)
+    (player: PlayerId)
+    (zoneIndex: int)
+    (position: Position)
+    (card: Card)
+    : DuelState =
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position (state.Board.TurnNumber - 1) card
 
 let playerHasCardInHand (state: DuelState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName

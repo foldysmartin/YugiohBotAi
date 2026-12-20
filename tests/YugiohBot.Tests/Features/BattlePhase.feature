@@ -287,3 +287,28 @@ Scenario: Cannot enter Main Phase 2 during damage sub-phase
     And the game is in damage phase during attack from zone 0 targeting opponent "Warrior"
     And the active player attempts to enter Main Phase 2
     Then the action fails with ActionNotAvailable EnterMainPhase2
+
+Scenario: A battle flip still runs other cards' triggers on the flip before damage calculation
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And it is player 1's turn in Battle Phase on turn 2
+    And player 1 zone 0 already has a face-up attack monster "Scout" with 800 atk and 1000 def
+    And player 1 zone 1 already has a face-up attack flip watcher monster "Watcher"
+    And opponent zone 0 already has a face-down defense monster "Wall" with 500 atk and 2000 def
+    When player 1 attacks with "Scout" targeting opponent "Wall"
+    Then player 2 zone 0 has a face-up defense monster "Wall"
+    And player 1 zone 1 is empty
+    And player 1 graveyard top is "Watcher"
+
+Scenario: Entering Battle Phase does not run card triggers on the phase change
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And player 1 zone 0 already has a face-up attack Battle Phase watcher monster "Watcher"
+    When the active player enters Battle Phase
+    Then the phase is Battle Phase Battle
+    And zone 0 has a face-up attack monster "Watcher"

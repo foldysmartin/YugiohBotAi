@@ -69,6 +69,7 @@
     <EmbeddedResource Include="Features\FlipSummonWindows.feature" />
     <EmbeddedResource Include="Features\MidChainGameOver.feature" />
     <EmbeddedResource Include="Features\MidChainCardInput.feature" />
+    <EmbeddedResource Include="Features\ContinuousEffects.feature" />
   </ItemGroup>
 
   <ItemGroup>

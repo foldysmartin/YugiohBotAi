@@ -42,3 +42,16 @@ Scenario: After flip-effect chain resolves the window does not re-open
     And resolving card is none
     And no pending resolution is open
     And available actions include EnterEndPhase
+
+Scenario: Another card's trigger on a Flip Summon resolves at once instead of starting a chain
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense monster "Sleeper"
+    And player 1 zone 1 already has a face-up attack flip watcher monster "Watcher"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0 allowing for fastActions
+    Then player 1 graveyard top is "Watcher"
+    And the chain is empty

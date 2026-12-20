@@ -143,3 +143,23 @@ Scenario: An ineligible monster summoned while Forest is active does not gain bu
     And the active player has zombie monster "Ghoul" with 1000 atk and 800 def in hand
     When the active player normal summons "Ghoul" to zone 0
     Then zone 0 has effective attack 1000 and defense 800
+
+Scenario: Activating a set Forest turns it face-up before the opponent may respond
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 field zone has face-down field spell "Forest"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player activates "Forest" from set zone allowing for fastActions
+    Then a fast-action window is open
+    And the active player is player 2
+    And card "Forest" is face-up in player 1 field zone
+
+Scenario: The opponent's face-up Forest buffs a Beast summoned afterwards
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 2 field zone has face-up field spell "Forest"
+    And the active player has beast monster "Wolf" with 1000 atk and 800 def in hand
+    When the active player normal summons "Wolf" to zone 0
+    Then zone 0 has effective attack 1200 and defense 1000

@@ -3765,3 +3765,76 @@ type GameSteps() =
             Assert.True(
                 later |> List.exists (fun index -> index > earliestEarlier),
                 $"Expected {laterEvent} for \"{laterCard}\" after {earlierEvent} for \"{earlierCard}\" in {history |> List.map eventUnionName}")
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack flip watcher monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testFlipWatcherMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack Battle Phase watcher monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testBattlePhaseWatcherMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack turn-ended flipper monster "(.*)" flipping "(.*)"``
+        (playerName, zoneIndex, name, targetMonsterName)
+        =
+        let current = requireState ()
+        let card = testTurnEndedFlipperMonster name targetMonsterName
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack card)
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-up attack aura monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testAuraMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense aura monster "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense (testAuraMonster name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-down aura trap "(.*)"`` (playerName, zoneIndex, name) =
+        let current = requireState ()
+        let setOnTurn = current.Board.TurnNumber - 1
+        state <- Some (placeFaceDownCardInSpellTrapZone current (parsePlayer playerName) (int zoneIndex) setOnTurn (testAuraTrap name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-down aura field spell "(.*)"`` (playerName, name) =
+        let current = requireState ()
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testAuraFieldSpell name))
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) field zone has face-down dormant field spell "(.*)"`` (playerName, name) =
+        let current = requireState ()
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testDormantFieldSpell name))
+
+    [<When>]
+    member _.``the active player attempts to activate "(.*)" from player (.*)'s hand`` (name, playerName) =
+        let current = requireState ()
+        let card = findHandCardByName current (parsePlayer playerName) name
+        applyActionExpectError (Activate card.Data.id)
+
+    [<Then>]
+    member _.``the action fails with CardNotOnField`` () =
+        match applyError with
+        | Some (CardNotOnField _) -> ()
+        | _ -> failwith $"Expected CardNotOnField, got {applyError}"
+
+    [<Then>]
+    member _.``card "(.*)" is face-up in player (.*) field zone`` (name, playerName) =
+        let current = requireState ()
+        let player = parsePlayer playerName
+
+        match fieldZoneAt current player with
+        | Some { Position = FaceUp; Card = card } when card.id = lookupCardId name -> ()
+        | other -> failwith $"Expected {name} face-up in player {player} field zone, got {other}"
