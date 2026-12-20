@@ -50,8 +50,8 @@ Scenario: Another card's trigger on a Flip Summon resolves at once instead of st
     And the active player ends their turn
     And the active player ends their turn
     And zone 0 already has a face-down defense monster "Sleeper"
-    And player 1 zone 1 already has a face-up attack flip watcher monster "Watcher"
+    And player 1 zone 1 already has a face-up attack monster "Self-Destruct On Flip" that destroys itself when another card is flipped
     And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
     When the active player flips monster in zone 0 allowing for fastActions
-    Then player 1 graveyard top is "Watcher"
+    Then player 1 graveyard top is "Self-Destruct On Flip"
     And the chain is empty

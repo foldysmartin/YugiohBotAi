@@ -673,7 +673,7 @@ let private destroySelfFromContinuousEffect (cardId: CardId) (effects: CardEffec
     { effects with continuousEffect = fun _state -> ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ]) }
 
 /// <summary>Test-only monster that destroys itself when another card is flipped face-up (Flipped or FlipSummoned).</summary>
-let testFlipWatcherMonster (name: string) : Card =
+let testSelfDestructsOnAnyFlipMonster (name: string) : Card =
     let isAnotherCardFlipped (selfId: CardId) (event: Event) =
         match event with
         | Flipped flippedId
@@ -685,7 +685,7 @@ let testFlipWatcherMonster (name: string) : Card =
     |> withTestEffects name (destroySelfWhen isAnotherCardFlipped)
 
 /// <summary>Test-only monster that destroys itself if a trigger ever sees <c>EnterBattlePhaseStart</c>.</summary>
-let testBattlePhaseWatcherMonster (name: string) : Card =
+let testSelfDestructsOnBattlePhaseStartMonster (name: string) : Card =
     let isBattlePhaseStart (_selfId: CardId) (event: Event) = event = EnterBattlePhaseStart
 
     create name 1 100 100 Warrior Earth
@@ -693,7 +693,7 @@ let testBattlePhaseWatcherMonster (name: string) : Card =
     |> withTestEffects name (destroySelfWhen isBattlePhaseStart)
 
 /// <summary>Test-only monster whose <c>TurnEnded</c> trigger flips the named monster face-up.</summary>
-let testTurnEndedFlipperMonster (name: string) (targetMonsterName: string) : Card =
+let testFlipsMonsterAtTurnEndMonster (name: string) (targetMonsterName: string) : Card =
     create name 2 500 500 Warrior Earth
     |> withTrigger TurnEnd (fun _cardId _state ->
         Ok (ActionResolution.Resolvable (fun _ -> [ Flipped (lookupCardId targetMonsterName) ])))
@@ -701,25 +701,25 @@ let testTurnEndedFlipperMonster (name: string) (targetMonsterName: string) : Car
     |> registerTestCard name
 
 /// <summary>Test-only monster whose continuous effect destroys itself whenever it is applied.</summary>
-let testAuraMonster (name: string) : Card =
+let testSelfDestructsOnContinuousEffectMonster (name: string) : Card =
     create name 1 100 100 Warrior Earth
     |> build
     |> withTestEffects name destroySelfFromContinuousEffect
 
 /// <summary>Test-only Normal Trap whose continuous effect destroys itself whenever it is applied.</summary>
-let testAuraTrap (name: string) : Card =
+let testSelfDestructsOnContinuousEffectTrap (name: string) : Card =
     Trap.Normal.create name
     |> Trap.Normal.build
     |> withTestEffects name destroySelfFromContinuousEffect
 
 /// <summary>Test-only Field Spell whose continuous effect destroys itself whenever it is applied.</summary>
-let testAuraFieldSpell (name: string) : Card =
+let testSelfDestructsOnContinuousEffectFieldSpell (name: string) : Card =
     Spell.Field.create name
     |> Spell.Field.build
     |> withTestEffects name destroySelfFromContinuousEffect
 
 /// <summary>Test-only Field Spell whose activation condition is never met.</summary>
-let testDormantFieldSpell (name: string) : Card =
+let testNeverActivatableFieldSpell (name: string) : Card =
     Spell.Field.create name
     |> Spell.Field.build
     |> withTestEffects name (fun _ effects -> { effects with canActivate = fun _ -> false })

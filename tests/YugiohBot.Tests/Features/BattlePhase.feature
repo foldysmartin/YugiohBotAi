@@ -295,12 +295,12 @@ Scenario: A battle flip still runs other cards' triggers on the flip before dama
     And the active player ends their turn
     And it is player 1's turn in Battle Phase on turn 2
     And player 1 zone 0 already has a face-up attack monster "Scout" with 800 atk and 1000 def
-    And player 1 zone 1 already has a face-up attack flip watcher monster "Watcher"
+    And player 1 zone 1 already has a face-up attack monster "Self-Destruct On Flip" that destroys itself when another card is flipped
     And opponent zone 0 already has a face-down defense monster "Wall" with 500 atk and 2000 def
     When player 1 attacks with "Scout" targeting opponent "Wall"
     Then player 2 zone 0 has a face-up defense monster "Wall"
     And player 1 zone 1 is empty
-    And player 1 graveyard top is "Watcher"
+    And player 1 graveyard top is "Self-Destruct On Flip"
 
 Scenario: Entering Battle Phase does not run card triggers on the phase change
     Given player 1 has a deck of 10 cards
@@ -308,7 +308,7 @@ Scenario: Entering Battle Phase does not run card triggers on the phase change
     When a game is created with player 1 going first
     And the active player ends their turn
     And the active player ends their turn
-    And player 1 zone 0 already has a face-up attack Battle Phase watcher monster "Watcher"
+    And player 1 zone 0 already has a face-up attack monster "Self-Destruct On Battle Phase" that destroys itself when the Battle Phase starts
     When the active player enters Battle Phase
     Then the phase is Battle Phase Battle
-    And zone 0 has a face-up attack monster "Watcher"
+    And zone 0 has a face-up attack monster "Self-Destruct On Battle Phase"

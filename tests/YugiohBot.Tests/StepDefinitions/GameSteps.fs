@@ -3768,55 +3768,55 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-up attack flip watcher monster "(.*)"`` (playerName, zoneIndex, name) =
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when another card is flipped`` (playerName, zoneIndex, name) =
         let current = requireState ()
-        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testFlipWatcherMonster name))
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnAnyFlipMonster name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-up attack Battle Phase watcher monster "(.*)"`` (playerName, zoneIndex, name) =
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when the Battle Phase starts`` (playerName, zoneIndex, name) =
         let current = requireState ()
-        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testBattlePhaseWatcherMonster name))
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnBattlePhaseStartMonster name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-up attack turn-ended flipper monster "(.*)" flipping "(.*)"``
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that flips "(.*)" face-up at turn end``
         (playerName, zoneIndex, name, targetMonsterName)
         =
         let current = requireState ()
-        let card = testTurnEndedFlipperMonster name targetMonsterName
+        let card = testFlipsMonsterAtTurnEndMonster name targetMonsterName
         state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack card)
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-up attack aura monster "(.*)"`` (playerName, zoneIndex, name) =
+    member _.``player (.*) zone (.*) already has a face-up attack monster "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
         let current = requireState ()
-        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testAuraMonster name))
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceUpAttack (testSelfDestructsOnContinuousEffectMonster name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-down defense aura monster "(.*)"`` (playerName, zoneIndex, name) =
+    member _.``player (.*) zone (.*) already has a face-down defense monster "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
         let current = requireState ()
-        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense (testAuraMonster name))
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense (testSelfDestructsOnContinuousEffectMonster name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) spell trap zone (.*) has face-down aura trap "(.*)"`` (playerName, zoneIndex, name) =
+    member _.``player (.*) spell trap zone (.*) has face-down trap "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
         let current = requireState ()
         let setOnTurn = current.Board.TurnNumber - 1
-        state <- Some (placeFaceDownCardInSpellTrapZone current (parsePlayer playerName) (int zoneIndex) setOnTurn (testAuraTrap name))
+        state <- Some (placeFaceDownCardInSpellTrapZone current (parsePlayer playerName) (int zoneIndex) setOnTurn (testSelfDestructsOnContinuousEffectTrap name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) field zone has face-down aura field spell "(.*)"`` (playerName, name) =
+    member _.``player (.*) field zone has face-down field spell "(.*)" that destroys itself when its continuous effect is applied`` (playerName, name) =
         let current = requireState ()
-        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testAuraFieldSpell name))
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testSelfDestructsOnContinuousEffectFieldSpell name))
 
     [<Given>]
     [<When>]
-    member _.``player (.*) field zone has face-down dormant field spell "(.*)"`` (playerName, name) =
+    member _.``player (.*) field zone has face-down field spell "(.*)" that can never be activated`` (playerName, name) =
         let current = requireState ()
-        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testDormantFieldSpell name))
+        state <- Some (placeCardInFieldZone current (parsePlayer playerName) FaceDown (testNeverActivatableFieldSpell name))
 
     [<When>]
     member _.``the active player attempts to activate "(.*)" from player (.*)'s hand`` (name, playerName) =

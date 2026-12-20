@@ -116,5 +116,5 @@ Scenario: A set field spell whose activation condition is unmet is not offered f
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
-    And player 1 field zone has face-down dormant field spell "Dormant Field"
-    Then Activate is not available for "Dormant Field"
+    And player 1 field zone has face-down field spell "Unactivatable Field" that can never be activated
+    Then Activate is not available for "Unactivatable Field"
