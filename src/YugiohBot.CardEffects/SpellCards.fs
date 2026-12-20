@@ -13,7 +13,7 @@ module internal SpellCards =
         else
             match BoardQueries.findCardLocation state card.Data.id with
             | Some (BoardQueries.OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone))) when player = BoardQueries.playerTurn state -> true
-            | Some (BoardQueries.InHand player) when player = BoardQueries.playerTurn state ->
+            | Some (BoardQueries.InHand _) ->
                 match card.Data.info with
                 | CardInfo.Spell (_, SpellType.Normal) | CardInfo.Spell (_, SpellType.Equip) ->
                     (BoardQueries.playerTurnZones state).SpellTrapZones

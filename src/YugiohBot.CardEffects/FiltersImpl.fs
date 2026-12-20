@@ -157,20 +157,13 @@ module internal FiltersImpl =
 
             monsterIds @ spellTrapIds
 
+    // A trap only ever sits in a spell/trap zone, so the monster zones are not searched.
     let private isTrap : FieldTargetFilter =
         fun state _source ->
-            let monsterIds =
-                allFieldMonsters state
-                |> List.filter (fun fieldMonster -> isTrapCard fieldMonster.Card)
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
-
-            let spellTrapIds =
-                allFieldSpellTrapsWithController state
-                |> List.map snd
-                |> List.filter (fun spellTrap -> isTrapCard spellTrap.Card)
-                |> fieldTargetIds
-
-            monsterIds @ spellTrapIds
+            allFieldSpellTrapsWithController state
+            |> List.map snd
+            |> List.filter (fun spellTrap -> isTrapCard spellTrap.Card)
+            |> fieldTargetIds
 
     let private inSpellTrapZone : FieldTargetFilter =
         fun state _source ->
@@ -253,12 +246,9 @@ module internal FiltersImpl =
         (controller: PlayerId)
         (activatedOn: int)
         : int =
-        if state.TurnNumber <= activatedOn then
-            0
-        else
-            [ activatedOn + 1 .. state.TurnNumber ]
-            |> List.filter (fun turn -> ownerOfTurn state turn = controller)
-            |> List.length
+        [ activatedOn + 1 .. state.TurnNumber ]
+        |> List.filter (fun turn -> ownerOfTurn state turn = controller)
+        |> List.length
 
     let turnsSinceActivatedAtLeast (minimum: int) : EquipFilter =
         fun state ->

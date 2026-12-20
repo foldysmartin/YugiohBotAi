@@ -353,26 +353,3 @@ module internal ChainController =
         match state.PendingResolution with
         | Some (FastActionWindow (_, _, _, onPassClose)) -> onPassClose (idle state)
         | _ -> Ok state
-
-    let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
-        match BoardQueries.findCardLocation (boardOf state) cardId with
-        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone _)) ->
-            match
-                (PlayerPair.get player state.Zones).SpellTrapZones
-                |> ZoneRow.tryFind (fun spellTrap -> spellTrap.Card.id = cardId)
-            with
-            | Some { Position = FaceUp; Card = card } ->
-                match card.info with
-                | CardInfo.Spell _
-                | CardInfo.Trap _ -> true
-                | CardInfo.Monster _ -> false
-            | _ -> false
-        | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-            match (PlayerPair.get player state.Zones).FieldZone with
-            | Some { Position = FaceUp; Card = card } ->
-                match card.info with
-                | CardInfo.Spell _
-                | CardInfo.Trap _ -> true
-                | CardInfo.Monster _ -> false
-            | _ -> false
-        | _ -> false

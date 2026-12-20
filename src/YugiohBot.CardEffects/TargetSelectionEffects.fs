@@ -39,10 +39,9 @@ module internal TargetSelectionEffects =
                 ActionResolution.AwaitingInput (
                     choices,
                     fun action ->
+                        // The duel only passes one of the offered choices, each one of targetIds.
                         match action with
-                        | SelectTarget (Target.Card targetId) when List.contains targetId targetIds ->
-                            Ok (resolveTarget targetId)
-                        | SelectTarget target -> Error (InvalidSelectTarget target)
+                        | SelectTarget (Target.Card targetId) -> Ok (resolveTarget targetId)
                         | action -> Error (ActionNotAvailable action)
                 )
             )

@@ -26,7 +26,7 @@ module internal EquipBaseImpl =
                 match BoardQueries.findCardLocation state card.Data.id with
                 | Some (BoardQueries.OnField (player, (FieldZone.SpellTrapZone _ | FieldSpellZone))) when player = BoardQueries.playerTurn state ->
                     true
-                | Some (BoardQueries.InHand player) when player = BoardQueries.playerTurn state -> hasEmptySpellTrapZone state
+                | Some (BoardQueries.InHand _) -> hasEmptySpellTrapZone state
                 | _ -> false
 
         let canSetEquip (card: Card) (state: Board.BoardState) =
@@ -37,20 +37,15 @@ module internal EquipBaseImpl =
                 | CardInfo.Spell (_, SpellType.Equip) -> hasEmptySpellTrapZone state
                 | _ -> false
 
-        let continueWith (activationState: Board.BoardState) (card: Card) (action: Action) : Result<ActionResolution, DuelError> =
-            let isValidTarget (monsterCardId: CardId) =
-                match BoardQueries.findFieldMonsterByCardId activationState monsterCardId with
-                | Some (_, _, fieldMonster) -> FiltersImpl.isFaceUp fieldMonster
-                | None -> false
-
+        // The duel only passes one of the offered choices, all face-up monsters, to this continuation.
+        let continueWith (card: Card) (action: Action) : Result<ActionResolution, DuelError> =
             match action with
-            | SelectTarget (Target.Card monsterCardId) when isValidTarget monsterCardId ->
+            | SelectTarget (Target.Card monsterCardId) ->
                 Ok (
                     ActionResolution.Resolvable (fun _ -> [
                         Equipped (card.Data.id, monsterCardId)
                     ])
                 )
-            | SelectTarget (Target.Card monsterCardId) -> Error (InvalidSelectTarget (Target.Card monsterCardId))
             | other -> Error (ActionNotAvailable other)
 
         let activateTrigger (state: Board.BoardState) (card: Card) : ActionResolution =
@@ -60,7 +55,7 @@ module internal EquipBaseImpl =
 
             ActionResolution.AwaitingInput (
                 choices,
-                continueWith state card
+                continueWith card
             )
 
         let onDestroyedTrigger (state: Board.BoardState) (card: Card) : ActionResolution =

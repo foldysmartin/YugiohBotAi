@@ -476,35 +476,15 @@ module internal Game =
                         DuelStateAccess.withGameState state (fun gs ->
                             { gs with PendingResolution = None })
 
-                if ChainController.isFaceUpSpellOrTrap (DuelStateAccess.toGameState stateAfterContinue) sourceCardId then
-                    let registered =
-                        fromGameState stateAfterContinue (
-                            ChainController.registerActivation
-                                (DuelStateAccess.toGameState stateAfterContinue)
-                                sourceCardId
-                                resolve)
+                let events = resolve (boardOf stateAfterContinue)
 
-                    let foldGs (gs: GameState) (events: Events) =
-                        foldEventsForChain stateAfterContinue gs events
-
-                    ChainController.afterChainLinkDeclared foldGs (DuelStateAccess.toGameState registered)
-                    |> Result.map (fun gs -> fromGameState registered gs)
-                    |> Result.bind tryResumeBattleDamage
-                    |> Result.bind (fun stateAfter ->
-                        if (DuelStateAccess.pendingResolution stateAfter).IsSome then
-                            Ok stateAfter
-                        else
-                            resumeAfterMainAction stateAfterContinue stateAfter)
-                else
-                    let events = resolve (boardOf stateAfterContinue)
-
-                    foldEvents stateAfterContinue events
-                    |> Result.bind tryResumeBattleDamage
-                    |> Result.bind (fun stateAfterEvents ->
-                        if (DuelStateAccess.pendingResolution stateAfterEvents).IsSome then
-                            Ok stateAfterEvents
-                        else
-                            resumeAfterMainAction stateAfterContinue stateAfterEvents)
+                foldEvents stateAfterContinue events
+                |> Result.bind tryResumeBattleDamage
+                |> Result.bind (fun stateAfterEvents ->
+                    if (DuelStateAccess.pendingResolution stateAfterEvents).IsSome then
+                        Ok stateAfterEvents
+                    else
+                        resumeAfterMainAction stateAfterContinue stateAfterEvents)
 
     let private resolveAttack
         (state: DuelState)

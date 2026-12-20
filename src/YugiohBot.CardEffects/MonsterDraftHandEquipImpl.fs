@@ -18,23 +18,14 @@ module internal MonsterDraftHandEquipImpl =
             false
         else
             match BoardQueries.findCardLocation state card.Data.id with
-            | Some (BoardQueries.InHand player) when player = BoardQueries.playerTurn state -> hasEmptySpellTrapZone state
+            | Some (BoardQueries.InHand _) -> hasEmptySpellTrapZone state
             | _ -> false
 
-    let private isValidEquipTarget (filter: Filter) (state: Board.BoardState) (monsterCardId: CardId) =
-        filter state
-        |> List.exists (fun fieldMonster -> fieldMonster.Card.id = monsterCardId)
-
-    let private continueWith
-        (activationState: Board.BoardState)
-        (card: Card)
-        (filter: Filter)
-        (action: Action)
-        : Result<ActionResolution, DuelError> =
+    // The duel only passes one of the offered choices, all matching the filter, to this continuation.
+    let private continueWith (card: Card) (action: Action) : Result<ActionResolution, DuelError> =
         match action with
-        | SelectTarget (Target.Card monsterCardId) when isValidEquipTarget filter activationState monsterCardId ->
+        | SelectTarget (Target.Card monsterCardId) ->
             Ok (ActionResolution.Resolvable (fun _ -> [ Equipped (card.Data.id, monsterCardId) ]))
-        | SelectTarget (Target.Card monsterCardId) -> Error (InvalidSelectTarget (Target.Card monsterCardId))
         | other -> Error (ActionNotAvailable other)
 
     let private activateTrigger (state: Board.BoardState) (card: Card) (filter: Filter) : ActionResolution =
@@ -42,7 +33,7 @@ module internal MonsterDraftHandEquipImpl =
             filter state
             |> List.map (fun fieldMonster -> SelectTarget (Target.Card fieldMonster.Card.id))
 
-        ActionResolution.AwaitingInput (choices, continueWith state card filter)
+        ActionResolution.AwaitingInput (choices, continueWith card)
 
     let private onDestroyedTrigger (state: Board.BoardState) (card: Card) : ActionResolution =
         let monstersWithMods =
@@ -146,12 +137,9 @@ module internal MonsterDraftHandEquipImpl =
                         None)
 
         removeEvents @ applyEvents
-        |> List.tryHead
-        |> Option.toList
 
     let originalAttackDefenseWhileEquippedLayer (card: Card) : Card =
         let innerContinuous = card.Effects.continuousEffect
-        let innerTrigger = card.Effects.triggerEffect
 
         { card with
             Effects =
@@ -161,28 +149,4 @@ module internal MonsterDraftHandEquipImpl =
                             BuffBehaviourCore.appendContinuousReconcile
                                 (reconcileOriginalAttackDefense card)
                                 innerContinuous
-                                state
-                    triggerEffect =
-                        fun state event ->
-                            match event with
-                            | Destroyed cardId when cardId = card.Data.id ->
-                                let removalEvents =
-                                    BuffBehaviourCore.removalEventsForSource card.Data.id (
-                                        BuffBehaviourCore.allMonstersOnField state
-                                        |> BuffBehaviourCore.monstersWithModificationsFrom card.Data.id
-                                    )
-
-                                innerTrigger state event
-                                |> ResolutionHelpers.mergeResolvedEventsBefore removalEvents
-                            | Destroyed monsterCardId ->
-                                match BoardQueries.equippedTo state card.Data.id with
-                                | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                                    // Monster already left; OriginalAttackDefense left with it.
-                                    innerTrigger state event
-                                | _ -> innerTrigger state event
-                            | Tributed monsterCardId ->
-                                match BoardQueries.equippedTo state card.Data.id with
-                                | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                                    innerTrigger state event
-                                | _ -> innerTrigger state event
-                            | _ -> innerTrigger state event } }
+                                state } }

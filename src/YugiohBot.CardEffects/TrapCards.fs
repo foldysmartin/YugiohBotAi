@@ -38,7 +38,7 @@ module internal TrapCards =
             false
         else
             match BoardQueries.findCardLocation state card.Data.id with
-            | Some (BoardQueries.InHand player) when player = BoardQueries.playerTurn state ->
+            | Some (BoardQueries.InHand _) ->
                 (BoardQueries.playerTurnZones state).SpellTrapZones
                 |> ZoneRow.emptyIndices
                 |> List.isEmpty

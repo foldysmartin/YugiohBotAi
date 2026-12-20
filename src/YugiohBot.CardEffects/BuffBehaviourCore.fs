@@ -132,6 +132,5 @@ module internal BuffBehaviourCore =
         | ActionResolution.Resolvable resolve ->
             match resolve state with
             | head :: _ -> ActionResolution.Resolvable (fun _ -> [ head ])
-            | [] ->
-                ActionResolution.Resolvable (fun s -> reconcile s |> List.tryHead |> Option.toList)
+            | [] -> ActionResolution.Resolvable reconcile
         | other -> other
