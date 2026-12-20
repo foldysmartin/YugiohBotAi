@@ -7,6 +7,7 @@
     <Project Path="src/YugiohBot.Cards/YugiohBot.Cards.fsproj" />
     <Project Path="src/YugiohBot.Duel/YugiohBot.Duel.fsproj" />
     <Project Path="src/YugiohBot.GameLoop/YugiohBot.GameLoop.fsproj" />
+    <Project Path="src/YugiohBot.PlayerView/YugiohBot.PlayerView.fsproj" />
     <Project Path="src/YugiohBot.RandomPlayer/YugiohBot.RandomPlayer.fsproj" />
     <Project Path="src/YugiohBot.Console/YugiohBot.Console.fsproj" />
   </Folder>

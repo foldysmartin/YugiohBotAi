@@ -16,6 +16,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md)
 | `YugiohBot.Duel` | Duel orchestration and public API (`createGame`, `actions`, `apply`) |
 | `YugiohBot.CardEffects` | Card construction helpers (`Spell`, `Monster`, `Trap`, `Targeting`, `Filters`) |
 | `YugiohBot.Cards` | Card catalog and deck build (`all`, `build`, `buildRandom`) |
+| `YugiohBot.PlayerView` | Redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`) |
 | `YugiohBot.GameLoop` | Turn loop (`runDuel`) |
 | `YugiohBot.RandomPlayer` | Random legal-action player |
 | `YugiohBot.Console` | Interactive Human vs AI console duel |
@@ -97,6 +98,7 @@ All behavior tests are Gherkin scenarios in `tests/YugiohBot.Tests/Features/`, e
 | `Actions.feature` | `actions` enumeration and error paths |
 | `Cards.feature` | Card pool, deck build, random deck, summon integration |
 | `GameLoop.feature` | Duel loop, retries, random players, E2E smoke |
+| `PlayerView.feature` | What each player may observe: own cards, redacted opponent cards, deck looks, observed events |
 
 ## GitHub Actions workflows
 
@@ -137,11 +139,13 @@ The console builds two random 40-card decks from the card pool, picks a random f
 ```text
 YugiohBot.slnx
 src/
+  YugiohBot.ValueObjects/
   YugiohBot.Shuffle/
   YugiohBot.Board/
   YugiohBot.Duel/
   YugiohBot.CardEffects/
   YugiohBot.Cards/
+  YugiohBot.PlayerView/
   YugiohBot.GameLoop/
   YugiohBot.RandomPlayer/
   YugiohBot.Console/
