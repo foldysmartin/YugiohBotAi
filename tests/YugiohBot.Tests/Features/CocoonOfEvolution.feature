@@ -74,3 +74,34 @@ Scenario: Destroying equipped Petit Moth destroys Cocoon and removes original ov
     When player 2 attacks with "Attacker" targeting opponent "Petit Moth"
     Then player 1 graveyard top is "Cocoon of Evolution"
     And player 1 zone 0 is empty
+
+Scenario: Destroying a monster Cocoon is not equipped to leaves Cocoon on the field
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Fighter" with 2000 atk and 1000 def
+    And opponent zone 0 already has a face-up attack monster "Victim" with 500 atk and 500 def
+    And the active player has Cocoon of Evolution monster "Cocoon of Evolution" in hand
+    And the active player activates "Cocoon of Evolution" from hand
+    And the active player equips to "Petit Moth"
+    And it is player 1's turn in Battle Phase on turn 3
+    When the active player attacks with "Fighter" targeting opponent "Victim"
+    Then opponent zone 0 is empty
+    And zone 1 has a face-up attack monster "Fighter"
+    And card "Cocoon of Evolution" is in player 1 spell trap zone 0
+    And zone 0 has effective attack 0 and defense 2000
+
+Scenario: Two Cocoons on one Petit Moth each apply their own original override
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And the active player has Cocoon of Evolution monster "First Cocoon" in hand
+    And the active player has Cocoon of Evolution monster "Second Cocoon" in hand
+    When the active player activates "First Cocoon" from hand
+    And the active player equips to "Petit Moth"
+    And the active player activates "Second Cocoon" from hand
+    And the active player equips to "Petit Moth"
+    Then the event history contains ModificationApplied 2 times
+    And zone 0 has effective attack 0 and defense 2000

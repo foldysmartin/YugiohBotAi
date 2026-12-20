@@ -99,6 +99,7 @@ type GameSteps() =
         | Flipped id when caseName = "Flipped" -> id = cardId
         | Revealed id when caseName = "Revealed" -> id = cardId
         | Unrevealed id when caseName = "Unrevealed" -> id = cardId
+        | ModificationApplied (id, _) when caseName = "ModificationApplied" -> id = cardId
         | _ -> false
 
     let historyIndicesMatching (history: Events) (predicate: Event -> bool) =
@@ -1954,6 +1955,21 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up trap "(.*)" set on turn (.*)`` (playerName, zoneIndex, name, setOnTurn) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeFaceUpTrapSetOnTurnInZone
+                    current
+                    (parsePlayer playerName)
+                    (int zoneIndex)
+                    name
+                    (Some (int setOnTurn))
+            )
+
+    [<Given>]
+    [<When>]
     member _.``player (.*) spell trap zone (.*) has face-up spell "(.*)"`` (playerName, zoneIndex, name) =
         let current = requireState ()
         let player = parsePlayer playerName
@@ -3685,6 +3701,10 @@ type GameSteps() =
             )
 
     [<Then>]
+    member _.``select target actions count is (\d+)`` (count: int) =
+        Assert.Equal(count, selectTargetCardActionCount (requireState ()))
+
+    [<Then>]
     member _.``select target "(.*)" is not available`` (targetName) =
         let current = requireState ()
         let targetCardId = lookupCardId targetName
@@ -3787,6 +3807,31 @@ type GameSteps() =
             Assert.True(
                 later |> List.exists (fun index -> index > earliestEarlier),
                 $"Expected {laterEvent} for \"{laterCard}\" after {earlierEvent} for \"{earlierCard}\" in {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the first ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" comes before the first ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
+        (earlierEvent: string, earlierCard: string, laterEvent: string, laterCard: string) =
+        let history = Duel.eventHistory (requireState ())
+        let earlierIndices = historyIndicesMatching history (eventMatchesCaseForCard earlierEvent earlierCard)
+        let laterIndices = historyIndicesMatching history (eventMatchesCaseForCard laterEvent laterCard)
+
+        match earlierIndices, laterIndices with
+        | [], _
+        | _, [] ->
+            failwith $"Expected both {earlierEvent} for \"{earlierCard}\" and {laterEvent} for \"{laterCard}\" in {history |> List.map eventUnionName}"
+        | earlier, later ->
+            Assert.True(
+                List.min earlier < List.min later,
+                $"Expected the first {earlierEvent} for \"{earlierCard}\" before the first {laterEvent} for \"{laterCard}\" in {history |> List.map eventUnionName}")
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense flip picker "(.*)" targeting (face-up|face-down|face-up or own) cards``
+        (playerName, zoneIndex, name, targets: string)
+        =
+        let current = requireState ()
+        let picker = testFlipPickerMonster name (flipPickerTargets targets)
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense picker)
 
     [<Given>]
     [<When>]

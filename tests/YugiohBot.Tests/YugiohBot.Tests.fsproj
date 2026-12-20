@@ -71,6 +71,7 @@
     <EmbeddedResource Include="Features\MidChainGameOver.feature" />
     <EmbeddedResource Include="Features\MidChainCardInput.feature" />
     <EmbeddedResource Include="Features\ContinuousEffects.feature" />
+    <EmbeddedResource Include="Features\FieldTargetFilters.feature" />
   </ItemGroup>
 
   <ItemGroup>

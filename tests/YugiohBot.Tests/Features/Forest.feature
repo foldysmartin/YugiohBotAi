@@ -32,6 +32,18 @@ Scenario: Activating Forest buffs eligible monsters on both sides
     Then zone 0 has effective attack 1200 and defense 1000
     And opponent zone 1 has effective attack 700 and defense 600
 
+Scenario: Forest buffs eligible monsters in zone order
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack beast monster "Wolf" with 1000 atk and 800 def
+    And zone 1 already has a face-up attack beast monster "Fox" with 900 atk and 700 def
+    And player 1 field zone has face-down field spell "Forest"
+    When the active player activates "Forest" from set zone
+    Then the first ModificationApplied for "Wolf" comes before the first ModificationApplied for "Fox"
+    And zone 0 has effective attack 1200 and defense 1000
+    And zone 1 has effective attack 1100 and defense 900
+
 Scenario: Activating Forest does not buff ineligible monsters
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
