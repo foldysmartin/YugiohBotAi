@@ -59,3 +59,12 @@ Scenario: Lethal ATK vs ATK ends game without turn change
     And no actions are available
     And EnterMainPhase2 is not available
     And available actions do not include Pass
+
+Scenario: When both players are at zero life points the first one is the loser
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 life points are 0
+    And player 2 life points are 0
+    And the active player ends their turn
+    Then the game is over with player 2 winning by life points

@@ -78,3 +78,10 @@ Scenario: Forest set replaces existing field zone card
     When the active player sets spell trap "Forest"
     Then player 1 graveyard top is "OldField"
     And card "Forest" is face-down in player 1 field zone
+
+Scenario: A face-up spell on the field is not offered for activation again
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zone 0 has face-up spell "Blue Medicine"
+    Then Activate is not available for "Blue Medicine"

@@ -34,3 +34,11 @@ Scenario: Chain resolve records Activated and Resolved for Just Desserts
     Then the chain is empty
     And the event history contains Activated for "Just Desserts"
     And the event history contains Resolved for "Just Desserts" following Activated for "Just Desserts"
+
+Scenario: Each turn start records Main Phase 1 once
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    Then the event history contains EnterMainPhase1 3 times

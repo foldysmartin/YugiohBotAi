@@ -86,3 +86,12 @@ Scenario: Exit-Battle Pass-through reaches Main Phase 2
     And the chain is empty
     And available actions do not include Pass
     And available actions include EnterEndPhase
+
+Scenario: A set trap is activatable even when an earlier set trap in the row is not yet eligible
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And player 1 spell trap zone 0 has face-down trap "Fresh Trap" set on turn 1
+    And player 1 spell trap zone 1 has face-down trap "Seasoned Trap" set on turn 0
+    Then Activate is available for "Seasoned Trap"
+    And Activate is not available for "Fresh Trap"

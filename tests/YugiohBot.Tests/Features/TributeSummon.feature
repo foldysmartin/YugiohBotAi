@@ -223,3 +223,15 @@ Feature: Tribute Summon and Set
         And the active player normal summons "Goblin"
         And the active player selects zone 1
         Then no tribute summon or set actions for "Behemoth"
+
+    Scenario: A level 5 monster can be tribute summoned onto a full field
+        Given player 1 has a deck of 10 cards
+        And player 2 has a deck of 10 cards
+        When a game is created with player 1 going first
+        And zone 0 already has a face-up attack monster "Filler0"
+        And zone 1 already has a face-up attack monster "Filler1"
+        And zone 2 already has a face-up attack monster "Filler2"
+        And zone 3 already has a face-up attack monster "Filler3"
+        And zone 4 already has a face-up attack monster "Filler4"
+        And the active player has catalog monster "Reaper of the Cards" in hand
+        Then normal summon of "Reaper of the Cards" is available

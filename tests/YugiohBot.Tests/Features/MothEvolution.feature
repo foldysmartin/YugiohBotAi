@@ -206,3 +206,16 @@ Scenario: SpecialSummon tribute offers only filter-eligible Petit Moth
     When the active player special summons "Larvae Moth"
     Then available actions include tribute of "Petit Moth"
     And tribute of "Soldier" is not available
+
+Scenario: Special summon tribute selection rejects an ineligible monster
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Soldier" with 1000 atk and 1000 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    And the active player attempts to select opponent target "Soldier"
+    Then the action fails with InvalidSelectTarget

@@ -41,3 +41,10 @@ Scenario: Same-turn Activate via apply returns CannotActivate
     And the active player sets spell trap "Just Desserts" to zone 0
     When the active player attempts to activate "Just Desserts" from set zone
     Then the action fails with CannotActivate
+
+Scenario: A Trap in hand cannot be Special Summoned
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has trap "Just Desserts" in hand
+    Then SpecialSummon is not available for "Just Desserts"
