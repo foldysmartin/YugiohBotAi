@@ -106,15 +106,20 @@ Two workflows run on pull requests to `main`:
 
 Mutato mutates the changed F# files in the five mutable libraries (Duel, CardEffects, Cards, GameLoop, RandomPlayer), scores each changed file, and fails the PR when a score is below `thresholds.break` in `.mutato/config.json`. The job is skipped when no such file changed. Mutato's own `--since` is not used because it only detects C# changes; `scripts/mutate-changed.sh` passes the changed files with `--files` instead.
 
-Run it locally against `main`:
+The workflow diffs each PR against the base sha resolved by `scripts/resolve-mutation-base.sh`. For a stacked PR that is the parent layer's head, so a layer mutates only the files it changed. For a PR that is not stacked, or the bottom layer, it is the tip of the target branch, as before. With GitHub native stacks `github.base_ref` is the stack base for every layer, so the sha comes from `github.event.pull_request.base.sha` instead.
+
+A stacked layer above position 1 whose base sha equals the stack base sha fails the job with "Stack parent base not resolved" rather than silently running the slow full diff.
+
+Run it locally against `main`, or against any ref or sha:
 
 ```bash
 dotnet tool restore
 scripts/mutate-changed.sh origin/main
 scripts/check-mutation-ratchet.sh origin/main
+scripts/mutate-changed.sh <parent-sha>
 ```
 
-Ratchet rule: `thresholds.break` may only be raised, never lowered. The `Mutation` workflow runs `scripts/check-mutation-ratchet.sh` against the PR's base branch and fails if the value dropped.
+Ratchet rule: `thresholds.break` may only be raised, never lowered. The `Mutation` workflow runs `scripts/check-mutation-ratchet.sh` against the same resolved base, so each stacked layer is checked against its parent, and fails if the value dropped.
 
 ## Console duel
 
