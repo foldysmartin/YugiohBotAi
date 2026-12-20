@@ -121,12 +121,7 @@ module internal FiltersImpl =
 
     let self : FieldTargetFilter =
         fun state source ->
-            let onField =
-                targetableMonsterIds state |> List.contains source
-                || allFieldSpellTrapsWithController state
-                   |> List.exists (fun (_, spellTrap) -> spellTrap.Card.id = source)
-
-            if onField then [ source ] else []
+            if targetableMonsterIds state |> List.contains source then [ source ] else []
 
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones

@@ -1044,6 +1044,9 @@ let cocoonHasEquipTurnsSinceActivatedAtLeast (minimum: int) : Filter =
             turnsSinceActivatedAtLeast minimum
         ])
 
+let hasEquipNamedAnyOf (firstName: string) (secondName: string) : Filter =
+    hasEquip (Equip.anyOf [ equipHasName firstName; equipHasName secondName ])
+
 let monsterMatchedByFilter (state: DuelState) (monsterName: string) (filter: Filter) : bool =
     let cardId = lookupCardId monsterName
 

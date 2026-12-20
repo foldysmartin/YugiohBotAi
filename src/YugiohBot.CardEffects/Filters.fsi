@@ -107,7 +107,7 @@ module Filters =
     val monster: FieldTargetFilter
 
     /// <summary>
-    /// Returns the effect-source <see cref="T:YugiohBot.Board.CardId"/> when that card is on the field.
+    /// Returns the effect-source <see cref="T:YugiohBot.Board.CardId"/> when that card is a monster on the field.
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> that yields the source id if present on the field,

@@ -886,6 +886,20 @@ type GameSteps() =
                 (cocoonHasEquipTurnsSinceActivatedAtLeast (int minimum))
         )
 
+    [<Then>]
+    member _.``"(.*)" is matched by hasEquip anyOf equips named "(.*)" or "(.*)"`` (monsterName, firstName, secondName) =
+        Assert.True(
+            monsterMatchedByFilter (requireState ()) monsterName (hasEquipNamedAnyOf firstName secondName)
+        )
+
+    [<Then>]
+    member _.``"(.*)" is not matched by hasEquip anyOf equips named "(.*)" or "(.*)"``
+        (monsterName, firstName, secondName)
+        =
+        Assert.False(
+            monsterMatchedByFilter (requireState ()) monsterName (hasEquipNamedAnyOf firstName secondName)
+        )
+
     [<When>]
     member _.``the active player equips to "(.*)" allowing for fastActions`` (monsterName) =
         let monsterCardId = lookupCardId monsterName
