@@ -170,3 +170,29 @@ Scenario: After a leave-window chain empties on a reorder the turn player answer
     And the active player is player 1
     And available actions include normal summon of "Mon"
     And every available action succeeds when applied
+
+# Player 1's Test Destroy, chained to player 2's Deck Peek, resolves first and sends Deck Peek to the
+# graveyard. Deck Peek still resolves, and its controller, player 2, orders the looked cards.
+Scenario: A trap destroyed on the chain is still answered by its controller when it resolves
+    Given player 2 deck top to bottom is "A", "B", "C", "D", "E", "F"
+    And it is player 1's turn in Main Phase 1 on turn 2
+    And player 2 spell trap zone 0 has face-down trap "Deck Peek" set on turn 0
+    And player 1 spell trap zone 0 has face-down test trap "Test Destroy" for monster "Deck Peek" set on turn 0
+    And the active player has monster "Dragon" in hand
+    When the active player normal summons "Dragon" to zone 0 allowing for fastActions
+    Then a fast-action window is open
+    And the active player is player 1
+    When the active player passes
+    Then the active player is player 2
+    When the active player activates "Deck Peek" from set zone allowing for fastActions
+    Then a fast-action window is open
+    And the active player is player 1
+    When the active player activates "Test Destroy" from set zone allowing for fastActions
+    Then resolving card is "Deck Peek"
+    And player 2 graveyard top is "Deck Peek"
+    And the active player is player 2
+    And only reorder deck actions are available for player 2
+    When player 2 reorders deck top to "C", "A", "B", "D", "E"
+    Then player 2 deck top from top should be "C", "A", "B", "D", "E", "F"
+    And player 1 graveyard top is "Test Destroy"
+    And the chain is empty
