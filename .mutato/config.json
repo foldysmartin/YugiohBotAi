@@ -11,5 +11,5 @@
     "tests/YugiohBot.Tests/YugiohBot.Tests.fsproj"
   ],
   "configuration": "Release",
-  "thresholds": { "break": 65 }
+  "thresholds": { "break": 75 }
 }
