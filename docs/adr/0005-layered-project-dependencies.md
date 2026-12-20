@@ -17,9 +17,9 @@ The current `.fsproj` references already form a layered DAG. Ownership is roughl
 - **CardEffects** — card construction helpers (`Spell`, `Monster`, targeting/filters); references Duel and Board.
 - **Cards** — catalog and deck build; references CardEffects, Duel, Shuffle.
 - **PlayerView** — redacted observation of a duel for one player (`PlayerState`, `PlayerView.project`); references Duel and Board.
-- **GameLoop** — turn loop; references Duel.
+- **GameLoop** — turn loop and the `Player` contract (`PlayerState -> Action list -> Action`); references Duel and PlayerView.
 - **RandomPlayer** — random legal-action player; references GameLoop.
-- **Console** — host app; references Cards, Duel, GameLoop, RandomPlayer.
+- **Console** — host app; references Cards, Duel, PlayerView, GameLoop, RandomPlayer.
 - **Tests** — TickSpec / properties; reference ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer (not Board for mutation; queries allowed via referenced packages transitively as needed).
 - **ArchitectureTests** — structural checks over source layout; no production project references.
 
@@ -36,9 +36,9 @@ YugiohBot.Duel → Board, Shuffle, ValueObjects
 YugiohBot.CardEffects → Duel, Board
 YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
 YugiohBot.PlayerView → Duel, Board
-YugiohBot.GameLoop → Duel
+YugiohBot.GameLoop → Duel, PlayerView
 YugiohBot.RandomPlayer → GameLoop
-YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
+YugiohBot.Console → Duel, PlayerView, GameLoop, RandomPlayer, Cards
 YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, PlayerView, GameLoop, RandomPlayer
 ```
 

@@ -5,15 +5,18 @@ autonumber
 participant "YugiohBot.Console" as console
 participant "YugiohBot.RandomPlayer" as ai
 participant "YugiohBot.GameLoop" as loop
+participant "YugiohBot.PlayerView" as view
 participant "YugiohBot.Duel" as duel
 
 console -> loop : Run the duel with the human as Player1 and the random player as Player2 (GameLoop.runDuel)
 loop -> duel : List the legal actions for the current state (Duel.actions)
 
+loop -> view : Project the answering player's redacted view (PlayerView.project)
+
 alt the answering player is Player1
-  loop -> console : Ask the human to choose a legal action (ConsolePlayer prints the board and prompts)
+  loop -> console : Ask the human to choose a legal action, passing the PlayerState (ConsolePlayer renders it and prompts)
 else the answering player is Player2
-  loop -> ai : Ask the random player to choose a legal action (picks by rng.Next over the legal list)
+  loop -> ai : Ask the random player to choose a legal action, passing the PlayerState (picks by rng.Next over the legal list)
 end
 
 loop -> duel : Apply the chosen action (Duel.apply)
@@ -28,9 +31,9 @@ end note
 loop --> console : Final DuelState with the winner and reason
 
 note right of loop
-  A player that returns an action outside the legal list is asked again
-  (pickLegalAction recurses). An Error from Duel.apply after a legal choice
-  is a failwith, not a retry.
+  A player that returns an action outside the legal list fails the duel
+  (InvalidOperationException naming the action and the legal list); there is
+  no retry. An Error from Duel.apply after a legal choice also fails the duel.
 end note
 note right of console
   A deck build failure (DeckError) or a SetupError prints to stderr and exits 1.

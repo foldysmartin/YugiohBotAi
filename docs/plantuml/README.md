@@ -113,7 +113,7 @@ container if the command is missing.
 
 | Flow | Focus | Re-read to check for drift |
 |---|---|---|
-| `standard-duel` | `GameLoop` | `Program.runStandardDuel`, `GameLoop.runDuel`, `ConsolePlayer.create`, `RandomPlayer.createWithLogger` |
+| `standard-duel` | `GameLoop` | `Program.runStandardDuel`, `GameLoop.runDuel`, `PlayerView.project`, `ConsolePlayer.create`, `RandomPlayer.create` |
 | `build-deck` | `Cards` | `Program.buildDeck`, `Cards.buildRandom`, `CardsLogic.validateEntries`, `Shuffle.shuffle` |
 | `create-duel` | `Duel` | `Duel.createGame`, `Game.createGame`, `Game.advanceThroughDrawPhase`, `ChainController.enterD1` |
 | `apply-action` | `Duel` | `Duel.apply`, `Game.apply`, `SummonPipeline.declareNormalSummon`/`declareSpecialSummon`, `ZoneSelection` |

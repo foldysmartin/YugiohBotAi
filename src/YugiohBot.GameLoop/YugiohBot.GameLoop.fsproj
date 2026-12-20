@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\YugiohBot.Duel\YugiohBot.Duel.fsproj" />
+    <ProjectReference Include="..\YugiohBot.PlayerView\YugiohBot.PlayerView.fsproj" />
   </ItemGroup>
 
 </Project>
