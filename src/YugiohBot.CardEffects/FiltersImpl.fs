@@ -1,6 +1,7 @@
 namespace YugiohBot.CardEffects
 
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 
 open YugiohBot.Duel
 module internal FiltersImpl =
@@ -236,7 +237,7 @@ module internal FiltersImpl =
 
     // Rule B: count turns strictly after ActivatedOnTurn whose turn player was the equip controller.
     let private ownerOfTurn (state: Board.BoardState) (turn: int) : PlayerId =
-        if (state.TurnNumber - turn) % 2 = 0 then
+        if (Positive.value state.TurnNumber - turn) % 2 = 0 then
             state.PlayerTurn
         else
             opponentOf state.PlayerTurn
@@ -246,7 +247,7 @@ module internal FiltersImpl =
         (controller: PlayerId)
         (activatedOn: int)
         : int =
-        [ activatedOn + 1 .. state.TurnNumber ]
+        [ activatedOn + 1 .. Positive.value state.TurnNumber ]
         |> List.filter (fun turn -> ownerOfTurn state turn = controller)
         |> List.length
 

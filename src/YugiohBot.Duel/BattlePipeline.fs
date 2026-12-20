@@ -46,7 +46,7 @@ module internal BattlePipeline =
 
             match target with
             | Direct ->
-                [ LifePointsLost (defenderPlayer, atkA) ]
+                Board.lifePointsLost defenderPlayer atkA
             | AttackTarget.Monster defenderCardId ->
                 match findDefender state defenderCardId with
                 | Error _ -> []
@@ -56,9 +56,9 @@ module internal BattlePipeline =
                         let atkD, _ = BoardQueries.monsterStats defender
 
                         if atkA > atkD then
-                            [ LifePointsLost (defenderPlayer, atkA - atkD) ]
+                            Board.lifePointsLost defenderPlayer (atkA - atkD)
                         elif atkA < atkD then
-                            [ LifePointsLost (activePlayer, atkD - atkA) ]
+                            Board.lifePointsLost activePlayer (atkD - atkA)
                         else
                             []
                     | FaceUpDefense | FaceDownDefense ->
@@ -67,7 +67,7 @@ module internal BattlePipeline =
                         if atkA > defD then
                             []
                         else
-                            [ LifePointsLost (activePlayer, defD - atkA) ]
+                            Board.lifePointsLost activePlayer (defD - atkA)
 
     let private endStepDestroyed
         (state: GameState)

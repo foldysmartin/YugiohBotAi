@@ -2,6 +2,7 @@ namespace YugiohBot.Console
 
 open YugiohBot.Cards
 open YugiohBot.Board
+open YugiohBot.ValueObjects
 open YugiohBot.Duel
 open YugiohBot.GameLoop
 
@@ -97,7 +98,7 @@ module DemoCommon =
         let board =
             Board.create
                 Player1
-                1
+                Positive.one
                 MainPhase1
                 zones
                 lifePoints

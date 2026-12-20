@@ -15,7 +15,7 @@ state "continuous reconcile" as CR <<blackbox>>
 
 [*] --> EnterDraw : Duel commits EnterDrawPhase
 EnterDraw --> DrawCheck : Board.apply EnterDrawPhase
-DrawCheck --> Drawn : TurnNumber > 1\n(Board.apply Drawn)
+DrawCheck --> Drawn : TurnNumber > 1\n(Board.apply Drawn, count = 1)
 DrawCheck --> D1 : TurnNumber = 1\n(skip Drawn)
 Drawn --> D1
 

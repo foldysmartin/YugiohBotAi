@@ -10,7 +10,8 @@ The solution has several libraries (mechanical board, duel orchestration, card c
 
 The current `.fsproj` references already form a layered DAG. Ownership is roughly:
 
-- **Board** — pure mechanical state (`BoardState`, events, queries); no project references.
+- **ValueObjects** — numeric/domain value objects (`Positive<'T>`); the lowest layer, no project references.
+- **Board** — pure mechanical state (`BoardState`, events, queries); references ValueObjects.
 - **Shuffle** — deck shuffle utility; no project references.
 - **Duel** — orchestration and public duel API; references Board and Shuffle.
 - **CardEffects** — card construction helpers (`Spell`, `Monster`, targeting/filters); references Duel and Board.
@@ -27,18 +28,19 @@ The current `.fsproj` references already form a layered DAG. Ownership is roughl
 2. Use this allowed direction (a project may reference projects above it in this list):
 
 ```text
+YugiohBot.ValueObjects
 YugiohBot.Shuffle
-YugiohBot.Board
-YugiohBot.Duel → Board, Shuffle
+YugiohBot.Board → ValueObjects
+YugiohBot.Duel → Board, Shuffle, ValueObjects
 YugiohBot.CardEffects → Duel, Board
 YugiohBot.Cards → CardEffects, Duel, Board, Shuffle
 YugiohBot.GameLoop → Duel
 YugiohBot.RandomPlayer → GameLoop
 YugiohBot.Console → Duel, GameLoop, RandomPlayer, Cards
-YugiohBot.Tests → Duel, CardEffects, Cards, GameLoop, RandomPlayer
+YugiohBot.Tests → ValueObjects, Duel, CardEffects, Cards, GameLoop, RandomPlayer
 ```
 
-3. Keep Board free of Duel/CardEffects/Cards references so mechanical apply stays independent of orchestration and card catalog.
+3. Keep ValueObjects free of any project reference, and Board free of Duel/CardEffects/Cards references so mechanical apply stays independent of orchestration and card catalog.
 4. Put card *definitions* in Cards and card *construction/effect wiring helpers* in CardEffects; do not invert that (catalog must not become a dependency of Duel).
 
 ## Consequences

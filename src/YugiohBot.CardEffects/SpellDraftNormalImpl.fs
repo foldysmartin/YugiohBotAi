@@ -10,10 +10,8 @@ module internal SpellDraftNormalImpl =
             match event with
             | Activated (cardId, _, _) when cardId = card.Data.id ->
                 Some (
-                    ActionResolution.Resolvable (fun _ -> [
-                        LifePointsGained (state.PlayerTurn, amount)
-                        Destroyed card.Data.id
-                    ])
+                    ActionResolution.Resolvable (fun _ ->
+                        Board.lifePointsGained state.PlayerTurn amount @ [ Destroyed card.Data.id ])
                 )
             | _ -> None) card
 
@@ -22,10 +20,8 @@ module internal SpellDraftNormalImpl =
             match action with
             | SelectTarget (Target.Player player) ->
                 Ok (
-                    ActionResolution.Resolvable (fun _ -> [
-                        LifePointsGained (player, amount)
-                        Destroyed card.Data.id
-                    ])
+                    ActionResolution.Resolvable (fun _ ->
+                        Board.lifePointsGained player amount @ [ Destroyed card.Data.id ])
                 )
             | other -> Error (ActionNotAvailable other)
 

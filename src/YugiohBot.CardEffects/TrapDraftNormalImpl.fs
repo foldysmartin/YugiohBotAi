@@ -27,9 +27,5 @@ module internal TrapDraftNormalImpl =
                                         let damage = count * damagePerMonster
                                         let opponent = opponentOf controller
 
-                                        [
-                                            if damage > 0 then
-                                                yield LifePointsLost (opponent, damage)
-                                            yield Destroyed card.Data.id
-                                        ])
+                                        Board.lifePointsLost opponent damage @ [ Destroyed card.Data.id ])
                             | _ -> innerTrigger state event } }
