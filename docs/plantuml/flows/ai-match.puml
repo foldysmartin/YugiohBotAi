@@ -8,6 +8,15 @@ participant "YugiohBot.PlayerView" as view
 participant "YugiohBot.Duel" as duel
 participant "YugiohBot.Shuffle" as shuffle
 
+note over console
+  Entry points: console mcts-match plays one duel, the search agent in Player1's seat against a random agent
+  (seed + 1), decks built from Random seed. console benchmark quick|full plays seat-swapped pairs: pair i uses
+  seed + i for both decks and the first player, runs the duel twice with the two agents swapped between seats,
+  first with two random agents (calibration), then the search agent against a random agent (target).
+  Quick is 25 pairs, full is 500; progress is printed every 10 pairs, and full exits 3 when the one-sided
+  95% Wilson lower bound of the target is below 0.60.
+end note
+
 console -> match : Play the match from both seats' decks and agents, the seed and the first player (MctsPlayer.runMatch)
 match -> duel : Create the game from Random seed, first player and both decks (Duel.createGame)
 duel --> match : Ok DuelState | Error SetupError
@@ -51,4 +60,8 @@ loop until GameOver is set
 end
 
 match --> console : Ok MatchResult (final state, winner, end reason)
+note right of console
+  mcts-match prints the winner, end reason and turn count. A benchmark records whether the first agent
+  won and repeats for the next duel; an Error SetupError (or a DeckError while building decks) exits 2.
+end note
 @enduml
