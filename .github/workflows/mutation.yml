@@ -35,8 +35,19 @@ jobs:
       - name: Restore tools
         run: dotnet tool restore
 
+      # Native stacks rewrite the PR base ref to the stack base, so the layer's parent comes from the payload.
+      - name: Resolve mutation base
+        id: base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          STACK_BASE_SHA: ${{ github.event.pull_request.stack.base.sha }}
+          STACK_POSITION: ${{ github.event.pull_request.stack.position }}
+        run: |
+          sha="$(./scripts/resolve-mutation-base.sh "$BASE_SHA" "$STACK_BASE_SHA" "$STACK_POSITION")"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Check mutation threshold ratchet
-        run: ./scripts/check-mutation-ratchet.sh "origin/${{ github.base_ref }}"
+        run: ./scripts/check-mutation-ratchet.sh "${{ steps.base.outputs.sha }}"
 
       # Lets Mutato upload its own report artifact (see https://mutato.dev/docs/ci).
       - name: Enable automated report artifact upload
@@ -54,7 +65,7 @@ jobs:
           echo "MUTATO_NO_GITHUB_ANNOTATIONS=1" >> "$GITHUB_ENV"
 
       - name: Mutate changed files
-        run: ./scripts/mutate-changed.sh "origin/${{ github.base_ref }}"
+        run: ./scripts/mutate-changed.sh "${{ steps.base.outputs.sha }}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
