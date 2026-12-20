@@ -95,7 +95,7 @@ module internal EventResolver =
 
     let private withEffectOwnerAnsweringPlayer (state: GameState) (cardId: CardId) : GameState =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) cardId with
-        | Some (BoardQueries.OnField (owner, FieldZone.MonsterZone _)) when owner <> state.PlayerTurn ->
+        | Some (BoardQueries.OnField (owner, FieldZone.MonsterZone _)) ->
             { state with AnsweringPlayer = owner }
         | _ -> state
 

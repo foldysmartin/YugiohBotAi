@@ -37,6 +37,9 @@ argument; `CardInput` was the odd one out.
 
 - A caller may replace hidden zones between pause and resume, and the paused effect resolves against
   what is there now. `MidChainCardInput.feature` covers a reorder finished against a changed deck.
+- A chain link that pauses keeps its chain's `afterChain`: `ChainController.resolveLIFO` wraps the
+  pause's `onChoice`, so once the choice is made the remaining links resolve and `afterChain` runs,
+  exactly as for a chain that never paused. `MidChainCardInput.feature` covers each phase's windows.
 - Continuations are easier to reason about: their result depends only on their inputs.
 - One continuation shape (`Resume`) covers every pause, so the window and phase helpers in the
   engine take and pass `Resume` values instead of spelling out the function type.
