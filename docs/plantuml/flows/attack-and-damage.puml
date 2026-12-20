@@ -23,6 +23,8 @@ note right of duel
   ActionNotAvailable outside the idle Battle Step.
   A face-down defender flips before damage calculation.
   Life point loss and destruction are computed from the pre-damage board.
+  A battle flip effect resolves before the destructions; no effect can
+  target a monster this battle marked for destruction.
   Lethal damage sets GameOver and stops before the idle Battle Step.
 end note
 note right of console

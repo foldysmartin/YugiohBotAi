@@ -31,6 +31,38 @@ module internal FiltersImpl =
 
             fromSpellTrapZones @ fromFieldZone)
 
+    let private markedForBattleDestruction (state: Board.BoardState) : Set<CardId> =
+        match state.Phase with
+        | BattlePhase (BattleStep.Damage (_, (DamageTiming.AfterDamageCalculation (_, destroyed) | DamageTiming.End destroyed))) ->
+            Set.ofArray destroyed
+        | _ -> Set.empty
+
+    /// Field monsters an effect may select, with their controller: every monster on the field except
+    /// those the current Damage Step has marked for destruction by battle. Every monster-selecting
+    /// <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> draws from here.
+    let private targetableFieldMonsters (state: Board.BoardState) : (PlayerId * Board.FieldMonster) list =
+        let marked = markedForBattleDestruction state
+
+        state.Zones
+        |> PlayerPair.toList
+        |> List.collect (fun (player, zones) ->
+            zones.MonsterZones |> ZoneRow.choose (fun fieldMonster -> Some (player, fieldMonster)))
+        |> List.filter (fun (_, fieldMonster) -> not (Set.contains fieldMonster.Card.id marked))
+
+    let private targetableMonsterIdsWhere
+        (keep: PlayerId -> Board.FieldMonster -> bool)
+        (state: Board.BoardState)
+        : CardId list =
+        targetableFieldMonsters state
+        |> List.filter (fun (controller, fieldMonster) -> keep controller fieldMonster)
+        |> List.map (fun (_, fieldMonster) -> fieldMonster.Card.id)
+
+    let private targetableMonsterIds (state: Board.BoardState) : CardId list =
+        targetableMonsterIdsWhere (fun _ _ -> true) state
+
+    let private targetableMonsterIdsControlledBy (player: PlayerId) (state: Board.BoardState) : CardId list =
+        targetableMonsterIdsWhere (fun controller _ -> controller = player) state
+
     let isFaceUp (fieldMonster: Board.FieldMonster) =
         match fieldMonster.Position with
         | FaceUpAttack | FaceUpDefense -> true
@@ -79,31 +111,17 @@ module internal FiltersImpl =
             |> ZoneRow.choose Some
 
     let private fieldControlledByActivePlayer : FieldTargetFilter =
-        fun state _source ->
-            controlledByActivePlayer state
-            |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+        fun state _source -> targetableMonsterIdsControlledBy state.PlayerTurn state
 
     let opponentMonster : FieldTargetFilter =
-        fun state _source ->
-            PlayerPair.get (opponentOf state.PlayerTurn) state.Zones
-            |> fun zones ->
-                zones.MonsterZones
-                |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card.id)
+        fun state _source -> targetableMonsterIdsControlledBy (opponentOf state.PlayerTurn) state
 
     let monster : FieldTargetFilter =
-        fun state _source ->
-            allFieldMonsters state
-            |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+        fun state _source -> targetableMonsterIds state
 
     let self : FieldTargetFilter =
         fun state source ->
-            let onField =
-                allFieldMonsters state
-                |> List.exists (fun fieldMonster -> fieldMonster.Card.id = source)
-                || allFieldSpellTrapsWithController state
-                   |> List.exists (fun (_, spellTrap) -> spellTrap.Card.id = source)
-
-            if onField then [ source ] else []
+            if targetableMonsterIds state |> List.contains source then [ source ] else []
 
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
@@ -130,10 +148,7 @@ module internal FiltersImpl =
 
     let private fieldFaceUp : FieldTargetFilter =
         fun state _source ->
-            let monsterIds =
-                allFieldMonsters state
-                |> List.filter isFaceUp
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+            let monsterIds = targetableMonsterIdsWhere (fun _ fieldMonster -> isFaceUp fieldMonster) state
 
             let spellTrapIds =
                 allFieldSpellTrapsWithController state
@@ -145,10 +160,7 @@ module internal FiltersImpl =
 
     let private fieldFaceDown : FieldTargetFilter =
         fun state _source ->
-            let monsterIds =
-                allFieldMonsters state
-                |> List.filter (fun fieldMonster -> not (isFaceUp fieldMonster))
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+            let monsterIds = targetableMonsterIdsWhere (fun _ fieldMonster -> not (isFaceUp fieldMonster)) state
 
             let spellTrapIds =
                 allFieldSpellTrapsWithController state
@@ -172,24 +184,10 @@ module internal FiltersImpl =
 
     let private fieldAllOf (filters: FieldTargetFilter list) : FieldTargetFilter =
         fun state source ->
-            match filters with
-            | [] ->
-                let monsterIds = allFieldMonsters state |> List.map (fun m -> m.Card.id)
+            let matches = filters |> List.map (fun filter -> filter state source)
+            let matchesEvery cardId = matches |> List.forall (List.contains cardId)
 
-                let spellTrapIds =
-                    allFieldSpellTrapsWithController state
-                    |> List.map (fun (_, spellTrap) -> spellTrap.Card.id)
-
-                monsterIds @ spellTrapIds
-            | first :: rest ->
-                let intersection =
-                    rest
-                    |> List.fold
-                        (fun acc filter -> Set.intersect acc (Set.ofList (filter state source)))
-                        (Set.ofList (first state source))
-
-                first state source
-                |> List.filter (fun cardId -> Set.contains cardId intersection)
+            matches |> List.concat |> List.distinct |> List.filter matchesEvery
 
     let private fieldAnyOf (filters: FieldTargetFilter list) : FieldTargetFilter =
         fun state source ->

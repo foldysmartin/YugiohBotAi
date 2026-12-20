@@ -48,6 +48,14 @@ note right of BDS1
   Flip (if any) is before EnterCalc.
 end note
 
+note right of BDS2
+  The flip effect resolves before the End of
+  the Damage Step. No effect can target a
+  monster marked for battle destruction, so a
+  flipped Man-Eater Bug the battle destroys
+  cannot target itself and die twice.
+end note
+
 CA -[hidden]-> TE
 CR -[hidden]-> BA
 @enduml

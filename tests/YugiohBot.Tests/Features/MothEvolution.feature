@@ -249,3 +249,17 @@ Scenario: Larvae SpecialSummon is available with every monster zone full
     Then available actions include select zone 0
     When the active player selects zone 0
     Then zone 0 has a face-up attack monster "Larvae Moth"
+
+Scenario: Equip anyOf matches only monsters carrying one of the named equips
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Bystander" with 300 atk and 200 def
+    And zone 2 already has a face-up attack monster "Other Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" with no ActivatedOnTurn
+    And player 1 spell trap zone 1 has face-up "Unrelated Equip" equipped to "Bystander" with no ActivatedOnTurn
+    And player 1 spell trap zone 2 has face-up "Second Cocoon" equipped to "Other Moth" with no ActivatedOnTurn
+    Then "Petit Moth" is matched by hasEquip anyOf equips named "Cocoon of Evolution" or "Second Cocoon"
+    And "Other Moth" is matched by hasEquip anyOf equips named "Cocoon of Evolution" or "Second Cocoon"
+    And "Bystander" is not matched by hasEquip anyOf equips named "Cocoon of Evolution" or "Second Cocoon"

@@ -3,6 +3,15 @@ namespace YugiohBot.CardEffects
 open YugiohBot.Board
 
 open YugiohBot.Duel
+/// <summary>Monster, field-target and equip filters that card effects compose.</summary>
+/// <remarks>
+/// Every <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> that lists monsters leaves out the monsters the
+/// current Damage Step has marked for destruction by battle
+/// (<see cref="F:YugiohBot.Board.DamageTiming.AfterDamageCalculation"/> and
+/// <see cref="F:YugiohBot.Board.DamageTiming.End"/>): no effect can target them, for example a battle flip
+/// effect cannot target the flipped monster the battle destroys. Monster-only
+/// <see cref="T:YugiohBot.CardEffects.Filter"/> values, used by buffs and summon conditions, still list them.
+/// </remarks>
 module Filters =
     /// <summary>
     /// Returns field monsters whose printed type matches <paramref name="monsterType"/>.
@@ -71,7 +80,8 @@ module Filters =
     /// Returns card ids of monsters in the opponent of <see cref="P:YugiohBot.Board.Board.BoardState.PlayerTurn"/>'s monster zones.
     /// </summary>
     /// <returns>
-    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets.
+    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing opponent monster-zone targets, except
+    /// monsters marked for destruction by battle.
     /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
     /// </returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
@@ -85,7 +95,8 @@ module Filters =
     /// Returns card ids of monsters in either player's monster zones (including the effect source).
     /// </summary>
     /// <returns>
-    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing all monster-zone targets.
+    /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing all monster-zone targets, except
+    /// monsters marked for destruction by battle.
     /// The effect-source <see cref="T:YugiohBot.Board.CardId"/> argument is ignored.
     /// </returns>
     /// <remarks>Delegates to internal filter implementation.</remarks>
@@ -96,7 +107,7 @@ module Filters =
     val monster: FieldTargetFilter
 
     /// <summary>
-    /// Returns the effect-source <see cref="T:YugiohBot.Board.CardId"/> when that card is on the field.
+    /// Returns the effect-source <see cref="T:YugiohBot.Board.CardId"/> when that card is a monster on the field.
     /// </summary>
     /// <returns>
     /// A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> that yields the source id if present on the field,
@@ -177,7 +188,7 @@ module Filters =
         /// </summary>
         /// <param name="filters">Candidate field-target filters to combine.</param>
         /// <returns>A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing the intersection of matches.</returns>
-        /// <remarks>Delegates to internal filter implementation. An empty list matches all field cards.</remarks>
+        /// <remarks>Keeps the order of the first filter's matches. An empty list matches no card.</remarks>
         /// <seealso cref="M:YugiohBot.CardEffects.Filters.Field.anyOf(Microsoft.FSharp.Collections.FSharpList{YugiohBot.CardEffects.FieldTargetFilter})"/>
         val allOf: FieldTargetFilter list -> FieldTargetFilter
 

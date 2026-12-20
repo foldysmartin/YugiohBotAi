@@ -286,6 +286,15 @@ let ``random duel always terminates`` (seed: int) =
     | Some (w, _) -> Assert.Equal(winner, w)
     | None -> failwith "runDuel finished without GameOver"
 
+[<Property(MaxTest = 200)>]
+let ``every action listed along a random legal walk applies`` (seed: int) =
+    let rng, start = RandomPlay.createSeededRandomDuel seed
+
+    RandomPlay.randomLegalWalk rng start 150
+    |> List.iter Helpers.assertListedActionsSucceed
+
+    true
+
 [<Property(MaxTest = 100)>]
 let ``legal action sequences never throw`` (seed: int) =
     let _ = Helpers.walkFirstLegal (Helpers.createSeededGame seed) 60
@@ -311,7 +320,7 @@ let ``monsterStats never returns negative values`` (attack, defense, attackModif
 [<Property(MaxTest = 100)>]
 let ``event history is the newest-first record read oldest first`` (seed: int) =
     let rng = System.Random(Helpers.positiveSeed seed)
-    let state = RandomPlay.walkRandomLegal rng (Helpers.createSeededGame seed) 40
+    let state = RandomPlay.randomLegalWalk rng (Helpers.createSeededGame seed) 40 |> List.last
     let history = Duel.eventHistory state
 
     Assert.Equal<Event list>(List.rev state.RecentEvents, history)
@@ -322,8 +331,29 @@ let ``event history is the newest-first record read oldest first`` (seed: int) =
 [<Property(MaxTest = 100)>]
 let ``turn number is at least one and rises by exactly one per TurnEnded`` (seed: int) =
     let rng = System.Random(Helpers.positiveSeed seed)
-    let state = RandomPlay.walkRandomLegal rng (Helpers.createSeededGame seed) 60
+    let state = RandomPlay.randomLegalWalk rng (Helpers.createSeededGame seed) 60 |> List.last
     let turnsEnded = Duel.eventHistory state |> List.filter ((=) TurnEnded) |> List.length
 
     Positive.value state.Board.TurnNumber >= 1
     && Positive.value state.Board.TurnNumber = 1 + turnsEnded
+
+[<Property(MaxTest = 300)>]
+let ``no listed target is a monster marked for destruction by battle`` (seed: int) =
+    let rng, start = RandomPlay.createSeededRandomDuel seed
+
+    let markedForBattleDestruction (state: DuelState) : CardId list =
+        match state.Board.Phase with
+        | BattlePhase (BattleStep.Damage (_, DamageTiming.AfterDamageCalculation (_, destroyed))) -> List.ofArray destroyed
+        | _ -> []
+
+    let targetsAMarkedMonster (state: DuelState) : bool =
+        let marked = markedForBattleDestruction state
+
+        Duel.actions state
+        |> List.exists (function
+            | SelectTarget (Target.Card cardId) -> List.contains cardId marked
+            | _ -> false)
+
+    RandomPlay.randomLegalWalk rng start 150
+    |> List.exists targetsAMarkedMonster
+    |> not
