@@ -244,6 +244,9 @@ module internal Game =
                     Ok (destroyEvents @ [ Activated (card.Data.id, FieldSpellZone, player) ])
             | FieldZone.MonsterZone _ -> Error (CardNotOnField card.Data.id)
 
+    let private tryFindHandCard (zones: PlayerZones) (cardId: CardId) : CardData option =
+        zones.Hand |> List.tryFind (fun card -> card.id = cardId)
+
     let private tryEffects (state: DuelState) (data: CardData) : CardEffects option =
         Map.tryFind data.id (DuelStateAccess.effects state)
 
@@ -427,15 +430,7 @@ module internal Game =
                                 |> Result.map idleAfterPhase
 
                             ChainController.enterD1 (foldGsFor afterDrawn) onDComplete (DuelStateAccess.toGameState afterDrawn)
-                            |> Result.map (fun gs -> fromGameState afterDrawn gs)
-                            |> Result.bind (fun afterWindows ->
-                                match DuelStateAccess.pendingResolution afterWindows with
-                                | Some (FastActionWindow _)
-                                | Some (CardInput _) -> Ok afterWindows
-                                | None when DuelStateAccess.phase afterWindows = MainPhase1 ->
-                                    // EnterMainPhase1 already applied (and recorded) via ResolveEvent.
-                                    Ok afterWindows
-                                | None -> foldEvents afterWindows [ EnterMainPhase1 ])))
+                            |> Result.map (fun gs -> fromGameState afterDrawn gs)))
 
     let private runEnterM2 (duelState: DuelState) (gs: GameState) : Result<GameState, DuelError> =
         ChainController.enterM2 (foldGsFor duelState) gs
@@ -617,7 +612,7 @@ module internal Game =
             DuelStateAccess.additionalVisibility state
             |> List.map (fun visibility -> visibility.card.id)
 
-        fromZones @ fromVisibility |> List.distinct
+        fromZones @ fromVisibility
 
     let createGame (rng: System.Random) (firstPlayer: PlayerId) (player1Deck: Card list) (player2Deck: Card list) : Result<DuelState, SetupError> =
         let validateDeck playerId deck =
@@ -748,7 +743,7 @@ module internal Game =
         | Some (BoardQueries.InHand player) when player = DuelStateAccess.playerTurn state ->
             let zones = PlayerPair.get player zonesMap
 
-            match zones.Hand |> List.tryFind (fun card -> card.id = cardId) with
+            match tryFindHandCard zones cardId with
             | None -> Error (CardNotInHand cardId)
             | Some handCardData ->
                 let handCard = DuelStateAccess.requireCard state handCardData
@@ -844,7 +839,7 @@ module internal Game =
                     else
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
@@ -860,7 +855,7 @@ module internal Game =
                         let player = DuelStateAccess.playerTurn state
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
@@ -1008,7 +1003,7 @@ module internal Game =
                     else
                         let zones = getPlayerTurnZones state
 
-                        match zones.Hand |> List.tryFind (fun card -> card.id = handCardId) with
+                        match tryFindHandCard zones handCardId with
                         | None -> Error (CardNotInHand handCardId)
                         | Some handCardData ->
                             let handCard = DuelStateAccess.requireCard state handCardData
