@@ -115,3 +115,44 @@ Scenario: Effective defense floors at zero for low defense Dark monster
     When the active player activates "Sword of Dark Destruction" from hand
     And the active player equips to "Weak Dark"
     Then zone 0 has effective attack 1400 and defense 0
+
+Scenario: Equip target selection rejects a face-down monster
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up Dark monster "Skull Servant" with 300 atk and 200 def
+    And zone 1 already has a face-down defense monster "Hidden" with 500 atk and 500 def
+    And the active player has spell "Sword of Dark Destruction" in hand
+    When the active player activates "Sword of Dark Destruction" from hand
+    And the active player attempts to select opponent target "Hidden"
+    Then the action fails with InvalidSelectTarget
+
+Scenario: Destroying a monster the Sword is not equipped to leaves the Sword on the field
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up Dark monster "Skull Servant" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Fighter" with 2000 atk and 1000 def
+    And opponent zone 0 already has a face-up attack monster "Victim" with 500 atk and 500 def
+    And the active player has spell "Sword of Dark Destruction" in hand
+    And the active player activates "Sword of Dark Destruction" from hand
+    And the active player equips to "Skull Servant"
+    And it is player 1's turn in Battle Phase on turn 3
+    When the active player attacks with "Fighter" targeting opponent "Victim"
+    Then opponent zone 0 is empty
+    And card "Sword of Dark Destruction" is in player 1 spell trap zone 0
+    And zone 0 has effective attack 700 and defense 0
+
+Scenario: Tributing a monster the Sword is not equipped to leaves the Sword on the field
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up Dark monster "Skull Servant" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Fodder" with 500 atk and 500 def
+    And the active player has spell "Sword of Dark Destruction" in hand
+    And the active player has level 5 monster "Big Knight" in hand
+    And the active player activates "Sword of Dark Destruction" from hand
+    And the active player equips to "Skull Servant"
+    When the active player tribute summons "Big Knight" to zone 1 tributing "Fodder"
+    Then card "Sword of Dark Destruction" is in player 1 spell trap zone 0
+    And zone 0 has effective attack 700 and defense 0

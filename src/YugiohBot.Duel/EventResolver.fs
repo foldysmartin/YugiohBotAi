@@ -31,8 +31,8 @@ module internal EventResolver =
         let zones = (PlayerPair.get player state.Zones)
 
         [
-            yield! zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card))
-            yield! zones.SpellTrapZones |> List.choose (Option.map (fun spellTrap -> spellTrap.Card))
+            yield! zones.MonsterZones |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card)
+            yield! zones.SpellTrapZones |> ZoneRow.choose (fun spellTrap -> Some spellTrap.Card)
 
             match zones.FieldZone with
             | Some fieldSpell -> yield fieldSpell.Card
@@ -58,12 +58,18 @@ module internal EventResolver =
 
     let private shouldInvokeContinuousEffect (state: GameState) (card: Card) =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) card.Data.id with
-        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
-            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) ->
+            match
+                (PlayerPair.get player state.Zones).MonsterZones
+                |> ZoneRow.tryFind (fun monster -> monster.Card.id = card.Data.id)
+            with
             | Some { Position = FaceUpAttack | FaceUpDefense } -> true
             | _ -> false
-        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
-            match (PlayerPair.get player state.Zones).SpellTrapZones.[zoneIndex] with
+        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone _)) ->
+            match
+                (PlayerPair.get player state.Zones).SpellTrapZones
+                |> ZoneRow.tryFind (fun spellTrap -> spellTrap.Card.id = card.Data.id)
+            with
             | Some { Position = FaceUp } -> true
             | _ -> false
         | Some (BoardQueries.OnField (player, FieldSpellZone)) ->

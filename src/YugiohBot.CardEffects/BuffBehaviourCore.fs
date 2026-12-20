@@ -76,8 +76,7 @@ module internal BuffBehaviourCore =
         |> PlayerPair.toList
         |> List.exists (fun (_, zones) ->
             zones.SpellTrapZones
-            |> List.choose id
-            |> List.exists (fun spellTrap ->
+            |> ZoneRow.exists (fun spellTrap ->
                 spellTrap.Card.id = sourceCardId
                 && spellTrap.Position = FaceUp
                 && spellTrap.EquippedTo.IsSome))
@@ -133,6 +132,5 @@ module internal BuffBehaviourCore =
         | ActionResolution.Resolvable resolve ->
             match resolve state with
             | head :: _ -> ActionResolution.Resolvable (fun _ -> [ head ])
-            | [] ->
-                ActionResolution.Resolvable (fun s -> reconcile s |> List.tryHead |> Option.toList)
+            | [] -> ActionResolution.Resolvable reconcile
         | other -> other

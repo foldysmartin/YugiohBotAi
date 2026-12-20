@@ -13,8 +13,8 @@ module internal ActionLabels =
             zones.Hand
             @ zones.Graveyard
             @ zones.Deck
-            @ (zones.MonsterZones |> List.choose (Option.map (fun fieldMonster -> fieldMonster.Card)))
-            @ (zones.SpellTrapZones |> List.choose (Option.map (fun spellTrap -> spellTrap.Card)))
+            @ (zones.MonsterZones |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card))
+            @ (zones.SpellTrapZones |> ZoneRow.choose (fun spellTrap -> Some spellTrap.Card))
             @ (zones.FieldZone |> Option.map (fun fieldSpell -> fieldSpell.Card) |> Option.toList)
 
         let fromZones =

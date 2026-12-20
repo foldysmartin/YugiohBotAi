@@ -97,6 +97,9 @@ type GameSteps() =
         | Resolved id when caseName = "Resolved" -> id = cardId
         | Destroyed id when caseName = "Destroyed" -> id = cardId
         | Flipped id when caseName = "Flipped" -> id = cardId
+        | Revealed id when caseName = "Revealed" -> id = cardId
+        | Unrevealed id when caseName = "Unrevealed" -> id = cardId
+        | ModificationApplied (id, _) when caseName = "ModificationApplied" -> id = cardId
         | _ -> false
 
     let historyIndicesMatching (history: Events) (predicate: Event -> bool) =
@@ -499,7 +502,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -527,7 +530,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -555,7 +558,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -583,7 +586,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -611,7 +614,7 @@ type GameSteps() =
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun i existing -> if i = int zoneIndex then Some fieldMonster else existing)
+            |> withZoneSlot (int zoneIndex) (Some fieldMonster)
 
         rememberCard card
         state <-
@@ -1340,7 +1343,7 @@ type GameSteps() =
                 withUpdatedBoard
                     current
                     { current.Board with
-                        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = playerId then int lifePoints else current) current.Board.LifePoints }
+                        LifePoints = PlayerPair.set playerId (int lifePoints) current.Board.LifePoints }
             )
 
     [<Given>]
@@ -1860,7 +1863,7 @@ type GameSteps() =
         let current = requireState ()
 
         let assertEmptyZones (player: PlayerId) =
-            Assert.Equal<List<Board.FieldMonster option>>(List.init 5 (fun _ -> None), (PlayerPair.get player current.Board.Zones).MonsterZones)
+            Assert.Equal<ZoneRow<Board.FieldMonster>>(ZoneRow.empty, (PlayerPair.get player current.Board.Zones).MonsterZones)
 
         assertEmptyZones Player1
         assertEmptyZones Player2
@@ -1871,8 +1874,7 @@ type GameSteps() =
         let player = parsePlayer playerName
         let zones = PlayerPair.get player current.Board.Zones
 
-        Assert.Equal(BoardQueries.spellTrapZoneCount, zones.SpellTrapZones.Length)
-        Assert.True(BoardQueries.allSpellTrapZonesEmpty zones)
+        Assert.Equal<ZoneRow<Board.FieldSpellTrap>>(ZoneRow.empty, zones.SpellTrapZones)
 
     [<Then>]
     member _.``player (.*) field zone is empty`` (playerName) =
@@ -1949,6 +1951,21 @@ type GameSteps() =
                     player
                     (int zoneIndex)
                     name
+            )
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) spell trap zone (.*) has face-up trap "(.*)" set on turn (.*)`` (playerName, zoneIndex, name, setOnTurn) =
+        let current = requireState ()
+
+        state <-
+            Some(
+                placeFaceUpTrapSetOnTurnInZone
+                    current
+                    (parsePlayer playerName)
+                    (int zoneIndex)
+                    name
+                    (Some (int setOnTurn))
             )
 
     [<Given>]
@@ -2314,7 +2331,7 @@ type GameSteps() =
     member _.``player (.*) has an empty spell trap zone (.*)`` (playerName, zoneIndex) =
         let current = requireState ()
         let player = parsePlayer playerName
-        Assert.True(BoardQueries.isSpellTrapZoneEmpty (PlayerPair.get player current.Board.Zones) (int zoneIndex))
+        Assert.Equal(None, zoneSlot (int zoneIndex) (PlayerPair.get player current.Board.Zones).SpellTrapZones)
 
     [<Given>]
     [<When>]
@@ -2616,6 +2633,12 @@ type GameSteps() =
         let card = findHandCardByName current (Duel.answeringPlayer current) name
         Assert.False(hasNormalSummonStarter current card.Data.id)
         Assert.False(hasSetMonsterStarter current card.Data.id)
+
+    [<Then>]
+    member _.``normal summon of "(.*)" is available`` (name) =
+        let current = requireState ()
+        let card = findHandCardByName current (Duel.answeringPlayer current) name
+        Assert.True(hasNormalSummonStarter current card.Data.id)
 
     [<Then>]
     member _.``select zone (.*) is not available`` (zoneIndex) =
@@ -3678,6 +3701,10 @@ type GameSteps() =
             )
 
     [<Then>]
+    member _.``select target actions count is (\d+)`` (count: int) =
+        Assert.Equal(count, selectTargetCardActionCount (requireState ()))
+
+    [<Then>]
     member _.``select target "(.*)" is not available`` (targetName) =
         let current = requireState ()
         let targetCardId = lookupCardId targetName
@@ -3726,6 +3753,14 @@ type GameSteps() =
             $"Expected the event history to contain {eventName}, got: {history |> List.map eventUnionName}")
 
     [<Then>]
+    member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) (\d+) times`` (eventName: string, count: int) =
+        let history = Duel.eventHistory (requireState ())
+        let actual = history |> List.filter (eventMatchesCase eventName) |> List.length
+        Assert.True(
+            (actual = count),
+            $"Expected {count} {eventName} events, got {actual}: {history |> List.map eventUnionName}")
+
+    [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) after ([A-Za-z][A-Za-z0-9]*)``
         (laterEvent: string, earlierEvent: string) =
         let history = Duel.eventHistory (requireState ())
@@ -3749,6 +3784,13 @@ type GameSteps() =
             $"Expected the event history to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
 
     [<Then>]
+    member _.``the event history does not contain ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"`` (eventName: string, cardName: string) =
+        let history = Duel.eventHistory (requireState ())
+        Assert.False(
+            history |> List.exists (eventMatchesCaseForCard eventName cardName),
+            $"Expected the event history not to contain {eventName} for \"{cardName}\", got: {history |> List.map eventUnionName}")
+
+    [<Then>]
     member _.``the event history contains ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" following ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
         (laterEvent: string, laterCard: string, earlierEvent: string, earlierCard: string) =
         let history = Duel.eventHistory (requireState ())
@@ -3765,6 +3807,31 @@ type GameSteps() =
             Assert.True(
                 later |> List.exists (fun index -> index > earliestEarlier),
                 $"Expected {laterEvent} for \"{laterCard}\" after {earlierEvent} for \"{earlierCard}\" in {history |> List.map eventUnionName}")
+
+    [<Then>]
+    member _.``the first ([A-Za-z][A-Za-z0-9]*) for "([^"]*)" comes before the first ([A-Za-z][A-Za-z0-9]*) for "([^"]*)"``
+        (earlierEvent: string, earlierCard: string, laterEvent: string, laterCard: string) =
+        let history = Duel.eventHistory (requireState ())
+        let earlierIndices = historyIndicesMatching history (eventMatchesCaseForCard earlierEvent earlierCard)
+        let laterIndices = historyIndicesMatching history (eventMatchesCaseForCard laterEvent laterCard)
+
+        match earlierIndices, laterIndices with
+        | [], _
+        | _, [] ->
+            failwith $"Expected both {earlierEvent} for \"{earlierCard}\" and {laterEvent} for \"{laterCard}\" in {history |> List.map eventUnionName}"
+        | earlier, later ->
+            Assert.True(
+                List.min earlier < List.min later,
+                $"Expected the first {earlierEvent} for \"{earlierCard}\" before the first {laterEvent} for \"{laterCard}\" in {history |> List.map eventUnionName}")
+
+    [<Given>]
+    [<When>]
+    member _.``player (.*) zone (.*) already has a face-down defense monster "(.*)" that destroys one (face-up|face-down|face-up or own) card when flipped``
+        (playerName, zoneIndex, name, targets: string)
+        =
+        let current = requireState ()
+        let flipDestroyer = testDestroysOneMatchingCardOnFlipMonster name (flipDestroyTargets targets)
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense flipDestroyer)
 
     [<Given>]
     [<When>]

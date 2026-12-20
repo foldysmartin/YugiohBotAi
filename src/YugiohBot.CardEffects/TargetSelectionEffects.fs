@@ -39,10 +39,9 @@ module internal TargetSelectionEffects =
                 ActionResolution.AwaitingInput (
                     choices,
                     fun action ->
+                        // The duel only passes one of the offered choices, each one of targetIds.
                         match action with
-                        | SelectTarget (Target.Card targetId) when List.contains targetId targetIds ->
-                            Ok (resolveTarget targetId)
-                        | SelectTarget target -> Error (InvalidSelectTarget target)
+                        | SelectTarget (Target.Card targetId) -> Ok (resolveTarget targetId)
                         | action -> Error (ActionNotAvailable action)
                 )
             )
@@ -60,21 +59,23 @@ module internal TargetSelectionEffects =
         |> PlayerPair.toList
         |> List.tryPick (fun (_, zones) ->
             zones.MonsterZones
-            |> List.tryPick (function
-                | Some monster when monster.Card.id = cardId ->
+            |> ZoneRow.tryPick (fun monster ->
+                if monster.Card.id = cardId then
                     match monster.Position with
                     | FaceDownDefense -> Some true
                     | FaceUpAttack
                     | FaceUpDefense -> Some false
-                | _ -> None)
+                else
+                    None)
             |> Option.orElse (
                 zones.SpellTrapZones
-                |> List.tryPick (function
-                    | Some spellTrap when spellTrap.Card.id = cardId ->
+                |> ZoneRow.tryPick (fun spellTrap ->
+                    if spellTrap.Card.id = cardId then
                         match spellTrap.Position with
                         | FaceDown -> Some true
                         | FaceUp -> Some false
-                    | _ -> None)
+                    else
+                        None)
             )
             |> Option.orElse (
                 match zones.FieldZone with

@@ -20,10 +20,7 @@ module internal TrapCards =
         (cardId: CardId)
         : Board.FieldSpellTrap option =
         (PlayerPair.get player state.Zones).SpellTrapZones
-        |> List.tryPick (function
-            | Some spellTrap when spellTrap.Card.id = cardId && spellTrap.Position = FaceDown ->
-                Some spellTrap
-            | _ -> None)
+        |> ZoneRow.tryFind (fun spellTrap -> spellTrap.Card.id = cardId && spellTrap.Position = FaceDown)
 
     let private canActivateTrap (card: Card) (state: Board.BoardState) =
         match BoardQueries.findCardLocation state card.Data.id with
@@ -41,8 +38,9 @@ module internal TrapCards =
             false
         else
             match BoardQueries.findCardLocation state card.Data.id with
-            | Some (BoardQueries.InHand player) when player = BoardQueries.playerTurn state ->
-                BoardQueries.emptySpellTrapZoneIndices (BoardQueries.playerTurnZones state)
+            | Some (BoardQueries.InHand _) ->
+                (BoardQueries.playerTurnZones state).SpellTrapZones
+                |> ZoneRow.emptyIndices
                 |> List.isEmpty
                 |> not
             | _ -> false
@@ -89,5 +87,5 @@ module internal TrapCards =
 
     let opponentMonsterCount (state: Board.BoardState) (controller: PlayerId) : int =
         (PlayerPair.get (opponentOf controller) state.Zones).MonsterZones
-        |> List.choose id
+        |> ZoneRow.indexed
         |> List.length

@@ -78,3 +78,24 @@ Scenario: A spell in the opponent's hand cannot be activated
     And player 2 has spell "BlueMedicine" in hand
     When the active player attempts to activate "BlueMedicine" from player 2's hand
     Then the action fails with CardNotOnField
+
+Scenario: A set spell in the opponent's spell and trap zone cannot be activated
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player has spell "BlueMedicine" in hand
+    And the active player sets spell trap "BlueMedicine" to zone 0
+    And the active player ends their turn
+    When the active player attempts to activate "BlueMedicine" from set zone
+    Then the action fails with CannotActivate
+
+Scenario: A set equip spell in the opponent's spell and trap zone cannot be activated
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up Dark monster "Skull Servant" with 300 atk and 200 def
+    And the active player has spell "Sword of Dark Destruction" in hand
+    And the active player sets spell trap "Sword of Dark Destruction" to zone 0
+    And the active player ends their turn
+    When the active player attempts to activate "Sword of Dark Destruction" from set zone
+    Then the action fails with CannotActivate

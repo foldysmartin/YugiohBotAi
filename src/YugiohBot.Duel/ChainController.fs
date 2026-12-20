@@ -79,8 +79,7 @@ module internal ChainController =
 
         let fromSpellTrap =
             zones.SpellTrapZones
-            |> List.choose id
-            |> List.choose (fun spellTrap ->
+            |> ZoneRow.choose (fun spellTrap ->
                 if spellTrap.Position = FaceDown then
                     tryTrapActivate state spellTrap.Card
                 else
@@ -354,23 +353,3 @@ module internal ChainController =
         match state.PendingResolution with
         | Some (FastActionWindow (_, _, _, onPassClose)) -> onPassClose (idle state)
         | _ -> Ok state
-
-    let isFaceUpSpellOrTrap (state: GameState) (cardId: CardId) : bool =
-        match BoardQueries.findCardLocation (boardOf state) cardId with
-        | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone index)) ->
-            match (PlayerPair.get player state.Zones).SpellTrapZones.[index] with
-            | Some { Position = FaceUp; Card = card } ->
-                match card.info with
-                | CardInfo.Spell _
-                | CardInfo.Trap _ -> true
-                | CardInfo.Monster _ -> false
-            | _ -> false
-        | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
-            match (PlayerPair.get player state.Zones).FieldZone with
-            | Some { Position = FaceUp; Card = card } ->
-                match card.info with
-                | CardInfo.Spell _
-                | CardInfo.Trap _ -> true
-                | CardInfo.Monster _ -> false
-            | _ -> false
-        | _ -> false

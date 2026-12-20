@@ -19,12 +19,12 @@ module internal SummonPipeline =
         BoardQueries.answeringPlayerZones state.AnsweringPlayer (DuelStateAccess.boardOfGameState state)
 
     let private eligibleTributeTargets (state: GameState) : CardId list =
-        getActiveZones state
-        |> BoardQueries.monstersInZone
-        |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
+        (getActiveZones state).MonsterZones
+        |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card.id)
 
     let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
-        BoardQueries.monstersInZone zones
+        zones.MonsterZones
+        |> ZoneRow.indexed
         |> List.choose (fun (zoneIndex, fieldMonster) ->
             if List.contains fieldMonster.Card.id tributedCardIds then
                 Some zoneIndex
@@ -33,43 +33,20 @@ module internal SummonPipeline =
 
     let private eligibleDestinationZones (state: GameState) (tributedSoFar: CardId list) : int list =
         let zones = getActiveZones state
-        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
+        let emptyZones = ZoneRow.emptyIndices zones.MonsterZones
         let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
         List.distinct (emptyZones @ freedZones)
 
-    let rec private chooseCombinations k items =
-        match k, items with
-        | 0, _ -> [ [] ]
-        | _, [] -> []
-        | k, item :: rest when k > 0 ->
-            let withItem = chooseCombinations (k - 1) rest |> List.map (fun combo -> item :: combo)
-            let withoutItem = chooseCombinations k rest
-            withItem @ withoutItem
-        | _ -> []
-
+    // Each tribute frees its own monster zone, so enough monsters on the field always leave a zone to
+    // summon into; a summon without tributes needs an empty zone.
     let private canReachResolved (state: GameState) (card: Card) : bool =
         match card.Data.info with
         | CardInfo.Monster (_, _, _, level, _, _) ->
-            let tributeCount = tributeCountForLevel level
-            let zones = getActiveZones state
-            let fieldMonsters = BoardQueries.monstersInZone zones
+            let monsterZones = (getActiveZones state).MonsterZones
 
-            if fieldMonsters.Length < tributeCount then
-                false
-            elif tributeCount = 0 then
-                eligibleDestinationZones state [] |> List.isEmpty |> not
-            elif tributeCount = 1 then
-                fieldMonsters
-                |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
-                |> List.exists (fun tributeId ->
-                    eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
-            else
-                let tributeIds =
-                    fieldMonsters |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
-
-                chooseCombinations 2 tributeIds
-                |> List.exists (fun pair ->
-                    eligibleDestinationZones state pair |> List.isEmpty |> not)
+            match tributeCountForLevel level with
+            | 0 -> ZoneRow.emptyIndices monsterZones |> List.isEmpty |> not
+            | tributeCount -> List.length (ZoneRow.indexed monsterZones) >= tributeCount
         | _ -> false
 
     let private isEligibleHandMonster (state: GameState) (card: Card) : bool =
@@ -123,39 +100,33 @@ module internal SummonPipeline =
         : Action -> Result<ActionResolution, DuelError> =
         fun action ->
             match action with
+            // The duel only passes one of the offered choices: a monster not yet tributed.
             | SelectTarget (Target.Card cardId) ->
-                let eligibleTributes =
-                    eligibleTributeTargets state
-                    |> List.filter (fun id -> not (List.contains id tributedSoFar))
+                let tributedAfterStep = tributedSoFar @ [ cardId ]
+                let remainingTributes = requiredTributes - tributedAfterStep.Length
 
-                if not (List.contains cardId eligibleTributes) then
-                    Error (InvalidSelectTarget (Target.Card cardId))
-                else
-                    let tributedAfterStep = tributedSoFar @ [ cardId ]
-                    let remainingTributes = requiredTributes - tributedAfterStep.Length
+                if remainingTributes > 0 then
+                    let nextTributeChoices =
+                        eligibleTributeTargets state
+                        |> List.filter (fun id -> not (List.contains id tributedAfterStep))
+                        |> List.map (fun id -> SelectTarget (Target.Card id))
 
-                    if remainingTributes > 0 then
-                        let nextTributeChoices =
-                            eligibleTributeTargets state
-                            |> List.filter (fun id -> not (List.contains id tributedAfterStep))
-                            |> List.map (fun id -> SelectTarget (Target.Card id))
-
-                        Ok (
-                            ActionResolution.AwaitingInput (
-                                nextTributeChoices,
-                                buildTributeContinueWith state card finalEvent requiredTributes tributedAfterStep starter
-                            )
+                    Ok (
+                        ActionResolution.AwaitingInput (
+                            nextTributeChoices,
+                            buildTributeContinueWith state card finalEvent requiredTributes tributedAfterStep starter
                         )
-                    else
-                        let zoneIndices = eligibleDestinationZones state tributedAfterStep
+                    )
+                else
+                    let zoneIndices = eligibleDestinationZones state tributedAfterStep
 
-                        resolveDestinationZones
-                            card
-                            state.AnsweringPlayer
-                            finalEvent
-                            tributedAfterStep
-                            zoneIndices
-                            (ActionNotAvailable starter)
+                    resolveDestinationZones
+                        card
+                        state.AnsweringPlayer
+                        finalEvent
+                        tributedAfterStep
+                        zoneIndices
+                        (ActionNotAvailable starter)
             | other -> Error (ActionNotAvailable other)
 
     let private startChain
@@ -212,8 +183,9 @@ module internal SummonPipeline =
         (tributedCardId: CardId)
         : Action -> Result<ActionResolution, DuelError> =
         fun action ->
+            // The duel only passes one of the offered choices: face-up attack or face-up defense.
             match action with
-            | SelectSummonPosition position when position = FaceUpAttack || position = FaceUpDefense ->
+            | SelectSummonPosition position ->
                 let zoneIndices = eligibleDestinationZones state [ tributedCardId ]
                 let player = state.AnsweringPlayer
 
@@ -225,24 +197,22 @@ module internal SummonPipeline =
                         Tributed tributedCardId
                         SpecialSummoned (card.Data.id, FieldZone.MonsterZone zoneIndex, player, position)
                     ])
-            | SelectSummonPosition _ -> Error (ActionNotAvailable action)
             | other -> Error (ActionNotAvailable other)
 
     let private buildSpecialSummonTributeContinueWith
         (state: GameState)
         (card: Card)
-        (eligibleTributeIds: CardId list)
         : Action -> Result<ActionResolution, DuelError> =
         fun action ->
+            // The duel only passes one of the offered choices: an eligible tribute.
             match action with
-            | SelectTarget (Target.Card cardId) when List.contains cardId eligibleTributeIds ->
+            | SelectTarget (Target.Card cardId) ->
                 Ok (
                     ActionResolution.AwaitingInput (
                         specialSummonPositionChoices,
                         buildSpecialSummonPositionContinueWith state card cardId
                     )
                 )
-            | SelectTarget (Target.Card cardId) -> Error (InvalidSelectTarget (Target.Card cardId))
             | other -> Error (ActionNotAvailable other)
 
     let declareSpecialSummon (state: GameState) (card: Card) : Result<ActionResolution, DuelError> =
@@ -256,8 +226,6 @@ module internal SummonPipeline =
             let eligibleTributes =
                 card.Effects.specialSummonTributes board
                 |> List.map (fun fieldMonster -> fieldMonster.Card.id)
-                |> List.filter (fun tributeId ->
-                    eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
 
             if List.isEmpty eligibleTributes then
                 Error (ActionNotAvailable (SpecialSummon card.Data.id))
@@ -267,6 +235,6 @@ module internal SummonPipeline =
                 Ok (
                     ActionResolution.AwaitingInput (
                         tributeChoices,
-                        buildSpecialSummonTributeContinueWith state card eligibleTributes
+                        buildSpecialSummonTributeContinueWith state card
                     )
                 )

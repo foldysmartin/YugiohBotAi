@@ -79,11 +79,11 @@ let playerZones (state: DuelState) (player: PlayerId) : Board.PlayerZones =
 
 let setPlayerZones (state: DuelState) (player: PlayerId) (zones: Board.PlayerZones) : Board.BoardState =
     { state.Board with
-        Zones = PlayerPair.mapByPlayer (fun owner current -> if owner = player then zones else current) state.Board.Zones }
+        Zones = PlayerPair.set player zones state.Board.Zones }
 
 let setPlayerLifePoints (state: DuelState) (player: PlayerId) (lifePoints: int) : Board.BoardState =
     { state.Board with
-        LifePoints = PlayerPair.mapByPlayer (fun owner current -> if owner = player then lifePoints else current) state.Board.LifePoints }
+        LifePoints = PlayerPair.set player lifePoints state.Board.LifePoints }
 
 let deckCount (state: DuelState) (player: PlayerId) : int =
     (playerZones state player).Deck.Length
@@ -91,7 +91,19 @@ let deckCount (state: DuelState) (player: PlayerId) : int =
 let handCount (state: DuelState) (player: PlayerId) : int =
     (playerZones state player).Hand.Length
 
-let buildMonsterZones () = List.init 5 (fun _ -> None)
+/// <summary>Reads a zone slot; a fixture asking for an invalid index is a test bug, so it fails loudly.</summary>
+let zoneSlot (zoneIndex: int) (row: ZoneRow<'T>) : 'T option =
+    match ZoneRow.item zoneIndex row with
+    | Ok slot -> slot
+    | Error error -> failwith $"Invalid zone index in fixture: {error}"
+
+/// <summary>Replaces a zone slot; a fixture asking for an invalid index is a test bug, so it fails loudly.</summary>
+let withZoneSlot (zoneIndex: int) (slot: 'T option) (row: ZoneRow<'T>) : ZoneRow<'T> =
+    match ZoneRow.updateAt zoneIndex slot row with
+    | Ok updated -> updated
+    | Error error -> failwith $"Invalid zone index in fixture: {error}"
+
+let buildMonsterZones () : ZoneRow<Board.FieldMonster> = ZoneRow.empty
 
 let defaultLifePoints: PlayerPair<int> =
     { Player1 = 8000; Player2 = 8000 }
@@ -105,7 +117,7 @@ let private emptyPlayerZones : Board.PlayerZones =
     { Deck = []
       Hand = []
       MonsterZones = buildMonsterZones ()
-      SpellTrapZones = List.init 5 (fun _ -> None)
+      SpellTrapZones = ZoneRow.empty
       FieldZone = None
       Graveyard = []
       NormalSummonOnTurn = None }
@@ -131,12 +143,12 @@ let private cardDataById (zones: PlayerPair<Board.PlayerZones>) (visibility: Boa
 
                 let map =
                     playerZones.MonsterZones
-                    |> List.choose id
+                    |> ZoneRow.choose Some
                     |> List.fold (fun m monster -> addData m monster.Card) map
 
                 let map =
                     playerZones.SpellTrapZones
-                    |> List.choose id
+                    |> ZoneRow.choose Some
                     |> List.fold (fun m spellTrap -> addData m spellTrap.Card) map
 
                 match playerZones.FieldZone with
@@ -201,7 +213,7 @@ let private rebindFixtureState (state: DuelState) (zones: PlayerPair<Board.Playe
 
 /// Rebinds after replacing one player's zones; the other player's zones are untouched.
 let withUpdatedZones (state: DuelState) (updatedZones: Board.PlayerZones) (player: PlayerId) : DuelState =
-    rebindFixtureState state (PlayerPair.mapByPlayer (fun owner current -> if owner = player then updatedZones else current) state.Board.Zones)
+    rebindFixtureState state (PlayerPair.set player updatedZones state.Board.Zones)
 
 let withUpdatedBoard (state: DuelState) (board: Board.BoardState) : DuelState =
     rebindFixtureBoard state board state.AnsweringPlayer
@@ -292,7 +304,7 @@ let placeMonsterInZoneWithStatsAndFlags
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -346,20 +358,19 @@ let placeMonsterWithModifiers
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
 let effectiveMonsterStats (state: DuelState) (player: PlayerId) (zoneIndex: int) : int * int =
-    match (playerZones state player).MonsterZones.[zoneIndex] with
+    match zoneSlot zoneIndex (playerZones state player).MonsterZones with
     | None -> failwith $"No monster in player {player} zone {zoneIndex}"
     | Some monster -> BoardQueries.monsterStats monster
 
 let monsterZoneAt (state: DuelState) (player: PlayerId) (zoneIndex: int) : Board.FieldMonster option =
-    if zoneIndex < 0 || zoneIndex >= List.length (playerZones state player).MonsterZones then
-        None
-    else
-        (playerZones state player).MonsterZones.[zoneIndex]
+    match ZoneRow.item zoneIndex (playerZones state player).MonsterZones with
+    | Ok slot -> slot
+    | Error _ -> None
 
 let cardIdFromActivePlayerMonsterZone (state: DuelState) (zoneIndex: int) : CardId option =
     monsterZoneAt state (Duel.answeringPlayer state) zoneIndex
@@ -724,6 +735,27 @@ let testNeverActivatableFieldSpell (name: string) : Card =
     |> Spell.Field.build
     |> withTestEffects name (fun _ effects -> { effects with canActivate = fun _ -> false })
 
+/// <summary>Test-only Equip Spell with no buff, so only the base equip activation rules apply.</summary>
+let testEquipSpellWithNoEffect (name: string) : Card =
+    Spell.Equip.create name
+    |> Spell.Equip.build
+    |> registerTestCard name
+
+/// <summary>Field target filter named in a destroy-on-flip step: face-up, face-down, or face-up or own.</summary>
+let flipDestroyTargets (targets: string) : FieldTargetFilter =
+    match targets with
+    | "face-up" -> Filters.Field.faceUp
+    | "face-down" -> Filters.Field.faceDown
+    | "face-up or own" -> Filters.Field.anyOf [ Filters.Field.faceUp; Filters.Field.controlledByActivePlayer ]
+    | other -> failwith $"Unknown destroy-on-flip targets: {other}"
+
+/// <summary>Test-only flip monster that destroys one card chosen from <paramref name="targets"/>.</summary>
+let testDestroysOneMatchingCardOnFlipMonster (name: string) (targets: FieldTargetFilter) : Card =
+    create name 2 500 500 Warrior Earth
+    |> withFlip (destroyOneMatching None targets)
+    |> build
+    |> registerTestCard name
+
 let private findSpellCatalogKey (name: string) : string option =
     Cards.all
     |> List.tryPick (function
@@ -758,6 +790,7 @@ let spellCardForHand (name: string) : Card =
     | None ->
         match name with
         | "BlueMed" -> blueMedicineCard name
+        | "Equip With No Effect" -> testEquipSpellWithNoEffect name
         | _ -> failwith $"Unknown spell name for hand: {name}"
 
 let trapCardForHand (name: string) : Card =
@@ -804,7 +837,7 @@ let placeTypedMonsterInZoneWithStats
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -875,7 +908,7 @@ let appendModificationsToMonsterInZone
     (zoneIndex: int)
     (modifications: Modification list)
     : DuelState =
-    match (playerZones state player).MonsterZones.[zoneIndex] with
+    match zoneSlot zoneIndex (playerZones state player).MonsterZones with
     | None -> failwith $"Expected a monster in zone {zoneIndex}"
     | Some monster ->
         let zones = (playerZones state player)
@@ -887,8 +920,7 @@ let appendModificationsToMonsterInZone
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun index existing ->
-                if index = zoneIndex then Some updatedMonster else existing)
+            |> withZoneSlot zoneIndex (Some updatedMonster)
 
         withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -898,7 +930,7 @@ let removeModificationsFromSourceInZone
     (zoneIndex: int)
     (sourceCard: CardId)
     : DuelState =
-    match (playerZones state player).MonsterZones.[zoneIndex] with
+    match zoneSlot zoneIndex (playerZones state player).MonsterZones with
     | None -> failwith $"Expected a monster in zone {zoneIndex}"
     | Some monster ->
         let zones = (playerZones state player)
@@ -918,8 +950,7 @@ let removeModificationsFromSourceInZone
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun index existing ->
-                if index = zoneIndex then Some updatedMonster else existing)
+            |> withZoneSlot zoneIndex (Some updatedMonster)
 
         withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -937,8 +968,7 @@ let remapMonsterTestSourceTo (state: DuelState) (monsterCardId: CardId) (newSour
 
         let updatedMonsterZones =
             zones.MonsterZones
-            |> List.mapi (fun index existing ->
-                if index = zoneIndex then Some updatedMonster else existing)
+            |> withZoneSlot zoneIndex (Some updatedMonster)
 
         withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -998,7 +1028,7 @@ let placeFaceUpSpellTrapEquippedTo
 
     let updatedSpellTrapZones =
         zones.SpellTrapZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+        |> withZoneSlot zoneIndex (Some fieldSpellTrap)
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
@@ -1154,7 +1184,7 @@ let placeTypedMonsterInZoneWithStatsAndAttribute
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -1206,12 +1236,12 @@ let placeBladeflyMonsterInZoneWithStats
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun i existing -> if i = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
 let spellTrapZoneAt (state: DuelState) (player: PlayerId) (zoneIndex: int) : Board.FieldSpellTrap option =
-    (playerZones state player).SpellTrapZones.[zoneIndex]
+    zoneSlot zoneIndex (playerZones state player).SpellTrapZones
 
 let fieldZoneAt (state: DuelState) (player: PlayerId) : Board.FieldSpellTrap option =
     (playerZones state player).FieldZone
@@ -1237,7 +1267,7 @@ let placeSpellTrapInZone
 
     let updatedSpellTrapZones =
         zones.SpellTrapZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+        |> withZoneSlot zoneIndex (Some fieldSpellTrap)
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
@@ -1264,22 +1294,23 @@ let placeFaceDownTrapInZone
 
     let updatedSpellTrapZones =
         zones.SpellTrapZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+        |> withZoneSlot zoneIndex (Some fieldSpellTrap)
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
-let placeFaceUpTrapInZone
+let placeFaceUpTrapSetOnTurnInZone
     (state: DuelState)
     (player: PlayerId)
     (zoneIndex: int)
     (name: string)
+    (setOnTurn: int option)
     : DuelState =
     let card = trapCardForHand name
 
     let fieldSpellTrap: FieldSpellTrap = {
         Card = card.Data
         Position = FaceUp
-        SetOnTurn = None
+        SetOnTurn = setOnTurn
         EquippedTo = None
         ActivatedOnTurn = Some state.Board.TurnNumber
     }
@@ -1288,9 +1319,12 @@ let placeFaceUpTrapInZone
 
     let updatedSpellTrapZones =
         zones.SpellTrapZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+        |> withZoneSlot zoneIndex (Some fieldSpellTrap)
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
+
+let placeFaceUpTrapInZone (state: DuelState) (player: PlayerId) (zoneIndex: int) (name: string) : DuelState =
+    placeFaceUpTrapSetOnTurnInZone state player zoneIndex name None
 
 let placeFaceDownCardInSpellTrapZone
     (state: DuelState)
@@ -1311,7 +1345,7 @@ let placeFaceDownCardInSpellTrapZone
 
     let updatedSpellTrapZones =
         zones.SpellTrapZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldSpellTrap else existing)
+        |> withZoneSlot zoneIndex (Some fieldSpellTrap)
 
     withUpdatedZones state { zones with SpellTrapZones = updatedSpellTrapZones } player
 
@@ -1398,9 +1432,7 @@ let findFieldSpellTrapByCardId (state: DuelState) (cardId: CardId) : Board.Field
     |> PlayerPair.toList
     |> List.tryPick (fun (_, zones) ->
         zones.SpellTrapZones
-        |> List.tryPick (function
-            | Some spellTrap when spellTrap.Card.id = cardId -> Some spellTrap
-            | _ -> None)
+        |> ZoneRow.tryFind (fun spellTrap -> spellTrap.Card.id = cardId)
         |> Option.orElse (
             match zones.FieldZone with
             | Some fieldSpell when fieldSpell.Card.id = cardId -> Some fieldSpell
@@ -1429,11 +1461,11 @@ let cardOnField (state: DuelState) (cardName: string) : Card =
 
     match BoardQueries.findCardLocation state.Board cardId with
     | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) ->
-        match (playerZones state player).MonsterZones.[zoneIndex] with
+        match zoneSlot zoneIndex (playerZones state player).MonsterZones with
         | Some fieldMonster -> DuelStateAccess.requireCard state fieldMonster.Card
         | None -> failwith $"Expected card {cardName} in monster zone {zoneIndex}"
     | Some (BoardQueries.OnField (player, FieldZone.SpellTrapZone zoneIndex)) ->
-        match (playerZones state player).SpellTrapZones.[zoneIndex] with
+        match zoneSlot zoneIndex (playerZones state player).SpellTrapZones with
         | Some spellTrap -> DuelStateAccess.requireCard state spellTrap.Card
         | None -> failwith $"Expected card {cardName} in spell trap zone {zoneIndex}"
     | Some (BoardQueries.OnField (player, FieldSpellZone)) ->
@@ -1549,7 +1581,7 @@ let private placeBigEyeMonsterInZoneWithCard
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 
@@ -1619,7 +1651,7 @@ let private placeCatalogMonsterInZoneWithCard
 
     let updatedMonsterZones =
         zones.MonsterZones
-        |> List.mapi (fun index existing -> if index = zoneIndex then Some fieldMonster else existing)
+        |> withZoneSlot zoneIndex (Some fieldMonster)
 
     withUpdatedZones state { zones with MonsterZones = updatedMonsterZones } player
 

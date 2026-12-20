@@ -203,6 +203,21 @@ module Filters =
     val hasEquip: EquipFilter -> Filter
 
     /// <summary>
+    /// Returns field monsters that have no equip matching <paramref name="equipFilter"/>.
+    /// </summary>
+    /// <param name="equipFilter">Equip attachment predicate that must match none of the monster's equips.</param>
+    /// <returns>A <see cref="T:YugiohBot.CardEffects.Filter"/> listing monsters without a matching equip.</returns>
+    /// <remarks>
+    /// Delegates to internal filter implementation. The complement of
+    /// <see cref="M:YugiohBot.CardEffects.Filters.hasEquip(YugiohBot.CardEffects.EquipFilter)"/> over all field monsters;
+    /// a monster with no equips at all always matches.
+    /// </remarks>
+    /// <seealso cref="T:YugiohBot.CardEffects.EquipFilter"/>
+    /// <seealso cref="T:YugiohBot.CardEffects.Filter"/>
+    /// <seealso cref="M:YugiohBot.CardEffects.Filters.hasEquip(YugiohBot.CardEffects.EquipFilter)"/>
+    val hasNoEquip: EquipFilter -> Filter
+
+    /// <summary>
     /// Returns spell/trap zone occupants whose printed name equals <paramref name="name"/>.
     /// </summary>
     /// <param name="name">Expected printed card name.</param>

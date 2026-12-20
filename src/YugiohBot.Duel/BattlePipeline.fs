@@ -19,17 +19,16 @@ module internal BattlePipeline =
     }
 
     let findDefender (state: GameState) (defenderCardId: CardId) : Result<Board.FieldMonster, DuelError> =
-        let playerTurn = state.PlayerTurn
-        let defenderPlayer = opponentOf playerTurn
-
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) defenderCardId with
-        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = playerTurn ->
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) when player = state.PlayerTurn ->
             Error (CannotAttackOwnMonster defenderCardId)
-        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone zoneIndex)) when player = defenderPlayer ->
-            match (PlayerPair.get player state.Zones).MonsterZones.[zoneIndex] with
+        | Some (BoardQueries.OnField (player, FieldZone.MonsterZone _)) ->
+            match
+                (PlayerPair.get player state.Zones).MonsterZones
+                |> ZoneRow.tryFind (fun monster -> monster.Card.id = defenderCardId)
+            with
             | Some defender -> Ok defender
             | None -> Error (DefenderNotFound defenderCardId)
-        | Some (BoardQueries.OnField (_, FieldZone.MonsterZone _)) -> Error (DefenderNotFound defenderCardId)
         | _ -> Error (DefenderNotFound defenderCardId)
 
     let private damageCalculationEvents
@@ -118,10 +117,7 @@ module internal BattlePipeline =
             | _ -> []
 
     let private restorePlayerTurnAnsweringPlayer (state: GameState) : GameState =
-        if state.AnsweringPlayer <> state.PlayerTurn then
-            { state with AnsweringPlayer = state.PlayerTurn }
-        else
-            state
+        { state with AnsweringPlayer = state.PlayerTurn }
 
     let private finishDamageStep
         (hooks: Hooks)

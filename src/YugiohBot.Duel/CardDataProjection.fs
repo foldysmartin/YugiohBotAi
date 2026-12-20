@@ -100,7 +100,7 @@ module internal CardDataProjection =
             Effects = pre.Effects
         }
 
-    let applyBoardEvents (state: GameState) (events: Events) : Result<GameState, Board.BoardError> =
+    let applyBoardEvents (state: GameState) (events: Events) : Result<GameState, BoardError> =
         let board = ofGameStateBoardFields state
 
         match Board.apply board events with

@@ -137,3 +137,69 @@ Scenario: Battle flip destroys Set Trap without a chain
     And player 2 graveyard top is "Just Desserts"
     And the chain is empty
     And no pending resolution is open
+
+Scenario: Destroying a Set Trap reveals it before it is destroyed
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    And the active player selects target "Just Desserts"
+    Then the event history contains Revealed for "Just Desserts"
+    And the event history contains Destroyed for "Just Desserts"
+
+Scenario: Destroying a face-up Trap does not reveal it
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-up trap "Just Desserts"
+    When the active player flips monster in zone 0
+    And the active player selects target "Just Desserts"
+    Then the event history does not contain Revealed for "Just Desserts"
+    And the event history contains Destroyed for "Just Desserts"
+
+Scenario: A Set Spell chosen as a target is revealed and then hidden again
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-down spell "Blue Medicine"
+    When the active player flips monster in zone 0
+    And the active player selects target "Blue Medicine"
+    Then the event history contains Revealed for "Blue Medicine"
+    And the event history contains Unrevealed for "Blue Medicine"
+    And the event history does not contain Destroyed for "Blue Medicine"
+
+Scenario: A face-up field spell elsewhere does not change how a Set Trap is revealed
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 1 field zone has face-up field spell "Forest"
+    And player 2 spell trap zone 0 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    And the active player selects target "Just Desserts"
+    Then the event history contains Revealed for "Just Desserts"
+
+Scenario: Reaper target selection rejects a card that is not a legal target
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And the active player ends their turn
+    And the active player ends their turn
+    And zone 0 already has a face-down defense reaper of the cards monster "Reaper of the Cards"
+    And player 2 spell trap zone 0 has face-up spell "Blue Medicine"
+    And player 2 spell trap zone 1 has face-down trap "Just Desserts" set on turn 0
+    When the active player flips monster in zone 0
+    And the active player attempts to select opponent target "Blue Medicine"
+    Then the action fails with InvalidSelectTarget

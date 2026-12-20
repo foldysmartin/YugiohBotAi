@@ -14,53 +14,16 @@ module internal Summon =
     let private getActiveZones (state: Board.BoardState) =
         BoardQueries.answeringPlayerZones state.PlayerTurn state
 
-    let private zoneIndicesFreedByTributes (zones: Board.PlayerZones) (tributedCardIds: CardId list) : int list =
-        BoardQueries.monstersInZone zones
-        |> List.choose (fun (zoneIndex, fieldMonster) ->
-            if List.contains fieldMonster.Card.id tributedCardIds then
-                Some zoneIndex
-            else
-                None)
-
-    let private eligibleDestinationZones (state: Board.BoardState) (tributedSoFar: CardId list) : int list =
-        let zones = getActiveZones state
-        let emptyZones = BoardQueries.emptyMonsterZoneIndices zones
-        let freedZones = zoneIndicesFreedByTributes zones tributedSoFar
-        List.distinct (emptyZones @ freedZones)
-
-    let rec private chooseCombinations k items =
-        match k, items with
-        | 0, _ -> [ [] ]
-        | _, [] -> []
-        | k, item :: rest when k > 0 ->
-            let withItem = chooseCombinations (k - 1) rest |> List.map (fun combo -> item :: combo)
-            let withoutItem = chooseCombinations k rest
-            withItem @ withoutItem
-        | _ -> []
-
+    // Each tribute frees its own monster zone, so enough monsters on the field always leave a zone to
+    // summon into; a summon without tributes needs an empty zone.
     let private canReachResolved (state: Board.BoardState) (card: Card) : bool =
         match card.Data.info with
         | CardInfo.Monster (_, _, _, level, _, _) ->
-            let tributeCount = tributeCountForLevel level
-            let zones = getActiveZones state
-            let fieldMonsters = BoardQueries.monstersInZone zones
+            let monsterZones = (getActiveZones state).MonsterZones
 
-            if fieldMonsters.Length < tributeCount then
-                false
-            elif tributeCount = 0 then
-                eligibleDestinationZones state [] |> List.isEmpty |> not
-            elif tributeCount = 1 then
-                fieldMonsters
-                |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
-                |> List.exists (fun tributeId ->
-                    eligibleDestinationZones state [ tributeId ] |> List.isEmpty |> not)
-            else
-                let tributeIds =
-                    fieldMonsters |> List.map (snd >> fun fieldMonster -> fieldMonster.Card.id)
-
-                chooseCombinations 2 tributeIds
-                |> List.exists (fun pair ->
-                    eligibleDestinationZones state pair |> List.isEmpty |> not)
+            match tributeCountForLevel level with
+            | 0 -> ZoneRow.emptyIndices monsterZones |> List.isEmpty |> not
+            | tributeCount -> List.length (ZoneRow.indexed monsterZones) >= tributeCount
         | _ -> false
 
     let private isEligibleHandMonster (state: Board.BoardState) (card: Card) : bool =

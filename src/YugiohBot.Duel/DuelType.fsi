@@ -79,8 +79,8 @@ type DuelError =
     /// rejected a mechanical event.
     /// </summary>
     /// <param name="error">The board-layer failure.</param>
-    /// <seealso cref="T:YugiohBot.Board.Board.BoardError"/>
-    | BoardApply of error: Board.BoardError
+    /// <seealso cref="T:YugiohBot.Board.BoardError"/>
+    | BoardApply of error: BoardError
     /// <summary>
     /// A <c>TurnEnded</c> trigger returned <see cref="F:YugiohBot.Duel.ActionResolution.AwaitingInput"/>
     /// or would open a chain. Post-<c>TurnEnded</c> triggers must resolve as direct event folds only.

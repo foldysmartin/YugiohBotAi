@@ -13,7 +13,7 @@ module internal FiltersImpl =
     let allFieldMonsters (state: Board.BoardState) : Board.FieldMonster list =
         state.Zones
         |> PlayerPair.toList
-        |> List.collect (fun (_, zones) -> zones.MonsterZones |> List.choose id)
+        |> List.collect (fun (_, zones) -> zones.MonsterZones |> ZoneRow.choose Some)
 
     let allFieldSpellTrapsWithController (state: Board.BoardState) : (PlayerId * Board.FieldSpellTrap) list =
         state.Zones
@@ -21,8 +21,7 @@ module internal FiltersImpl =
         |> List.collect (fun (player, zones) ->
             let fromSpellTrapZones =
                 zones.SpellTrapZones
-                |> List.choose id
-                |> List.map (fun spellTrap -> player, spellTrap)
+                |> ZoneRow.choose (fun spellTrap -> Some (player, spellTrap))
 
             let fromFieldZone =
                 match zones.FieldZone with
@@ -76,7 +75,7 @@ module internal FiltersImpl =
         fun state ->
             PlayerPair.get state.PlayerTurn state.Zones
             |> fun zones -> zones.MonsterZones
-            |> List.choose id
+            |> ZoneRow.choose Some
 
     let private fieldControlledByActivePlayer : FieldTargetFilter =
         fun state _source ->
@@ -88,8 +87,7 @@ module internal FiltersImpl =
             PlayerPair.get (opponentOf state.PlayerTurn) state.Zones
             |> fun zones ->
                 zones.MonsterZones
-                |> List.choose id
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
+                |> ZoneRow.choose (fun fieldMonster -> Some fieldMonster.Card.id)
 
     let monster : FieldTargetFilter =
         fun state _source ->
@@ -109,7 +107,7 @@ module internal FiltersImpl =
     let private allSpellTrapZoneOccupants (state: Board.BoardState) : Board.FieldSpellTrap list =
         state.Zones
         |> PlayerPair.toList
-        |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> List.choose id)
+        |> List.collect (fun (_, zones) -> zones.SpellTrapZones |> ZoneRow.choose Some)
 
     let private fieldTargetIds (spellTraps: Board.FieldSpellTrap list) =
         spellTraps |> List.map (fun spellTrap -> spellTrap.Card.id)
@@ -159,20 +157,13 @@ module internal FiltersImpl =
 
             monsterIds @ spellTrapIds
 
+    // A trap only ever sits in a spell/trap zone, so the monster zones are not searched.
     let private isTrap : FieldTargetFilter =
         fun state _source ->
-            let monsterIds =
-                allFieldMonsters state
-                |> List.filter (fun fieldMonster -> isTrapCard fieldMonster.Card)
-                |> List.map (fun fieldMonster -> fieldMonster.Card.id)
-
-            let spellTrapIds =
-                allFieldSpellTrapsWithController state
-                |> List.map snd
-                |> List.filter (fun spellTrap -> isTrapCard spellTrap.Card)
-                |> fieldTargetIds
-
-            monsterIds @ spellTrapIds
+            allFieldSpellTrapsWithController state
+            |> List.map snd
+            |> List.filter (fun spellTrap -> isTrapCard spellTrap.Card)
+            |> fieldTargetIds
 
     let private inSpellTrapZone : FieldTargetFilter =
         fun state _source ->
@@ -255,12 +246,9 @@ module internal FiltersImpl =
         (controller: PlayerId)
         (activatedOn: int)
         : int =
-        if state.TurnNumber <= activatedOn then
-            0
-        else
-            [ activatedOn + 1 .. state.TurnNumber ]
-            |> List.filter (fun turn -> ownerOfTurn state turn = controller)
-            |> List.length
+        [ activatedOn + 1 .. state.TurnNumber ]
+        |> List.filter (fun turn -> ownerOfTurn state turn = controller)
+        |> List.length
 
     let turnsSinceActivatedAtLeast (minimum: int) : EquipFilter =
         fun state ->
@@ -309,3 +297,10 @@ module internal FiltersImpl =
 
             allFieldMonsters state
             |> List.filter (fun fieldMonster -> Set.contains fieldMonster.Card.id equippedMonsterIds)
+
+    let hasNoEquip (equipFilter: EquipFilter) : Filter =
+        fun state ->
+            let monstersWithEquip = byCardId (hasEquip equipFilter state)
+
+            allFieldMonsters state
+            |> List.filter (fun fieldMonster -> not (Set.contains fieldMonster.Card.id monstersWithEquip))

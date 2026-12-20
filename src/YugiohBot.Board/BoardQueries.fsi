@@ -26,15 +26,6 @@ module BoardQueries =
     /// <summary>Locates a card by id across all players' zones.</summary>
     val findCardLocation: BoardState -> CardId -> BoardCardLocation option
 
-    /// <summary>Returns zero-based monster zone indices that are empty.</summary>
-    val emptyMonsterZoneIndices: PlayerZones -> int list
-
-    /// <summary>Returns zero-based spell/trap zone indices that are empty.</summary>
-    val emptySpellTrapZoneIndices: PlayerZones -> int list
-
-    /// <summary>Returns occupied monster zones with their zero-based indices.</summary>
-    val monstersInZone: PlayerZones -> (int * FieldMonster) list
-
     /// <summary>Whether the answering player may still normal summon or set this turn.</summary>
     val canNormalSummonOrSet: answeringPlayer: PlayerId -> BoardState -> bool
 
@@ -43,15 +34,6 @@ module BoardQueries =
 
     /// <summary>Whether the board is in an idle battle step.</summary>
     val isBattlePhaseIdle: BoardState -> bool
-
-    /// <summary>Number of spell/trap zones each player has.</summary>
-    val spellTrapZoneCount: int
-
-    /// <summary>Whether a specific spell/trap zone is empty.</summary>
-    val isSpellTrapZoneEmpty: PlayerZones -> zoneIndex: int -> bool
-
-    /// <summary>Whether all spell/trap zones are empty.</summary>
-    val allSpellTrapZonesEmpty: PlayerZones -> bool
 
     /// <summary>Whether the field spell zone is empty.</summary>
     val isFieldZoneEmpty: PlayerZones -> bool

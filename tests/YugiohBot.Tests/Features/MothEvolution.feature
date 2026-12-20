@@ -206,3 +206,46 @@ Scenario: SpecialSummon tribute offers only filter-eligible Petit Moth
     When the active player special summons "Larvae Moth"
     Then available actions include tribute of "Petit Moth"
     And tribute of "Soldier" is not available
+
+Scenario: Special summon tribute selection rejects an ineligible monster
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Soldier" with 1000 atk and 1000 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    And the active player attempts to select opponent target "Soldier"
+    Then the action fails with InvalidSelectTarget
+
+Scenario: Another equip on Petit Moth does not count as Cocoon of Evolution
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And player 1 spell trap zone 0 has face-up "Sword of Dark Destruction" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    Then the active player is player 1
+    And SpecialSummon is not available for "Larvae Moth"
+
+Scenario: Larvae SpecialSummon is available with every monster zone full
+    Given player 1 has a deck of 40 cards
+    And player 2 has a deck of 40 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And zone 1 already has a face-up attack monster "Filler One" with 100 atk and 100 def
+    And zone 2 already has a face-up attack monster "Filler Two" with 100 atk and 100 def
+    And zone 3 already has a face-up attack monster "Filler Three" with 100 atk and 100 def
+    And zone 4 already has a face-up attack monster "Filler Four" with 100 atk and 100 def
+    And player 1 spell trap zone 0 has face-up "Cocoon of Evolution" equipped to "Petit Moth" activated on turn 1
+    And the active player has catalog monster "Larvae Moth" in hand
+    And turns advance until turn 5
+    When the active player special summons "Larvae Moth"
+    And the active player tributes "Petit Moth"
+    And the active player selects summon position Face-Up Attack
+    Then available actions include select zone 0
+    When the active player selects zone 0
+    Then zone 0 has a face-up attack monster "Larvae Moth"

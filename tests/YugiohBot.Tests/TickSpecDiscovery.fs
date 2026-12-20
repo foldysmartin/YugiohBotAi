@@ -211,3 +211,7 @@ let ``Mid-chain Card Input`` (scenario: XunitSerializableScenario) =
 [<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.ContinuousEffects.feature")>]
 let ``Continuous Effects`` (scenario: XunitSerializableScenario) =
     source.RunScenario(scenario)
+
+[<Theory; MemberData("scenarios", "YugiohBot.Tests.Features.FieldTargetFilters.feature")>]
+let ``Field Target Filters`` (scenario: XunitSerializableScenario) =
+    source.RunScenario(scenario)

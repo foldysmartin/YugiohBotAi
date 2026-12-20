@@ -22,20 +22,17 @@ module BoardQueries =
         else
             let monsterZone =
                 zones.MonsterZones
-                |> List.mapi (fun index monster ->
-                    monster |> Option.bind (fun fieldMonster -> if fieldMonster.Card.id = cardId then Some index else None))
-                |> List.tryPick id
+                |> ZoneRow.indexed
+                |> List.tryPick (fun (index, fieldMonster) -> if fieldMonster.Card.id = cardId then Some index else None)
 
             match monsterZone with
             | Some zoneIndex -> Some (OnField (player, FieldZone.MonsterZone zoneIndex))
             | None ->
                 let spellTrapZone =
                     zones.SpellTrapZones
-                    |> List.mapi (fun index spellTrap ->
-                        spellTrap
-                        |> Option.bind (fun fieldSpellTrap ->
-                            if fieldSpellTrap.Card.id = cardId then Some index else None))
-                    |> List.tryPick id
+                    |> ZoneRow.indexed
+                    |> List.tryPick (fun (index, fieldSpellTrap) ->
+                        if fieldSpellTrap.Card.id = cardId then Some index else None)
 
                 match spellTrapZone with
                 | Some zoneIndex -> Some (OnField (player, FieldZone.SpellTrapZone zoneIndex))
@@ -54,21 +51,6 @@ module BoardQueries =
         PlayerPair.toList state.Zones
         |> List.tryPick (fun (player, zones) -> findInPlayerZones player zones cardId)
 
-    let emptyMonsterZoneIndices (zones: PlayerZones) =
-        zones.MonsterZones
-        |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
-        |> List.choose id
-
-    let emptySpellTrapZoneIndices (zones: PlayerZones) =
-        zones.SpellTrapZones
-        |> List.mapi (fun index zone -> if zone.IsNone then Some index else None)
-        |> List.choose id
-
-    let monstersInZone (zones: PlayerZones) =
-        zones.MonsterZones
-        |> List.mapi (fun index monster -> monster |> Option.map (fun fieldMonster -> index, fieldMonster))
-        |> List.choose id
-
     let canNormalSummonOrSet (answeringPlayer: PlayerId) (state: BoardState) =
         let zones = PlayerPair.get answeringPlayer state.Zones
         zones.NormalSummonOnTurn <> Some state.TurnNumber
@@ -78,14 +60,6 @@ module BoardQueries =
 
     let isBattlePhaseIdle (state: BoardState) =
         state.Phase = BattlePhase BattleStep.Battle
-
-    let spellTrapZoneCount = 5
-
-    let isSpellTrapZoneEmpty (zones: PlayerZones) (zoneIndex: int) =
-        zones.SpellTrapZones.[zoneIndex].IsNone
-
-    let allSpellTrapZonesEmpty (zones: PlayerZones) =
-        zones.SpellTrapZones |> List.forall Option.isNone
 
     let isFieldZoneEmpty (zones: PlayerZones) =
         zones.FieldZone.IsNone
@@ -135,11 +109,9 @@ module BoardQueries =
         PlayerPair.toList state.Zones
         |> List.tryPick (fun (player, zones) ->
             zones.MonsterZones
-            |> List.mapi (fun index monster ->
-                monster
-                |> Option.bind (fun fieldMonster ->
-                    if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
-            |> List.tryPick id)
+            |> ZoneRow.indexed
+            |> List.tryPick (fun (index, fieldMonster) ->
+                if fieldMonster.Card.id = cardId then Some (player, index, fieldMonster) else None))
 
     let private equippedToInZones (zonesMap: PlayerPair<PlayerZones>) (equipCardId: CardId) : CardId option =
         let fromSpellTrapZones =
@@ -147,8 +119,7 @@ module BoardQueries =
             |> PlayerPair.toList
             |> List.tryPick (fun (_, zones) ->
                 zones.SpellTrapZones
-                |> List.choose id
-                |> List.tryFind (fun spellTrap ->
+                |> ZoneRow.tryFind (fun spellTrap ->
                     spellTrap.Card.id = equipCardId && spellTrap.EquippedTo.IsSome)
                 |> Option.bind (fun spellTrap -> spellTrap.EquippedTo))
 
@@ -172,13 +143,11 @@ module BoardQueries =
             |> PlayerPair.toList
             |> List.collect (fun (_, zones) ->
                 zones.SpellTrapZones
-                |> List.choose (fun spellTrap ->
-                    spellTrap
-                    |> Option.bind (fun fieldSpellTrap ->
-                        match fieldSpellTrap.EquippedTo with
-                        | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
-                            Some fieldSpellTrap.Card.id
-                        | _ -> None)))
+                |> ZoneRow.choose (fun fieldSpellTrap ->
+                    match fieldSpellTrap.EquippedTo with
+                    | Some equippedMonsterId when equippedMonsterId = monsterCardId ->
+                        Some fieldSpellTrap.Card.id
+                    | _ -> None))
 
         let fromFieldZone =
             zonesMap

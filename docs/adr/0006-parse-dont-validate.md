@@ -22,8 +22,9 @@ Feature text and public APIs use the same whole-word vocabulary (`NormalSummon`,
 2. Prefer making illegal combinations **unrepresentable** where practical (e.g. battle sub-structure under `BattlePhase of BattleStep`) over validating free strings after the fact.
 3. Keep engine logic matching on those unions; do not introduce parallel string enums for the same concepts in production code.
 4. Align public action/phase naming with whole words so Gherkin steps and API cases stay consistent (contributor naming conventions live with day-to-day rules, not as a separate architecture ADR).
+5. Build a value with a structural invariant (a fixed size, a required shape) **once** through a validating constructor and check it again at its access functions, so the rest of the code never sees an invalid value. `ZoneRow<'T>` is the example: it is built from exactly five slots (`ZoneRow.ofList`) and its slot indices are checked at the access functions, so board code never handles a row of the wrong width.
 
-Runtime `Result` / error DUs (`BoardError`, `DuelError`) remain for dynamic illegality (occupied zone, action not in `actions` list, etc.); this decision does not claim every rule is encoded in types.
+Runtime `Result` / error DUs (`BoardError` in `YugiohBot.Board`, `DuelError`) remain for dynamic illegality (occupied zone, action not in `actions` list, etc.); this decision does not claim every rule is encoded in types.
 
 ## Consequences
 
