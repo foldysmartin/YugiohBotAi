@@ -3878,7 +3878,7 @@ type GameSteps() =
     [<When>]
     member _.``player (.*) spell trap zone (.*) has face-down trap "(.*)" that destroys itself when its continuous effect is applied`` (playerName, zoneIndex, name) =
         let current = requireState ()
-        let setOnTurn = current.Board.TurnNumber - 1
+        let setOnTurn = Positive.value current.Board.TurnNumber - 1
         state <- Some (placeFaceDownCardInSpellTrapZone current (parsePlayer playerName) (int zoneIndex) setOnTurn (testSelfDestructsOnContinuousEffectTrap name))
 
     [<Given>]

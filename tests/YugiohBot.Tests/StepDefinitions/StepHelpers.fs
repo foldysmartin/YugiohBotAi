@@ -1769,7 +1769,7 @@ let placeTestMonsterInZone
     (position: Position)
     (card: Card)
     : DuelState =
-    placeCatalogMonsterInZoneWithCard state player zoneIndex position (state.Board.TurnNumber - 1) card
+    placeCatalogMonsterInZoneWithCard state player zoneIndex position (Positive.value state.Board.TurnNumber - 1) card
 
 let playerHasCardInHand (state: DuelState) (player: PlayerId) (cardName: string) : bool =
     let cardId = lookupCardId cardName
