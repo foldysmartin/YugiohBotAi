@@ -61,3 +61,18 @@ module internal MctsPlayerInternal =
         + weights.BoardAttack * float attackLead
         + weights.CardAdvantage * float cardLead
         + weights.NormalSummon * normalSummon
+
+    /// Score of a won duel, the top of the bounded range.
+    [<Literal>]
+    let WinScore = 1.0
+
+    /// Score of a lost duel, the bottom of the bounded range.
+    [<Literal>]
+    let LossScore = -1.0
+
+    /// Bounded score in [-1, 1] of an observation for the viewer; the value MctsPlayer.evaluate wraps as a Reward.
+    let evaluate (viewer: PlayerId) (observation: PlayerState) : float =
+        match observation.GameOver with
+        | Some(winner, _) when winner = viewer -> WinScore
+        | Some _ -> LossScore
+        | None -> tanh (rawScore defaultWeights viewer observation / defaultWeights.Scale)

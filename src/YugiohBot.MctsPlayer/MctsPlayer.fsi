@@ -3,6 +3,16 @@ namespace YugiohBot.MctsPlayer
 open YugiohBot.Board
 open YugiohBot.PlayerView
 
+/// <summary>Search reward for one player, bounded to [-1, 1].</summary>
+/// <remarks>Only <see cref="M:YugiohBot.MctsPlayer.MctsPlayer.evaluate(YugiohBot.Board.PlayerId,YugiohBot.PlayerView.PlayerState)"/> creates one.</remarks>
+[<Struct>]
+type Reward = private Reward of float
+
+/// <summary>Operations on <see cref="T:YugiohBot.MctsPlayer.Reward"/>.</summary>
+module Reward =
+    /// <summary>The reward as a float in [-1, 1].</summary>
+    val value: reward: Reward -> float
+
 /// <summary>Monte Carlo tree search player over redacted observations.</summary>
 module MctsPlayer =
     /// <summary>Bounded score of an observation for <paramref name="viewer"/>.</summary>

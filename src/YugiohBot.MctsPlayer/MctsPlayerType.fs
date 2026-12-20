@@ -19,16 +19,6 @@ type Handle = {
 
 type Agent = Handle -> PlayerState -> Action list -> Action
 
-[<Struct>]
-type Reward = private Reward of float
-
-module Reward =
-    let value (Reward reward) = reward
-    let win = Reward 1.0
-    let loss = Reward -1.0
-    let ofScore (scale: float) (score: float) = Reward(tanh (score / scale))
-    let negate (Reward reward) = Reward -reward
-
 [<NoEquality; NoComparison>]
 type Seat = { Deck: Card list; Agent: Agent }
 
