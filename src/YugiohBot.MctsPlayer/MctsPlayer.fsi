@@ -1,7 +1,49 @@
 namespace YugiohBot.MctsPlayer
 
 open YugiohBot.Board
+open YugiohBot.Duel
 open YugiohBot.PlayerView
+open YugiohBot.ValueObjects
+
+/// <summary>Per-decision access to the true duel state for a searching agent.</summary>
+/// <remarks>Created only by the match harness; its contents cannot be read outside this assembly.
+/// Valid for the one decision it was created for.</remarks>
+[<Sealed>]
+type Handle
+
+/// <summary>A searching player: given the true-state handle, its observation and the legal actions, picks one.</summary>
+type Agent = Handle -> PlayerState -> Action list -> Action
+
+/// <summary>One player's deck and agent in a match.</summary>
+[<NoEquality; NoComparison>]
+type Seat = {
+    /// <summary>The cards the player's deck is built from.</summary>
+    Deck: Card list
+    /// <summary>The agent that answers this player's decisions.</summary>
+    Agent: Agent
+}
+
+/// <summary>Everything needed to play one match.</summary>
+[<NoEquality; NoComparison>]
+type MatchSetup = {
+    /// <summary>Seed for deck shuffling.</summary>
+    Seed: int
+    /// <summary>The player who takes the first turn.</summary>
+    FirstPlayer: PlayerId
+    /// <summary>Both players' seats.</summary>
+    Seats: PlayerPair<Seat>
+}
+
+/// <summary>The outcome of a finished match.</summary>
+[<NoEquality; NoComparison>]
+type MatchResult = {
+    /// <summary>The duel state when the match ended.</summary>
+    FinalState: DuelState
+    /// <summary>The winning player.</summary>
+    Winner: PlayerId
+    /// <summary>Why the match ended.</summary>
+    Reason: GameEndReason
+}
 
 /// <summary>Search reward for one player, bounded to [-1, 1].</summary>
 /// <remarks>Only <see cref="M:YugiohBot.MctsPlayer.MctsPlayer.evaluate(YugiohBot.Board.PlayerId,YugiohBot.PlayerView.PlayerState)"/> creates one.</remarks>
@@ -21,3 +63,12 @@ module MctsPlayer =
     /// <returns>1.0 if the viewer has won, -1.0 if lost, otherwise strictly between.</returns>
     /// <remarks>Pure and deterministic; the score weighs life points, face-up attack, hand and graveyard size, and normal summon availability.</remarks>
     val evaluate: viewer: PlayerId -> observation: PlayerState -> Reward
+
+    /// <summary>Plays one duel between two seated agents.</summary>
+    /// <param name="setup">The seed, first player, and each seat's deck and agent.</param>
+    /// <returns><c>Error</c> when the duel cannot be set up from the decks; otherwise the finished match.</returns>
+    /// <remarks>Each decision gives the answering agent a fresh <see cref="T:YugiohBot.MctsPlayer.Handle"/> and the
+    /// <see cref="M:YugiohBot.PlayerView.PlayerView.project(YugiohBot.Board.PlayerId,YugiohBot.Duel.DuelState)"/> of its seat.
+    /// Returns at once, without asking an agent, if the duel is already over.</remarks>
+    /// <exception cref="T:System.InvalidOperationException">An agent returned an action outside the legal list (the message names the action and the list), or applying a legal action failed.</exception>
+    val runMatch: setup: MatchSetup -> Result<MatchResult, SetupError>
