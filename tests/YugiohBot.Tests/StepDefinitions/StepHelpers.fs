@@ -736,21 +736,21 @@ let testNeverActivatableFieldSpell (name: string) : Card =
     |> withTestEffects name (fun _ effects -> { effects with canActivate = fun _ -> false })
 
 /// <summary>Test-only Equip Spell with no buff, so only the base equip activation rules apply.</summary>
-let testBareEquipSpell (name: string) : Card =
+let testEquipSpellWithNoEffect (name: string) : Card =
     Spell.Equip.create name
     |> Spell.Equip.build
     |> registerTestCard name
 
-/// <summary>Field target filter named in a flip picker step: face-up, face-down, or face-up or own.</summary>
-let flipPickerTargets (targets: string) : FieldTargetFilter =
+/// <summary>Field target filter named in a destroy-on-flip step: face-up, face-down, or face-up or own.</summary>
+let flipDestroyTargets (targets: string) : FieldTargetFilter =
     match targets with
     | "face-up" -> Filters.Field.faceUp
     | "face-down" -> Filters.Field.faceDown
     | "face-up or own" -> Filters.Field.anyOf [ Filters.Field.faceUp; Filters.Field.controlledByActivePlayer ]
-    | other -> failwith $"Unknown flip picker targets: {other}"
+    | other -> failwith $"Unknown destroy-on-flip targets: {other}"
 
 /// <summary>Test-only flip monster that destroys one card chosen from <paramref name="targets"/>.</summary>
-let testFlipPickerMonster (name: string) (targets: FieldTargetFilter) : Card =
+let testDestroysOneMatchingCardOnFlipMonster (name: string) (targets: FieldTargetFilter) : Card =
     create name 2 500 500 Warrior Earth
     |> withFlip (destroyOneMatching None targets)
     |> build
@@ -790,7 +790,7 @@ let spellCardForHand (name: string) : Card =
     | None ->
         match name with
         | "BlueMed" -> blueMedicineCard name
-        | "Bare Equip" -> testBareEquipSpell name
+        | "Equip With No Effect" -> testEquipSpellWithNoEffect name
         | _ -> failwith $"Unknown spell name for hand: {name}"
 
 let trapCardForHand (name: string) : Card =

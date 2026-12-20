@@ -3826,12 +3826,12 @@ type GameSteps() =
 
     [<Given>]
     [<When>]
-    member _.``player (.*) zone (.*) already has a face-down defense flip picker "(.*)" targeting (face-up|face-down|face-up or own) cards``
+    member _.``player (.*) zone (.*) already has a face-down defense monster "(.*)" that destroys one (face-up|face-down|face-up or own) card when flipped``
         (playerName, zoneIndex, name, targets: string)
         =
         let current = requireState ()
-        let picker = testFlipPickerMonster name (flipPickerTargets targets)
-        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense picker)
+        let flipDestroyer = testDestroysOneMatchingCardOnFlipMonster name (flipDestroyTargets targets)
+        state <- Some (placeTestMonsterInZone current (parsePlayer playerName) (int zoneIndex) FaceDownDefense flipDestroyer)
 
     [<Given>]
     [<When>]
