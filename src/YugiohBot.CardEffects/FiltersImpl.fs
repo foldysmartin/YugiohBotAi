@@ -297,3 +297,10 @@ module internal FiltersImpl =
 
             allFieldMonsters state
             |> List.filter (fun fieldMonster -> Set.contains fieldMonster.Card.id equippedMonsterIds)
+
+    let hasNoEquip (equipFilter: EquipFilter) : Filter =
+        fun state ->
+            let monstersWithEquip = byCardId (hasEquip equipFilter state)
+
+            allFieldMonsters state
+            |> List.filter (fun fieldMonster -> not (Set.contains fieldMonster.Card.id monstersWithEquip))

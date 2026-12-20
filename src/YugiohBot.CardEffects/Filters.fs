@@ -25,6 +25,7 @@ module Filters =
         let anyOf filters = FiltersImpl.Field.anyOf filters
 
     let hasEquip equipFilter = FiltersImpl.hasEquip equipFilter
+    let hasNoEquip equipFilter = FiltersImpl.hasNoEquip equipFilter
     let equipHasName name = FiltersImpl.equipHasName name
     let turnsSinceActivatedAtLeast minimum = FiltersImpl.turnsSinceActivatedAtLeast minimum
 

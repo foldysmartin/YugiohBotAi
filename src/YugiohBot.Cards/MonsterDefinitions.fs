@@ -77,6 +77,7 @@ module internal MonsterDefinitions =
                 hasName "Petit Moth"
                 faceUp
                 controlledByActivePlayer
+                hasNoEquip (equipHasName "Cocoon of Evolution")
             ])
         |> withOriginalAttackDefenseWhileEquipped
         |> build

@@ -92,16 +92,29 @@ Scenario: Destroying a monster Cocoon is not equipped to leaves Cocoon on the fi
     And card "Cocoon of Evolution" is in player 1 spell trap zone 0
     And zone 0 has effective attack 0 and defense 2000
 
-Scenario: Two Cocoons on one Petit Moth each apply their own original override
+Scenario: A second Cocoon cannot be activated when the only Petit Moth already has a Cocoon
     Given player 1 has a deck of 10 cards
     And player 2 has a deck of 10 cards
     When a game is created with player 1 going first
     And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
-    And the active player has Cocoon of Evolution monster "First Cocoon" in hand
-    And the active player has Cocoon of Evolution monster "Second Cocoon" in hand
-    When the active player activates "First Cocoon" from hand
+    And the active player has Cocoon of Evolution monster "Cocoon of Evolution" in hand
+    When the active player activates "Cocoon of Evolution" from hand
     And the active player equips to "Petit Moth"
-    And the active player activates "Second Cocoon" from hand
+    And the active player has Cocoon of Evolution monster "Cocoon of Evolution" in hand
+    Then Activate is not available for "Cocoon of Evolution"
+
+Scenario: A second Cocoon can only target the Petit Moth without a Cocoon
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And zone 0 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And the active player has Cocoon of Evolution monster "Cocoon of Evolution" in hand
+    When the active player activates "Cocoon of Evolution" from hand
     And the active player equips to "Petit Moth"
-    Then the event history contains ModificationApplied 2 times
-    And zone 0 has effective attack 0 and defense 2000
+    And zone 1 already has a face-up attack monster "Petit Moth" with 300 atk and 200 def
+    And the active player has Cocoon of Evolution monster "Cocoon of Evolution" in hand
+    And the active player activates "Cocoon of Evolution" from hand
+    Then select target actions count is 1
+    And select target "Petit Moth" is available
+    When the active player equips to "Petit Moth"
+    Then zone 1 has effective attack 0 and defense 2000
