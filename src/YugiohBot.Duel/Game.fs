@@ -10,8 +10,6 @@ module internal Game =
 
     let private openingHandSize = 5
     let private startingLifePoints = 8000
-    let private monsterZoneCount = 5
-    let private spellTrapZoneCount = 5
     let private initialLifePoints: PlayerPair<int> =
         { Player1 = startingLifePoints; Player2 = startingLifePoints }
 
@@ -27,9 +25,6 @@ module internal Game =
         { state with
             PendingResolution = None
             AnsweringPlayer = state.PlayerTurn }
-
-    let private isValidZoneIndex zoneIndex =
-        zoneIndex >= 0 && zoneIndex < monsterZoneCount
 
     let private getPlayerTurnZones (state: DuelState) =
         BoardQueries.playerTurnZones state.Board
@@ -130,9 +125,6 @@ module internal Game =
             | Some (loser, _) ->
                 let winner = opponentOf loser
                 applyEvent state (GameOver (winner, LifePointsDepleted loser))
-
-    let private isValidSpellTrapZoneIndex zoneIndex =
-        zoneIndex >= 0 && zoneIndex < spellTrapZoneCount
 
     let private spellTypeOf (card: Card) =
         match card.Data.info with
