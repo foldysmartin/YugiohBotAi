@@ -124,3 +124,26 @@ Scenario: A trap that flips Man-Eater Bug face-up outside battle runs its flip e
     When the active player selects target "Target"
     Then opponent zone 1 is empty
     And player 2 graveyard top is "Target"
+
+# Test Reveal belongs to player 2 and resolves on player 1's turn. The flipped Man-Eater Bug is
+# player 1's, so player 1 chooses its target, not the controller of the link that flipped it.
+Scenario: The owner of a Man-Eater Bug flipped by the opponent's chain link chooses its target
+    Given player 1 has a deck of 10 cards
+    And player 2 has a deck of 10 cards
+    When a game is created with player 1 going first
+    And it is player 1's turn in Main Phase 1 on turn 2
+    And zone 0 already has a face-down defense man-eater bug monster "Man-Eater Bug"
+    And opponent zone 1 already has a face-up attack monster "Target" with 1800 atk and 1500 def
+    And player 2 spell trap zone 0 has face-down test trap "Test Reveal" for monster "Man-Eater Bug" set on turn 0
+    And the active player has spell "BlueMedicine" in hand
+    When the active player activates "BlueMedicine" from hand allowing for fastActions
+    Then the active player is player 2
+    When the active player activates "Test Reveal" from set zone allowing for fastActions
+    Then player 1 zone 0 has a face-up defense monster "Man-Eater Bug"
+    And resolving card is "Man-Eater Bug"
+    And the active player is player 1
+    When the active player selects target "Target"
+    Then player 2 zone 1 is empty
+    And player 2 graveyard top is "Target"
+    And player 1 has 8400 life points
+    And the chain is empty

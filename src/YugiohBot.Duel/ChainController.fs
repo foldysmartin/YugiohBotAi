@@ -162,9 +162,30 @@ module internal ChainController =
                                     AnsweringPlayer = cleared.PlayerTurn }
                         else
                             match afterResolved.PendingResolution with
-                            | Some (CardInput _) -> Ok afterResolved
+                            | Some (CardInput (sourceCardId, choices, onChoice)) ->
+                                Ok (continueChainAfterInput afterResolved sourceCardId choices onChoice)
                             | Some (FastActionWindow _)
                             | None -> loop afterResolved
+
+        // A link that pauses for input keeps resolving the rest of the chain, and then runs
+        // afterChain, once the input is complete: the same path as a chain that never paused.
+        and continueChainAfterInput
+            (paused: GameState)
+            (sourceCardId: CardId)
+            (choices: Action list)
+            (onChoice: Action -> Resume)
+            : GameState =
+            let resumeChain (action: Action) (supplied: GameState) =
+                onChoice action supplied |> Result.bind resumeAfterInput
+
+            { paused with PendingResolution = Some (CardInput (sourceCardId, choices, resumeChain)) }
+
+        and resumeAfterInput (afterInput: GameState) : Result<GameState, DuelError> =
+            match afterInput.GameOver, afterInput.PendingResolution with
+            | None, None -> loop afterInput
+            | None, Some (CardInput (sourceCardId, choices, onChoice)) ->
+                Ok (continueChainAfterInput afterInput sourceCardId choices onChoice)
+            | _ -> Ok afterInput
 
         loop state
 

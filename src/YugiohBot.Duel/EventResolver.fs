@@ -95,7 +95,7 @@ module internal EventResolver =
 
     let private withEffectOwnerAnsweringPlayer (state: GameState) (cardId: CardId) : GameState =
         match BoardQueries.findCardLocation (DuelStateAccess.boardOfGameState state) cardId with
-        | Some (BoardQueries.OnField (owner, FieldZone.MonsterZone _)) when owner <> state.PlayerTurn ->
+        | Some (BoardQueries.OnField (owner, FieldZone.MonsterZone _)) ->
             { state with AnsweringPlayer = owner }
         | _ -> state
 
@@ -202,8 +202,7 @@ module internal EventResolver =
                     match foldResolvedEvents state events with
                     | Error error -> Some (TriggerError error)
                     | Ok stateAfterEvents ->
-                        if stateAfterEvents.PendingResolution.IsSome
-                           || not stateAfterEvents.Chain.IsEmpty then
+                        if stateAfterEvents.PendingResolution.IsSome then
                             Some (TriggerError (IllegalTurnEndedTrigger sourceCardId))
                         else
                             Some (TriggerComplete stateAfterEvents)

@@ -22,7 +22,8 @@ note right of duel
   GameOver aborts the remaining links.
   Activated appends the card id to BoardState.Chain; Resolved removes it.
   DuelState.Chain mirrors that order and keeps the private resolve bodies.
-  The state ends idle, or resumes at Main Phase 2.
+  A link that needs a choice pauses; its controller answers.
+  After the choice the chain goes on, then the duel continues where it started (ADR 0008).
 end note
 note right of console
   Fast windows offer traps only; normal and equip spells come from

@@ -745,34 +745,8 @@ module internal Game =
                     | _ -> Error (ActionNotAvailable action)
                 else
                     onChoice action (DuelStateAccess.toGameState state)
-                    |> Result.bind (fun stateAfterInputGs ->
-                        let stateAfterInput =
-                            DuelStateAccess.withGameState state (fun _ -> stateAfterInputGs)
-                            |> syncEventHistory
-
-                        let afterLifoResult =
-                            if
-                                (DuelStateAccess.gameOver stateAfterInput).IsNone
-                                && (DuelStateAccess.pendingResolution stateAfterInput).IsNone
-                                && not (DuelStateAccess.chain stateAfterInput).IsEmpty
-                            then
-                                ChainController.resolveLIFO
-                                    (fun gs events -> foldEventsForChain state gs events)
-                                    (fun s ->
-                                        match s.Phase with
-                                        | MainPhase1
-                                        | MainPhase2 -> runEnterM2 state s
-                                        | _ ->
-                                            Ok
-                                                { s with
-                                                    PendingResolution = None
-                                                    AnsweringPlayer = s.PlayerTurn })
-                                    (DuelStateAccess.toGameState stateAfterInput)
-                                |> Result.map (fun gs -> fromGameState stateAfterInput gs)
-                            else
-                                Ok stateAfterInput
-
-                        afterLifoResult |> Result.bind tryResumeBattleDamage)
+                    |> Result.map (fun stateAfterInput -> fromGameState state stateAfterInput)
+                    |> Result.bind tryResumeBattleDamage
             | Some (FastActionWindow (_, choices, _, _)) ->
                 if not (List.contains action choices) then
                     Error (ActionNotAvailable action)

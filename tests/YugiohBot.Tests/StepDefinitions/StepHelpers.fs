@@ -536,6 +536,7 @@ let justDessertsCard (name: string) : Card =
 /// Test-only Normal Trap: on resolve looks at the controller's deck via
 /// <see cref="M:YugiohBot.CardEffects.Targeting.lookReorder"/> and pauses for reorder
 /// (LookedAtDeck follow-up is local; monsters get that from the flip layer).
+/// It goes to the graveyard as it resolves; if a chain link already destroyed it, it still resolves from there.
 /// </summary>
 let deckPeekTrapCard (name: string) (lookCount: int) : Card =
     let baseCard = Trap.Normal.create name |> Trap.Normal.build
@@ -600,7 +601,9 @@ let deckPeekTrapCard (name: string) (lookCount: int) : Card =
                                 match lookReorder lookCount cardId state with
                                 | Ok (ActionResolution.Resolvable lookEvents) ->
                                     ActionResolution.Resolvable (fun resolveState ->
-                                        Destroyed cardId :: lookEvents resolveState)
+                                        match BoardQueries.findCardLocation resolveState cardId with
+                                        | Some (BoardQueries.OnField _) -> Destroyed cardId :: lookEvents resolveState
+                                        | _ -> lookEvents resolveState)
                                 | Ok other -> other
                                 | Error _ -> ActionResolution.Resolvable (fun _ -> [ Destroyed cardId ])
                             | LookedAtDeck (player, _, sourceCardId) when

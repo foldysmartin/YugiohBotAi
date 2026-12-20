@@ -37,6 +37,13 @@ argument; `CardInput` was the odd one out.
 
 - A caller may replace hidden zones between pause and resume, and the paused effect resolves against
   what is there now. `MidChainCardInput.feature` covers a reorder finished against a changed deck.
+- A chain resolves only after both players pass in a row. Until then the players take turns, each
+  able to add a card to the chain. Once both pass, the chain resolves from the last card added to the
+  first. Some cards ask their controller to choose something as they resolve, such as a target or the
+  order of cards. After that choice, the rest of the chain resolves as normal, and the game then
+  carries on from where the chain started. Before this change, a chain whose last card to resolve
+  asked for a choice left the game stuck outside the Main Phase. `MidChainCardInput.feature` covers
+  this in each phase.
 - Continuations are easier to reason about: their result depends only on their inputs.
 - One continuation shape (`Resume`) covers every pause, so the window and phase helpers in the
   engine take and pass `Resume` values instead of spelling out the function type.
