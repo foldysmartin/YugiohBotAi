@@ -189,24 +189,10 @@ module internal FiltersImpl =
 
     let private fieldAllOf (filters: FieldTargetFilter list) : FieldTargetFilter =
         fun state source ->
-            match filters with
-            | [] ->
-                let monsterIds = targetableMonsterIds state
+            let matches = filters |> List.map (fun filter -> filter state source)
+            let matchesEvery cardId = matches |> List.forall (List.contains cardId)
 
-                let spellTrapIds =
-                    allFieldSpellTrapsWithController state
-                    |> List.map (fun (_, spellTrap) -> spellTrap.Card.id)
-
-                monsterIds @ spellTrapIds
-            | first :: rest ->
-                let intersection =
-                    rest
-                    |> List.fold
-                        (fun acc filter -> Set.intersect acc (Set.ofList (filter state source)))
-                        (Set.ofList (first state source))
-
-                first state source
-                |> List.filter (fun cardId -> Set.contains cardId intersection)
+            matches |> List.concat |> List.distinct |> List.filter matchesEvery
 
     let private fieldAnyOf (filters: FieldTargetFilter list) : FieldTargetFilter =
         fun state source ->

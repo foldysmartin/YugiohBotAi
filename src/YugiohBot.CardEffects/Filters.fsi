@@ -188,7 +188,7 @@ module Filters =
         /// </summary>
         /// <param name="filters">Candidate field-target filters to combine.</param>
         /// <returns>A <see cref="T:YugiohBot.CardEffects.FieldTargetFilter"/> listing the intersection of matches.</returns>
-        /// <remarks>Delegates to internal filter implementation. An empty list matches all field cards.</remarks>
+        /// <remarks>Keeps the order of the first filter's matches. An empty list matches no card.</remarks>
         /// <seealso cref="M:YugiohBot.CardEffects.Filters.Field.anyOf(Microsoft.FSharp.Collections.FSharpList{YugiohBot.CardEffects.FieldTargetFilter})"/>
         val allOf: FieldTargetFilter list -> FieldTargetFilter
 
