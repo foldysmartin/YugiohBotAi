@@ -36,7 +36,7 @@ note right of loop
   no retry. An Error from Duel.apply after a legal choice also fails the duel.
 end note
 note right of console
-  A deck build failure (DeckError) or a SetupError prints to stderr and exits 1.
+  A deck build failure (DeckError) or a SetupError prints to stderr and exits 2.
   A final state with GameOver present exits 0; otherwise exits 1.
 end note
 @enduml

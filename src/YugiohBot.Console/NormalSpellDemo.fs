@@ -7,7 +7,7 @@ module NormalSpellDemo =
 
     open DemoCommon
 
-    let buildInitialState () : DuelState =
+    let buildInitialState (seed: int) : DuelState =
         let blueMedicine = catalogCard "BlueMedicine"
         let shieldAndSword = catalogCard "ShieldAndSword"
         let mooyanCurry = catalogCard "MooyanCurry"
@@ -27,7 +27,7 @@ module NormalSpellDemo =
             |> fun zones -> placeMonster zones 0 (makeFieldMonster judgeMan FaceUpDefense 0)
             |> fun zones -> placeMonster zones 1 (makeFieldMonster skullServant FaceUpAttack 0)
 
-        freshMainPhase1State
+        freshMainPhase1State seed
             player1Zones
             player2Zones
             (player1Deck @ player1Hand @ [ beaverWarrior ])
@@ -54,5 +54,5 @@ module NormalSpellDemo =
         io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."
         io.WriteLine ""
 
-    let run (io: ConsoleIO) : int =
-        runDemo io printIntro (buildInitialState ())
+    let run (io: ConsoleIO) (seed: int) : int =
+        runDemo io printIntro (buildInitialState seed)

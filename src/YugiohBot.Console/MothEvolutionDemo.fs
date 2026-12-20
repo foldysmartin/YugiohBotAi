@@ -7,7 +7,7 @@ module MothEvolutionDemo =
 
     open DemoCommon
 
-    let buildInitialState () : DuelState =
+    let buildInitialState (seed: int) : DuelState =
         let petitMoth = catalogCard "PetitMoth"
         let cocoonOfEvolution = catalogCard "CocoonOfEvolution"
         let larvaeMoth = catalogCard "LarvaeMoth"
@@ -28,7 +28,7 @@ module MothEvolutionDemo =
 
         let player2Zones = emptyPlayerZones player2Deck []
 
-        freshMainPhase1State
+        freshMainPhase1State seed
             player1Zones
             player2Zones
             (player1Deck @ player1Hand @ [ petitMoth ])
@@ -62,5 +62,5 @@ module MothEvolutionDemo =
         io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."
         io.WriteLine ""
 
-    let run (io: ConsoleIO) : int =
-        runDemo io printIntro (buildInitialState ())
+    let run (io: ConsoleIO) (seed: int) : int =
+        runDemo io printIntro (buildInitialState seed)

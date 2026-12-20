@@ -7,7 +7,7 @@ module FieldSpellDemo =
 
     open DemoCommon
 
-    let buildInitialState () : DuelState =
+    let buildInitialState (seed: int) : DuelState =
         let forest = catalogCard "Forest"
         let wasteland = catalogCard "Wasteland"
         let beaverWarrior = catalogCard "BeaverWarrior"
@@ -30,7 +30,7 @@ module FieldSpellDemo =
             |> fun zones -> placeMonster zones 1 (makeFieldMonster killerNeedle FaceUpAttack 0)
             |> fun zones -> placeMonster zones 2 (makeFieldMonster skullServant FaceUpAttack 0)
 
-        freshMainPhase1State
+        freshMainPhase1State seed
             player1Zones
             player2Zones
             (player1Deck @ player1Hand @ [ beaverWarrior; megazowlerOwn ])
@@ -58,5 +58,5 @@ module FieldSpellDemo =
         io.WriteLine "Opponent ends their turn automatically. Type a number to choose an action."
         io.WriteLine ""
 
-    let run (io: ConsoleIO) : int =
-        runDemo io printIntro (buildInitialState ())
+    let run (io: ConsoleIO) (seed: int) : int =
+        runDemo io printIntro (buildInitialState seed)
